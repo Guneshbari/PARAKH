@@ -40,10 +40,10 @@ from app.core.security import hash_password
 with SessionLocal() as db:
     if not db.query(ModelVersion).first():
         mv = ModelVersion(
-            model_name="mock-assessment-engine",
+            model_name="volatility-aware-risk-model",
             version="1.0.0",
-            algorithm="rule-based-mock",
-            description="Default assessment scoring model version",
+            algorithm="lightgbm-volatility-aware",
+            description="Frozen Volatility-Aware LightGBM model with TreeSHAP explainability",
             is_active=True,
         )
         db.add(mv)
