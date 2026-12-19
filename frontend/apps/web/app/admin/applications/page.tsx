@@ -442,7 +442,7 @@ export default function AdminApplicationsPage() {
             Credit Reviewer Authority & Audit Logging
           </span>
           <p>
-            All credit reviewer evaluations, verifications, and recorded outcomes are cryptographically timestamped in accordance with statutory fair lending audit guidelines. PARAKH never performs automated loan approval or denial.
+            All credit reviewer evaluations, verifications, and recorded outcomes are cryptographically timestamped in accordance with statutory fair lending audit guidelines. CREDORA never performs automated loan approval or denial.
           </p>
         </div>
       </div>

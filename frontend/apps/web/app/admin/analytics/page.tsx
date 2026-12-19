@@ -491,10 +491,10 @@ export default function AdminAnalyticsPage() {
           <Sparkles className="size-4 text-foreground-secondary shrink-0 mt-0.5" />
           <div className="space-y-0.5">
             <span className="font-semibold text-foreground block">
-              Core PARAKH Methodology: Volatility Resilience & Recovery
+              Core CREDORA Methodology: Volatility Resilience & Recovery
             </span>
             <p className="text-foreground-secondary leading-relaxed">
-              Traditional credit models treat sharp week-to-week income drops as insolvency risk. PARAKH alternative scoring is designed to recognize rapid cashflow rebound velocity across delivery and platform workers once seasonal dips resolve.
+              Traditional credit models treat sharp week-to-week income drops as insolvency risk. CREDORA alternative scoring is designed to recognize rapid cashflow rebound velocity across delivery and platform workers once seasonal dips resolve.
             </p>
           </div>
         </div>
@@ -549,7 +549,7 @@ export default function AdminAnalyticsPage() {
             Portfolio Analytics Governance Notice
           </span>
           <p className="leading-relaxed">
-            Portfolio analytics reflect anonymized telemetry aggregated across partner platform APIs and RBI Account Aggregators. PARAKH provides explainable risk intelligence without automated lending decisions.
+            Portfolio analytics reflect anonymized telemetry aggregated across partner platform APIs and RBI Account Aggregators. CREDORA provides explainable risk intelligence without automated lending decisions.
           </p>
         </div>
       </div>

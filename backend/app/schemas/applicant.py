@@ -4,16 +4,21 @@ from decimal import Decimal
 from typing import Any, Optional
 from uuid import UUID
 from pydantic import BaseModel, ConfigDict, Field, computed_field, model_validator
+from app.models.applicant import ApplicantSegment
 
 
 class ApplicantProfileBase(BaseModel):
-    """Base fields for gig worker profile."""
+    """Base fields for applicant profile (gig worker or student)."""
 
-    gig_work_type: str = Field(
-        ...,
+    applicant_segment: ApplicantSegment = Field(
+        default=ApplicantSegment.GIG_WORKER,
+        description="Applicant segment discriminator: GIG_WORKER or STUDENT",
+    )
+    gig_work_type: Optional[str] = Field(
+        None,
         min_length=2,
         max_length=100,
-        description="Type of platform/gig work (e.g. food delivery, ride hailing)",
+        description="Type of platform/gig work (required for GIG_WORKER, optional for STUDENT)",
     )
     years_working: Optional[Decimal] = Field(
         None,
@@ -30,7 +35,7 @@ class ApplicantProfileBase(BaseModel):
     business_or_loan_purpose: Optional[str] = Field(
         None,
         max_length=255,
-        description="Primary commercial or operational purpose for seeking credit",
+        description="Primary commercial, educational, or operational purpose for seeking credit",
     )
 
     @model_validator(mode="before")
@@ -40,6 +45,10 @@ class ApplicantProfileBase(BaseModel):
             # Accept work_type if gig_work_type is omitted
             if not data.get("gig_work_type") and data.get("work_type"):
                 data["gig_work_type"] = str(data["work_type"])
+            # Normalize segment string
+            seg = data.get("applicant_segment")
+            if isinstance(seg, str):
+                data["applicant_segment"] = seg.upper().strip()
             # Map experience_months to years_working if years_working is omitted
             if data.get("years_working") is None and data.get("experience_months") is not None:
                 try:
@@ -59,6 +68,12 @@ class ApplicantProfileBase(BaseModel):
                     pass
         return data
 
+    @model_validator(mode="after")
+    def validate_segment_requirements(self) -> "ApplicantProfileBase":
+        if self.applicant_segment == ApplicantSegment.GIG_WORKER and not self.gig_work_type:
+            raise ValueError("gig_work_type is required for GIG_WORKER profiles.")
+        return self
+
 
 class ApplicantProfileCreate(ApplicantProfileBase):
     """Schema for creating an applicant profile."""
@@ -72,6 +87,7 @@ class ApplicantProfileCreate(ApplicantProfileBase):
 class ApplicantProfileUpdate(BaseModel):
     """Schema for updating an applicant profile."""
 
+    applicant_segment: Optional[ApplicantSegment] = None
     gig_work_type: Optional[str] = Field(None, min_length=2, max_length=100)
     years_working: Optional[Decimal] = Field(None, ge=0, le=50)
     average_working_days: Optional[int] = Field(None, ge=0, le=31)
@@ -100,18 +116,25 @@ class ApplicantProfileUpdate(BaseModel):
         return data
 
 
-class ApplicantProfileResponse(ApplicantProfileBase):
+class ApplicantProfileResponse(BaseModel):
     """Response schema for applicant profile."""
 
     model_config = ConfigDict(from_attributes=True)
 
     id: UUID
     user_id: UUID
+    applicant_segment: ApplicantSegment = ApplicantSegment.GIG_WORKER
+    gig_work_type: Optional[str] = None
+    years_working: Optional[Decimal] = None
+    average_working_days: Optional[int] = None
+    business_or_loan_purpose: Optional[str] = None
     created_at: datetime
     updated_at: datetime
 
     @computed_field
     @property
     def work_type(self) -> str:
-        return self.gig_work_type
+        if self.gig_work_type:
+            return self.gig_work_type
+        return "STUDENT" if self.applicant_segment == ApplicantSegment.STUDENT else ""
 

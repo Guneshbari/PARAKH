@@ -87,6 +87,7 @@ def _build_sector_risk(db: Session, start_date: Optional[date] = None, end_date:
     assess_filters = _assess_date_filters(start_date, end_date)
     sector_risk_rows = (
         db.query(
+            ApplicantProfile.applicant_segment,
             ApplicantProfile.gig_work_type,
             CreditAssessment.risk_level,
             func.count(CreditAssessment.id),
@@ -94,16 +95,16 @@ def _build_sector_risk(db: Session, start_date: Optional[date] = None, end_date:
         .join(Application, Application.id == CreditAssessment.application_id)
         .join(ApplicantProfile, ApplicantProfile.id == Application.applicant_profile_id)
         .filter(*assess_filters)
-        .group_by(ApplicantProfile.gig_work_type, CreditAssessment.risk_level)
+        .group_by(ApplicantProfile.applicant_segment, ApplicantProfile.gig_work_type, CreditAssessment.risk_level)
         .all()
     )
 
     sector_map: Dict[str, Dict[str, int]] = {}
-    for gig_type, risk_lvl, count in sector_risk_rows:
-        if not gig_type:
-            continue
-        if gig_type not in sector_map:
-            sector_map[gig_type] = {
+    for seg, gig_type, risk_lvl, count in sector_risk_rows:
+        seg_val = seg.value if hasattr(seg, "value") else str(seg or "GIG_WORKER")
+        label = "STUDENT" if seg_val == "STUDENT" else (gig_type or "GIG_WORKER")
+        if label not in sector_map:
+            sector_map[label] = {
                 "lower": 0,
                 "moderate": 0,
                 "higher": 0,
@@ -112,14 +113,14 @@ def _build_sector_risk(db: Session, start_date: Optional[date] = None, end_date:
             }
         lvl_val = risk_lvl.value if hasattr(risk_lvl, "value") else str(risk_lvl)
         if lvl_val == RiskLevel.LOWER.value:
-            sector_map[gig_type]["lower"] += count
+            sector_map[label]["lower"] += count
         elif lvl_val == RiskLevel.MODERATE.value:
-            sector_map[gig_type]["moderate"] += count
+            sector_map[label]["moderate"] += count
         elif lvl_val == RiskLevel.HIGHER.value:
-            sector_map[gig_type]["higher"] += count
+            sector_map[label]["higher"] += count
         elif lvl_val == RiskLevel.INSUFFICIENT.value:
-            sector_map[gig_type]["manual_review"] += count
-        sector_map[gig_type]["total"] += count
+            sector_map[label]["manual_review"] += count
+        sector_map[label]["total"] += count
 
     return [
         SectorRiskItem(

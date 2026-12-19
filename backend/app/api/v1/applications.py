@@ -26,6 +26,7 @@ router = APIRouter(prefix="/applications", tags=["applications"])
 )
 def list_all_applications(
     status_filter: Optional[ApplicationStatus] = Query(None, alias="status", description="Filter applications by status"),
+    segment: Optional[str] = Query(None, description="Optional applicant segment filter: GIG_WORKER or STUDENT"),
     skip: int = Query(0, ge=0, description="Pagination offset"),
     limit: int = Query(100, ge=1, le=500, description="Max items to return"),
     current_user: User = Depends(get_current_active_user),
@@ -38,6 +39,14 @@ def list_all_applications(
             detail="Access denied: only reviewers and administrators can list all applications.",
         )
     apps = application_service.list_all_applications(status=status_filter, skip=skip, limit=limit)
+    if segment:
+        seg_upper = segment.upper().strip()
+        apps = [
+            a
+            for a in apps
+            if getattr(getattr(a, "applicant_profile", None), "applicant_segment", None)
+            and a.applicant_profile.applicant_segment.value == seg_upper
+        ]
     return [ApplicationResponse.model_validate(a) for a in apps]
 
 

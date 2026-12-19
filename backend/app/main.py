@@ -7,7 +7,7 @@ from app.core.config import settings
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
-    description="Backend API for the PARAKH alternative credit-assessment prototype for gig workers.",
+    description="Backend API for CREDORA, an explainable alternative credit assessment platform for students and gig workers.",
     debug=settings.DEBUG,
     docs_url="/docs",
     redoc_url="/redoc",
@@ -20,6 +20,8 @@ app.add_middleware(
     allow_origins=[
         "http://localhost:3000",
         "http://127.0.0.1:3000",
+        "http://localhost:3001",
+        "http://127.0.0.1:3001",
     ],
     allow_credentials=True,
     allow_methods=["*"],
@@ -33,7 +35,7 @@ register_exception_handlers(app)
 @app.get("/", summary="Root Status")
 def read_root() -> dict:
     """Root endpoint returning basic service status."""
-    return {"message": "PARAKH API is running"}
+    return {"message": "CREDORA API is running"}
 
 
 @app.get("/health", summary="Health Check")

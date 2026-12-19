@@ -275,8 +275,8 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
           }
           detail={
             assessment.isInsufficientEvidence
-              ? 'Under RBI regulatory fair practice standards and PARAKH model governance, credit scores are never fabricated or estimated when core cashflow telemetry is missing. Please connect verified accounts to enable scoring.'
-              : 'Traditional bureaus penalize gig income volatility as high risk. PARAKH evaluates verified 10-day recovery velocity and timely utility settlements to qualify you for fair credit evaluation.'
+              ? 'Under RBI regulatory fair practice standards and CREDORA model governance, credit scores are never fabricated or estimated when core cashflow telemetry is missing. Please connect verified accounts to enable scoring.'
+              : 'Traditional bureaus penalize gig income volatility as high risk. CREDORA evaluates verified 10-day recovery velocity and timely utility settlements to qualify you for fair credit evaluation.'
           }
           actionLabel="View Methodology"
         />

@@ -252,7 +252,7 @@ export default function AdminModelInsightsPage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PARAKH_Model_Governance_Card_${activeModel ? `v${activeModel.version}` : 'latest'}.json`;
+    a.download = `CREDORA_Model_Governance_Card_${activeModel ? `v${activeModel.version}` : 'latest'}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -546,7 +546,7 @@ export default function AdminModelInsightsPage() {
               <span>0.50</span>
               <span className="text-amber-600 dark:text-amber-400 font-semibold">0.80 (Min Threshold)</span>
               <span className="text-foreground font-bold underline decoration-mint decoration-2 underline-offset-2">
-                {activeFairness?.demographic_parity_ratio ? `${activeFairness.demographic_parity_ratio.toFixed(2)} (PARAKH)` : '1.00 (Parity)'}
+                {activeFairness?.demographic_parity_ratio ? `${activeFairness.demographic_parity_ratio.toFixed(2)} (CREDORA)` : '1.00 (Parity)'}
               </span>
               <span>1.00 (Parity)</span>
               <span className="text-amber-600 dark:text-amber-400 font-semibold">1.25 (Max Threshold)</span>
@@ -983,7 +983,7 @@ export default function AdminModelInsightsPage() {
             Algorithmic Accountability & Explainability Declaration
           </span>
           <p className="leading-relaxed">
-            PARAKH exposes model lineage and local explainability for assessment transparency. Fairness evaluation requires a defined protected-group evaluation dataset and should be performed before any production lending deployment.
+            CREDORA exposes model lineage and local explainability for assessment transparency. Fairness evaluation requires a defined protected-group evaluation dataset and should be performed before any production lending deployment.
           </p>
         </div>
       </div>

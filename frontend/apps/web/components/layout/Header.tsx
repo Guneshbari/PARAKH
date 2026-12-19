@@ -22,7 +22,7 @@ interface NotificationItem {
 const APPLICANT_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-app-1',
-    title: 'PARAKH Assessment Ready',
+    title: 'CREDORA Assessment Ready',
     message: 'Your volatility-weighted credit evaluation has been calculated.',
     time: '10m ago',
     unread: true,
@@ -146,7 +146,7 @@ export function Header() {
             </div>
             <div className="flex flex-col">
               <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                PARAKH
+                CREDORA
                 <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
                   AI
                 </span>

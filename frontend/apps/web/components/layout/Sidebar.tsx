@@ -11,6 +11,7 @@ import {
   Sparkles,
   User,
   History,
+  GraduationCap,
   LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -95,6 +96,7 @@ export function Sidebar({ portal }: SidebarProps) {
       icon: BarChart3,
     },
     { href: '/user/profile', label: 'Applicant Profile', icon: User },
+    { href: '/user/student', label: 'Student Profile', icon: GraduationCap },
   ];
 
   const adminLinks: NavLinkItem[] = [
@@ -105,6 +107,7 @@ export function Sidebar({ portal }: SidebarProps) {
       icon: FileText,
       badge: pendingCount !== null ? `${pendingCount} Pending` : undefined,
     },
+    { href: '/admin/students', label: 'Student Dossiers', icon: GraduationCap },
     { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { href: '/admin/model-insights', label: 'Model Insights', icon: Sparkles },
     { href: '/admin/audit-logs', label: 'Audit Logs', icon: History },

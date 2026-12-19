@@ -353,7 +353,7 @@ export default function NewApplicationPage() {
 
         <div className="space-y-2">
           <h2 className="text-2xl font-bold text-foreground tracking-tight">
-            Synthesizing PARAKH Assessment
+            Synthesizing CREDORA Assessment
           </h2>
           <p className="text-sm text-foreground-secondary font-mono animate-pulse">
             {submissionPhase}
@@ -389,7 +389,7 @@ export default function NewApplicationPage() {
           Alternative Credit Evaluation Intake
         </h1>
         <p className="text-xs sm:text-sm text-foreground-muted leading-relaxed">
-          PARAKH doesn&apos;t require traditional credit bureau history. Share your verified platform and cashflow rhythm
+          CREDORA doesn&apos;t require traditional credit bureau history. Share your verified platform and cashflow rhythm
           to generate an explainable, volatility-aware assessment.
         </p>
       </div>
@@ -601,7 +601,7 @@ export default function NewApplicationPage() {
                 </h2>
               </div>
               <p className="text-xs text-foreground-muted">
-                Crucial for PARAKH&apos;s volatility-aware engine. We model your natural dips alongside your rebound speed.
+                Crucial for CREDORA&apos;s volatility-aware engine. We model your natural dips alongside your rebound speed.
               </p>
             </div>
 
@@ -841,8 +841,8 @@ export default function NewApplicationPage() {
                   className="size-4 rounded accent-[#472393] dark:accent-foreground mt-0.5 cursor-pointer"
                 />
                 <span className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-                  I grant voluntary consent for PARAKH to evaluate my alternative cashflow frequency,
-                  shock recovery metrics, and platform telemetry. I understand that PARAKH is an explainable assessment
+                  I grant voluntary consent for CREDORA to evaluate my alternative cashflow frequency,
+                  shock recovery metrics, and platform telemetry. I understand that CREDORA is an explainable assessment
                   intelligence prototype and does not represent an automated legal lending decision.
                 </span>
               </label>

@@ -1,0 +1,214 @@
+'use client';
+
+import React, { useState } from 'react';
+import {
+  GraduationCap,
+  Search,
+  CheckCircle2,
+  XCircle,
+  AlertCircle,
+  ShieldCheck,
+} from 'lucide-react';
+import {
+  api,
+  type BackendStudentDossierResponse,
+  type BackendVerificationStatus,
+} from '@parakh/api';
+import { Card } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
+
+const formatINR = (val: string | number | null | undefined) => {
+  const num = Number(val ?? 0);
+  if (Number.isNaN(num)) return '₹0';
+  return new Intl.NumberFormat('en-IN', {
+    style: 'currency',
+    currency: 'INR',
+    maximumFractionDigits: 0,
+  }).format(num);
+};
+
+export default function AdminStudentDossierPage() {
+  const [applicantId, setApplicantId] = useState('');
+  const [dossier, setDossier] = useState<BackendStudentDossierResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
+
+  const loadDossier = async (id: string) => {
+    const trimmed = id.trim();
+    if (!trimmed) return;
+    setLoading(true);
+    setError(null);
+    setNotice(null);
+    try {
+      const data = await api.getStudentDossier(trimmed);
+      setDossier(data);
+    } catch (err) {
+      setDossier(null);
+      setError(err instanceof Error ? err.message : 'Student dossier not found for that Applicant Profile ID.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleVerify = async (recordId: string, status: BackendVerificationStatus) => {
+    setError(null);
+    setNotice(null);
+    try {
+      await api.verifyStudentFunding(recordId, status, `Reviewed by officer via CREDORA Student Dossier (${status})`);
+      setNotice(`Funding record marked ${status}.`);
+      if (dossier) {
+        await loadDossier(dossier.applicant_profile_id);
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Verification update failed.');
+    }
+  };
+
+  return (
+    <div className="p-6 md:p-8 max-w-6xl mx-auto space-y-6">
+      <div className="space-y-1 border-b border-border pb-5">
+        <div className="flex items-center gap-2">
+          <Badge variant="outline" className="text-xs font-semibold">
+            <ShieldCheck className="size-3.5 mr-1" />
+            REVIEWER / ADMIN PORTAL
+          </Badge>
+          <Badge variant="secondary" className="text-xs">
+            <GraduationCap className="size-3.5 mr-1" />
+            STUDENT SEGMENT
+          </Badge>
+        </div>
+        <h1 className="text-2xl font-bold tracking-tight text-foreground">Student Dossier & Verification</h1>
+        <p className="text-sm text-foreground-secondary">
+          Inspect student academic profiles, funding provenance, monthly affordability indicators, and independently verify supporting evidence.
+        </p>
+      </div>
+
+      <Card className="p-5">
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            loadDossier(applicantId);
+          }}
+          className="flex flex-col sm:flex-row gap-3"
+        >
+          <Input
+            value={applicantId}
+            onChange={(e) => setApplicantId(e.target.value)}
+            placeholder="Enter Student Applicant Profile UUID..."
+            className="flex-1"
+          />
+          <Button type="submit" disabled={loading}>
+            <Search className="size-4 mr-1.5" />
+            {loading ? 'Loading...' : 'Load Student Dossier'}
+          </Button>
+        </form>
+      </Card>
+
+      {error && (
+        <div className="p-3.5 rounded-xl border border-red-500/30 bg-red-500/10 text-red-600 dark:text-red-400 text-sm flex items-center gap-2">
+          <AlertCircle className="size-4 shrink-0" />
+          <span>{error}</span>
+        </div>
+      )}
+      {notice && (
+        <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-sm flex items-center gap-2">
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{notice}</span>
+        </div>
+      )}
+
+      {dossier && (
+        <div className="space-y-6">
+          <Card className="p-5 space-y-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold">{dossier.student_profile.institution_name}</h2>
+              <Badge>{dossier.applicant_segment}</Badge>
+            </div>
+            <p className="text-sm text-foreground-secondary">
+              {dossier.student_profile.degree ? `${dossier.student_profile.degree} • ` : ''}
+              {dossier.student_profile.course_or_programme}
+              {dossier.student_profile.city ? ` • ${dossier.student_profile.city}` : ''}
+            </p>
+            <p className="text-xs text-foreground-muted">
+              Status: {dossier.student_profile.enrolment_status} • Year {dossier.student_profile.academic_year ?? '—'} • Semester {dossier.student_profile.semester ?? '—'}
+            </p>
+          </Card>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <Card className="p-4">
+              <p className="text-xs text-foreground-secondary">Monthly Recurring Support</p>
+              <p className="text-xl font-bold">{formatINR(dossier.financial_summary.total_monthly_recurring_support)}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-foreground-secondary">Earned Income / mo</p>
+              <p className="text-xl font-bold">{formatINR(dossier.financial_summary.earned_monthly_income)}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-foreground-secondary">Family Support / mo</p>
+              <p className="text-xl font-bold">{formatINR(dossier.financial_summary.recurring_family_support)}</p>
+            </Card>
+            <Card className="p-4">
+              <p className="text-xs text-foreground-secondary">Disposable / mo</p>
+              <p className="text-xl font-bold">{formatINR(dossier.financial_summary.monthly_disposable_funds)}</p>
+            </Card>
+          </div>
+
+          <Card className="p-5 space-y-3">
+            <h3 className="font-semibold">Funding & Income Evidence ({dossier.funding_records.length})</h3>
+            <div className="space-y-3">
+              {dossier.funding_records.map((rec) => (
+                <div key={rec.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-border">
+                  <div className="space-y-1">
+                    <p className="font-medium text-sm">{rec.provider_or_source}</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="secondary">{rec.source_type}</Badge>
+                      <Badge variant="outline">{formatINR(rec.amount)} / {rec.frequency}</Badge>
+                      <Badge variant="outline">{rec.evidence_provenance}</Badge>
+                      <Badge variant={rec.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {rec.verification_status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <Button size="sm" variant="outline" onClick={() => handleVerify(rec.id, 'VERIFIED')}>
+                      <CheckCircle2 className="size-3.5 mr-1 text-emerald-600" />
+                      Verify
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleVerify(rec.id, 'REJECTED')}>
+                      <XCircle className="size-3.5 mr-1 text-red-500" />
+                      Reject
+                    </Button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </Card>
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <Card className="p-5 space-y-2">
+              <h3 className="font-semibold">Expenses & Obligations ({dossier.expense_records.length})</h3>
+              {dossier.expense_records.map((exp) => (
+                <div key={exp.id} className="flex justify-between text-sm py-1.5 border-b border-border/50 last:border-0">
+                  <span>{exp.description} ({exp.category})</span>
+                  <span className="font-medium">{formatINR(exp.amount)} / {exp.frequency}</span>
+                </div>
+              ))}
+            </Card>
+            <Card className="p-5 space-y-2">
+              <h3 className="font-semibold">Savings & Liquid Reserves ({dossier.liquidity_records.length})</h3>
+              {dossier.liquidity_records.map((liq) => (
+                <div key={liq.id} className="flex justify-between text-sm py-1.5 border-b border-border/50 last:border-0">
+                  <span>{liq.description} ({liq.reserve_type})</span>
+                  <span className="font-medium">{formatINR(liq.balance)}</span>
+                </div>
+              ))}
+            </Card>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}

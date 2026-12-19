@@ -700,6 +700,143 @@ export class ParakhApiClient {
     );
     return adaptOperationalAlert(data);
   }
+
+  // =========================================================================
+  // 12. STUDENT PROFILE, FINANCIAL RECORDS & DOSSIER
+  // =========================================================================
+
+  async getMyStudentProfile(): Promise<import('./types').BackendStudentProfileResponse | null> {
+    try {
+      return await this.request<import('./types').BackendStudentProfileResponse>(
+        '/api/v1/students/profile/me',
+        { method: 'GET' }
+      );
+    } catch (err) {
+      if (err instanceof ApiError && err.status === 404) return null;
+      throw err;
+    }
+  }
+
+  async createStudentProfile(
+    payload: import('./types').BackendStudentProfileCreate
+  ): Promise<import('./types').BackendStudentProfileResponse> {
+    return this.request('/api/v1/students/profile', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateStudentProfile(
+    studentProfileId: string,
+    payload: Partial<import('./types').BackendStudentProfileCreate>
+  ): Promise<import('./types').BackendStudentProfileResponse> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getStudentFinancialSummary(
+    studentProfileId: string
+  ): Promise<import('./types').BackendStudentFinancialSummary> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/summary`, {
+      method: 'GET',
+    });
+  }
+
+  async getStudentDossier(
+    applicantProfileId: string
+  ): Promise<import('./types').BackendStudentDossierResponse> {
+    return this.request(`/api/v1/students/dossier/${encodeURIComponent(applicantProfileId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async listStudentFunding(
+    studentProfileId: string
+  ): Promise<import('./types').BackendStudentFundingRecordResponse[]> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/funding`, {
+      method: 'GET',
+    });
+  }
+
+  async createStudentFunding(
+    studentProfileId: string,
+    payload: import('./types').BackendStudentFundingRecordCreate
+  ): Promise<import('./types').BackendStudentFundingRecordResponse> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/funding`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteStudentFunding(recordId: string): Promise<void> {
+    await this.request(`/api/v1/students/funding/${encodeURIComponent(recordId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async verifyStudentFunding(
+    recordId: string,
+    verificationStatus: import('./types').BackendVerificationStatus,
+    reviewerNotes?: string
+  ): Promise<import('./types').BackendStudentFundingRecordResponse> {
+    return this.request(`/api/v1/students/funding/${encodeURIComponent(recordId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        verification_status: verificationStatus,
+        reviewer_notes: reviewerNotes,
+      }),
+    });
+  }
+
+  async listStudentExpenses(
+    studentProfileId: string
+  ): Promise<import('./types').BackendStudentExpenseRecordResponse[]> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/expenses`, {
+      method: 'GET',
+    });
+  }
+
+  async createStudentExpense(
+    studentProfileId: string,
+    payload: import('./types').BackendStudentExpenseRecordCreate
+  ): Promise<import('./types').BackendStudentExpenseRecordResponse> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/expenses`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteStudentExpense(recordId: string): Promise<void> {
+    await this.request(`/api/v1/students/expenses/${encodeURIComponent(recordId)}`, {
+      method: 'DELETE',
+    });
+  }
+
+  async listStudentLiquidity(
+    studentProfileId: string
+  ): Promise<import('./types').BackendStudentLiquidityRecordResponse[]> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/liquidity`, {
+      method: 'GET',
+    });
+  }
+
+  async createStudentLiquidity(
+    studentProfileId: string,
+    payload: import('./types').BackendStudentLiquidityRecordCreate
+  ): Promise<import('./types').BackendStudentLiquidityRecordResponse> {
+    return this.request(`/api/v1/students/profile/${encodeURIComponent(studentProfileId)}/liquidity`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async deleteStudentLiquidity(recordId: string): Promise<void> {
+    await this.request(`/api/v1/students/liquidity/${encodeURIComponent(recordId)}`, {
+      method: 'DELETE',
+    });
+  }
 }
 
 // Singleton instance & factory

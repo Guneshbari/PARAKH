@@ -66,7 +66,7 @@ export default function AdminProfilePage() {
         name: officerName,
         role: `${officerRole} — Alternative Credit Officer`,
         desk: 'Station 04 — Informal & Gig Economy Credit Desk',
-        institution: 'PARAKH Partner Lending Consortium',
+        institution: 'CREDORA Partner Lending Consortium',
         auditFramework: 'RBI Fair Practice Code & Algorithmic Audit Guidelines',
       },
       authorityLimits: {
@@ -88,7 +88,7 @@ export default function AdminProfilePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PARAKH_Reviewer_Audit_Ledger_${officerId}.json`;
+    a.download = `CREDORA_Reviewer_Audit_Ledger_${officerId}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -158,7 +158,7 @@ export default function AdminProfilePage() {
             <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-foreground-secondary pt-0.5">
               <span className="flex items-center gap-1">
                 <Building2 className="size-3.5 opacity-70" />
-                PARAKH Partner Lending Consortium
+                CREDORA Partner Lending Consortium
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
@@ -371,7 +371,7 @@ export default function AdminProfilePage() {
             Human Credit Reviewer Accountability Declaration
           </span>
           <p>
-            Credit Reviewers certified on the PARAKH platform operate under mandatory human-in-the-loop governance. Algorithmic outputs serve as alternative evidence aids and do not substitute for certified fiduciary underwriting reviews.
+            Credit Reviewers certified on the CREDORA platform operate under mandatory human-in-the-loop governance. Algorithmic outputs serve as alternative evidence aids and do not substitute for certified fiduciary underwriting reviews.
           </p>
         </div>
       </div>

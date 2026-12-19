@@ -166,7 +166,7 @@ export default function HomePage() {
 
           {/* Supporting Copy */}
           <p className="text-base sm:text-lg text-[#334155] dark:text-foreground-secondary max-w-2xl mx-auto leading-relaxed font-normal">
-            PARAKH evaluates financial behavior beyond traditional credit history, using alternative
+            CREDORA evaluates financial behavior beyond traditional credit history, using alternative
             data and explainable AI.
           </p>
 
@@ -228,7 +228,7 @@ export default function HomePage() {
         </div>
       </section>
 
-      {/* 2. THE CORE PARADIGM SHIFT: TRADITIONAL BUREAU VS PARAKH */}
+      {/* 2. THE CORE PARADIGM SHIFT: TRADITIONAL BUREAU VS CREDORA */}
       <section id="how-it-works" className="relative pt-4 sm:pt-6 pb-12 sm:pb-16 overflow-hidden">
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-3">
@@ -283,13 +283,13 @@ export default function HomePage() {
               </ul>
             </Card>
 
-            {/* PARAKH Volatility-Aware Column */}
+            {/* CREDORA Volatility-Aware Column */}
             <Card className="border border-border-strong bg-surface space-y-5 p-6 sm:p-7 rounded-2xl shadow-xs">
               <div className="flex items-center justify-between">
                 <div className="flex items-center gap-2">
                   <CheckCircle2 className="size-5 text-foreground" />
                   <span className="text-sm font-semibold uppercase tracking-wider text-foreground">
-                    PARAKH Alternative Intelligence
+                    CREDORA Alternative Intelligence
                   </span>
                 </div>
                 <Badge variant="riskLower">LOWER ESTIMATED RISK</Badge>
@@ -336,7 +336,7 @@ export default function HomePage() {
               Test Volatility Resilience
             </h2>
             <p className="text-sm text-foreground-muted leading-relaxed">
-              Explore how PARAKH processes real-world cashflow curves across different informal and gig sectors.
+              Explore how CREDORA processes real-world cashflow curves across different informal and gig sectors.
             </p>
           </div>
 
@@ -477,7 +477,7 @@ export default function HomePage() {
             <div className="space-y-1.5">
               <span className="font-semibold text-foreground block">No Automated Legal Mandates</span>
               <p className="text-foreground-secondary leading-relaxed">
-                PARAKH operates as a credit reviewer intelligence assistant. Review decisions remain firmly in the
+                CREDORA operates as a credit reviewer intelligence assistant. Review decisions remain firmly in the
                 hands of human risk officers through structured review workflows.
               </p>
             </div>

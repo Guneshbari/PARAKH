@@ -1,6 +1,6 @@
-# PARAKH — Alternative Credit Assessment Platform
+# CREDORA — Alternative Credit Assessment Platform for Students and Gig Workers
 
-**PARAKH** is an explainable alternative credit assessment platform purpose-built for gig and platform economy workers (delivery partners, rideshare drivers, quick-commerce agents, and independent micro-contractors). Traditional underwriting relies on fixed monthly paystubs, formal tax filings, and conventional bureau scores, systematically excluding or under-scoring non-traditional earners. PARAKH bridges this gap by ingesting multi-source financial and non-traditional behavioral data (daily earnings regularity, customer ratings, active working days, and cashflow volatility) to generate fair, transparent, and auditable credit assessments.
+**CREDORA** (formerly PARAKH) is an explainable alternative credit assessment platform supporting both students and gig/platform economy workers (delivery partners, rideshare drivers, quick-commerce agents, and independent micro-contractors). Traditional underwriting relies on fixed monthly paystubs, formal tax filings, and conventional bureau scores, systematically excluding or under-scoring non-traditional earners. PARAKH bridges this gap by ingesting multi-source financial and non-traditional behavioral data (daily earnings regularity, customer ratings, active working days, and cashflow volatility) to generate fair, transparent, and auditable credit assessments.
 
 ---
 

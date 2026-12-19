@@ -134,7 +134,7 @@ export default function UserApplicationsPage() {
       <div className="py-24 text-center space-y-4 max-w-md mx-auto">
         <div className="size-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
         <h2 className="text-base font-semibold text-foreground">Loading Applications...</h2>
-        <p className="text-xs text-foreground-muted">Retrieving your credit evaluations from PARAKH.</p>
+        <p className="text-xs text-foreground-muted">Retrieving your credit evaluations from CREDORA.</p>
       </div>
     );
   }

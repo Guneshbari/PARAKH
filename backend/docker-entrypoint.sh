@@ -109,8 +109,132 @@ with SessionLocal() as db:
         rev_user.is_active = True
         rev_user.role = UserRole.REVIEWER
 
+    # Seed Demo Student Applicant: student.demo@credora.example
+    from datetime import date
+    from app.models.applicant import ApplicantSegment
+    from app.models.student import (
+        EvidenceProvenance,
+        ExpenseCategory,
+        FundingFrequency,
+        FundingSourceType,
+        LiquidityType,
+        StudentExpenseRecord,
+        StudentFundingRecord,
+        StudentLiquidityRecord,
+        StudentProfile,
+        VerificationStatus,
+    )
+
+    student_email = "student.demo@credora.example"
+    student_user = db.query(User).filter(User.email == student_email).first()
+    if not student_user:
+        student_user = User(
+            email=student_email,
+            password_hash=hash_password("Password123!"),
+            role=UserRole.APPLICANT,
+            is_active=True,
+        )
+        db.add(student_user)
+        db.flush()
+        print(f"Seeded demo student user ({student_email}).")
+
+    student_ap = db.query(ApplicantProfile).filter(ApplicantProfile.user_id == student_user.id).first()
+    if not student_ap:
+        student_ap = ApplicantProfile(
+            user_id=student_user.id,
+            applicant_segment=ApplicantSegment.STUDENT,
+            gig_work_type=None,
+            business_or_loan_purpose="Laptop & Final-Year Research Project",
+        )
+        db.add(student_ap)
+        db.flush()
+
+    student_prof = db.query(StudentProfile).filter(StudentProfile.applicant_profile_id == student_ap.id).first()
+    if not student_prof:
+        student_prof = StudentProfile(
+            applicant_profile_id=student_ap.id,
+            institution_name="National Institute of Technology",
+            institution_type="UNIVERSITY",
+            course_or_programme="Computer Science & Engineering",
+            degree="B.Tech",
+            academic_year=3,
+            semester=6,
+            enrolment_status="ENROLLED",
+            expected_graduation_date=date(2027, 6, 30),
+            city="Pune",
+            expected_repayment_source="Summer internship stipend & merit scholarship",
+        )
+        db.add(student_prof)
+        db.flush()
+
+        db.add(StudentFundingRecord(
+            student_profile_id=student_prof.id,
+            source_type=FundingSourceType.SCHOLARSHIP,
+            provider_or_source="Merit-cum-Means State Scholarship (Synthetic Demo)",
+            amount=Decimal("24000.00"),
+            frequency=FundingFrequency.SEMESTER,
+            payment_status="ACTIVE",
+            expected_continuity="HIGH",
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+            is_active=True,
+        ))
+        db.add(StudentFundingRecord(
+            student_profile_id=student_prof.id,
+            source_type=FundingSourceType.INTERNSHIP_STIPEND,
+            provider_or_source="Research Lab Teaching Assistantship (Synthetic Demo)",
+            amount=Decimal("8000.00"),
+            frequency=FundingFrequency.MONTHLY,
+            payment_regularity="REGULAR",
+            expected_continuity="MEDIUM",
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+            is_active=True,
+        ))
+        db.add(StudentFundingRecord(
+            student_profile_id=student_prof.id,
+            source_type=FundingSourceType.FAMILY_SUPPORT,
+            provider_or_source="Monthly Family Allowance (Synthetic Demo)",
+            support_category="LIVING_ALLOWANCE",
+            amount=Decimal("6000.00"),
+            frequency=FundingFrequency.MONTHLY,
+            expected_continuity="MEDIUM",
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+            is_active=True,
+        ))
+        db.add(StudentExpenseRecord(
+            student_profile_id=student_prof.id,
+            category=ExpenseCategory.LIVING,
+            description="Hostel & mess charges",
+            amount=Decimal("7500.00"),
+            frequency=FundingFrequency.MONTHLY,
+            is_debt_obligation=False,
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+        ))
+        db.add(StudentExpenseRecord(
+            student_profile_id=student_prof.id,
+            category=ExpenseCategory.EDUCATION,
+            description="Books & lab fees",
+            amount=Decimal("2000.00"),
+            frequency=FundingFrequency.MONTHLY,
+            is_debt_obligation=False,
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+        ))
+        db.add(StudentLiquidityRecord(
+            student_profile_id=student_prof.id,
+            reserve_type=LiquidityType.SAVINGS,
+            description="Student savings reserve (Synthetic Demo)",
+            balance=Decimal("28000.00"),
+            evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+            verification_status=VerificationStatus.UNVERIFIED,
+        ))
+        print(f"Seeded demo student profile & financial records for ({student_email}).")
+
     db.commit()
 EOF
 
-echo "Starting PARAKH FastAPI Application..."
+echo "Starting CREDORA FastAPI Application..."
 exec uvicorn app.main:app --host 0.0.0.0 --port 8000

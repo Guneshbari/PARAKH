@@ -1,5 +1,5 @@
 """Models package exposing all SQLAlchemy domain entities and enums."""
-from app.models.applicant import ApplicantProfile
+from app.models.applicant import ApplicantProfile, ApplicantSegment
 from app.models.application import Application, ApplicationStatus
 from app.models.assessment import CreditAssessment, RiskLevel
 from app.models.audit import AuditLog
@@ -14,6 +14,18 @@ from app.models.operational_alert import (
     OperationalAlertType,
 )
 from app.models.review import ReviewOutcome, ReviewOutcomeType
+from app.models.student import (
+    EvidenceProvenance,
+    ExpenseCategory,
+    FundingFrequency,
+    FundingSourceType,
+    LiquidityType,
+    StudentExpenseRecord,
+    StudentFundingRecord,
+    StudentLiquidityRecord,
+    StudentProfile,
+    VerificationStatus,
+)
 from app.models.user import User, UserRole
 
 __all__ = [
@@ -23,6 +35,17 @@ __all__ = [
     "User",
     "UserRole",
     "ApplicantProfile",
+    "ApplicantSegment",
+    "StudentProfile",
+    "StudentFundingRecord",
+    "StudentExpenseRecord",
+    "StudentLiquidityRecord",
+    "FundingSourceType",
+    "FundingFrequency",
+    "ExpenseCategory",
+    "LiquidityType",
+    "EvidenceProvenance",
+    "VerificationStatus",
     "Application",
     "ApplicationStatus",
     "Consent",

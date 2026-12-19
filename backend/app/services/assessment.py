@@ -278,51 +278,98 @@ class AssessmentService:
                         "No active or registered ModelVersion found to associate with assessment."
                     )
 
-        # Build AssessmentInput via adapter and feature pipeline
+        # Segment-aware routing: STUDENT applicants MUST NEVER enter the gig-worker telemetry pipeline
         profile = getattr(app, "applicant_profile", None)
-        latest_signal = self.signal_repo.get_latest(app.id, db=self.db) if self.signal_repo else None
-        if latest_signal is None:
-            signals = getattr(app, "financial_signals", None)
-            latest_signal = signals[-1] if signals else None
+        from app.models.applicant import ApplicantSegment
 
-        active_pipeline = feature_pipeline or self.feature_pipeline
-        signals_seq = []
-        if self.signal_repo:
-            signals_seq = self.signal_repo.get_by_application(app.id, db=self.db)
-        if not signals_seq and latest_signal is not None:
-            signals_seq = [latest_signal]
+        if profile is not None and getattr(profile, "applicant_segment", None) == ApplicantSegment.STUDENT:
+            from app.assessment.student_engine import assess_student_profile
+            from app.models.student import (
+                StudentExpenseRecord,
+                StudentFundingRecord,
+                StudentLiquidityRecord,
+                StudentProfile,
+            )
 
-        derived_features = (
-            active_pipeline.extract_features(
-                signals=signals_seq,
+            sp = (
+                self.db.query(StudentProfile)
+                .filter(StudentProfile.applicant_profile_id == profile.id)
+                .first()
+            )
+            funding_recs = (
+                self.db.query(StudentFundingRecord)
+                .filter(StudentFundingRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            expense_recs = (
+                self.db.query(StudentExpenseRecord)
+                .filter(StudentExpenseRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            liquidity_recs = (
+                self.db.query(StudentLiquidityRecord)
+                .filter(StudentLiquidityRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            result = assess_student_profile(
+                student_profile=sp,
+                funding_records=funding_recs,
+                expense_records=expense_recs,
+                liquidity_records=liquidity_recs,
+                requested_loan_amount=app.requested_loan_amount,
+                preferred_repayment_period=app.preferred_repayment_period,
+            )
+        else:
+            # Existing Gig-Worker flow (unchanged)
+            latest_signal = self.signal_repo.get_latest(app.id, db=self.db) if self.signal_repo else None
+            if latest_signal is None:
+                signals = getattr(app, "financial_signals", None)
+                latest_signal = signals[-1] if signals else None
+
+            active_pipeline = feature_pipeline or self.feature_pipeline
+            signals_seq = []
+            if self.signal_repo:
+                signals_seq = self.signal_repo.get_by_application(app.id, db=self.db)
+            if not signals_seq and latest_signal is not None:
+                signals_seq = [latest_signal]
+
+            derived_features = (
+                active_pipeline.extract_features(
+                    signals=signals_seq,
+                    application=app,
+                    applicant_profile=profile,
+                )
+                if active_pipeline
+                else {}
+            )
+
+            input_data = AssessmentInput.from_domain_objects(
                 application=app,
                 applicant_profile=profile,
+                financial_signal=latest_signal,
+                derived_features=derived_features,
             )
-            if active_pipeline
-            else {}
-        )
 
-        input_data = AssessmentInput.from_domain_objects(
-            application=app,
-            applicant_profile=profile,
-            financial_signal=latest_signal,
-            derived_features=derived_features,
-        )
-
-        # Invoke engine
-        try:
-            result = active_engine.assess(input_data)
-        except Exception as e:
-            if self.alert_service:
-                try:
-                    self.alert_service.create_assessment_failure_alert(
-                        application_id=app.id,
-                        error_message=str(e),
-                        auto_commit=True,
-                    )
-                except Exception as alert_err:
-                    logger.warning("Failed to record assessment failure alert: %s", alert_err)
-            raise
+            # Invoke engine
+            try:
+                result = active_engine.assess(input_data)
+            except Exception as e:
+                if self.alert_service:
+                    try:
+                        self.alert_service.create_assessment_failure_alert(
+                            application_id=app.id,
+                            error_message=str(e),
+                            auto_commit=True,
+                        )
+                    except Exception as alert_err:
+                        logger.warning("Failed to record assessment failure alert: %s", alert_err)
+                raise
 
         if not isinstance(result, AssessmentResult):
             raise AssessmentOutputError(

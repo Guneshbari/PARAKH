@@ -18,7 +18,7 @@ interface AIInsightCardProps {
 }
 
 export function AIInsightCard({
-  title = 'PARAKH AI Insight',
+  title = 'CREDORA AI Insight',
   insight,
   detail,
   actionLabel = 'View Methodology',

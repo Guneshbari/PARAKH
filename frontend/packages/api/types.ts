@@ -66,8 +66,11 @@ export interface BackendUserResponse {
 
 // --- Applicant Profile Transport Models ---
 
+export type BackendApplicantSegment = 'GIG_WORKER' | 'STUDENT';
+
 export interface BackendApplicantProfileCreate {
   user_id?: string;
+  applicant_segment?: BackendApplicantSegment;
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -84,6 +87,7 @@ export interface BackendApplicantProfileCreate {
 }
 
 export interface BackendApplicantProfileUpdate {
+  applicant_segment?: BackendApplicantSegment;
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -102,7 +106,8 @@ export interface BackendApplicantProfileUpdate {
 export interface BackendApplicantProfileResponse {
   id: string;
   user_id: string;
-  gig_work_type?: string;
+  applicant_segment?: BackendApplicantSegment;
+  gig_work_type?: string | null;
   years_working?: number | null;
   average_working_days?: number | null;
   business_or_loan_purpose?: string | null;
@@ -484,4 +489,168 @@ export interface BackendGlobalSHAPResponse {
   sample_count: number;
   dataset_source: string;
   features: BackendGlobalSHAPFeatureItem[];
+}
+
+// =========================================================================
+// Student Segment Transport Types
+// =========================================================================
+
+export type BackendFundingSourceType =
+  | 'SCHOLARSHIP'
+  | 'GRANT'
+  | 'INTERNSHIP_STIPEND'
+  | 'PART_TIME_INCOME'
+  | 'FAMILY_SUPPORT'
+  | 'OTHER_RECURRING_SUPPORT';
+
+export type BackendFundingFrequency =
+  | 'ONE_TIME'
+  | 'WEEKLY'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'SEMESTER'
+  | 'ANNUAL';
+
+export type BackendExpenseCategory =
+  | 'LIVING'
+  | 'EDUCATION'
+  | 'LOAN_REPAYMENT'
+  | 'OTHER_OBLIGATION';
+
+export type BackendLiquidityType =
+  | 'SAVINGS'
+  | 'LIQUID_RESERVE'
+  | 'FIXED_DEPOSIT_ACCESSIBLE'
+  | 'OTHER_RESERVE';
+
+export type BackendEvidenceProvenance =
+  | 'SELF_DECLARED'
+  | 'DOCUMENT_UPLOADED'
+  | 'INDEPENDENTLY_VERIFIED'
+  | 'SYNTHETIC_TEST_DATA';
+
+export type BackendVerificationStatus =
+  | 'UNVERIFIED'
+  | 'PENDING_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export interface BackendStudentProfileCreate {
+  applicant_profile_id?: string;
+  institution_name: string;
+  institution_type?: string | null;
+  course_or_programme: string;
+  degree?: string | null;
+  academic_year?: number | null;
+  semester?: number | null;
+  enrolment_status?: string;
+  expected_graduation_date?: string | null;
+  city?: string | null;
+  expected_repayment_source?: string | null;
+}
+
+export interface BackendStudentProfileResponse extends BackendStudentProfileCreate {
+  id: string;
+  applicant_profile_id: string;
+  enrolment_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentFundingRecordCreate {
+  source_type: BackendFundingSourceType;
+  provider_or_source: string;
+  support_category?: string | null;
+  amount: number | string;
+  frequency: BackendFundingFrequency;
+  start_date?: string | null;
+  end_date?: string | null;
+  payment_status?: string | null;
+  payment_regularity?: string | null;
+  expected_continuity?: string | null;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+  is_active?: boolean;
+}
+
+export interface BackendStudentFundingRecordResponse extends BackendStudentFundingRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentExpenseRecordCreate {
+  category: BackendExpenseCategory;
+  description: string;
+  amount: number | string;
+  frequency: BackendFundingFrequency;
+  is_debt_obligation?: boolean;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendStudentExpenseRecordResponse extends BackendStudentExpenseRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentLiquidityRecordCreate {
+  reserve_type: BackendLiquidityType;
+  description: string;
+  balance: number | string;
+  as_of_date?: string | null;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendStudentLiquidityRecordResponse extends BackendStudentLiquidityRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentFinancialSummary {
+  student_profile_id: string;
+  total_monthly_recurring_support: string | number;
+  earned_monthly_income: string | number;
+  scholarship_and_grant_monthly: string | number;
+  recurring_family_support: string | number;
+  other_recurring_support: string | number;
+  one_time_funding_total: string | number;
+  total_monthly_expenses: string | number;
+  monthly_living_expenses: string | number;
+  monthly_education_expenses: string | number;
+  monthly_debt_obligations: string | number;
+  monthly_disposable_funds: string | number;
+  total_liquid_reserves: string | number;
+  expense_coverage_ratio?: string | number | null;
+  obligation_ratio?: string | number | null;
+  liquidity_buffer_months?: string | number | null;
+  funding_source_concentration?: string | number | null;
+  active_funding_source_count: number;
+  evidence_completeness_score: string | number;
+  provenance_breakdown: Record<string, number>;
+  missing_information: string[];
+  profile_completion_percent: number;
+}
+
+export interface BackendStudentDossierResponse {
+  applicant_profile_id: string;
+  user_id: string;
+  applicant_segment: BackendApplicantSegment;
+  student_profile: BackendStudentProfileResponse;
+  funding_records: BackendStudentFundingRecordResponse[];
+  expense_records: BackendStudentExpenseRecordResponse[];
+  liquidity_records: BackendStudentLiquidityRecordResponse[];
+  financial_summary: BackendStudentFinancialSummary;
 }

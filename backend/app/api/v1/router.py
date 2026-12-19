@@ -9,6 +9,7 @@ from app.api.v1.consents import router as consents_router
 from app.api.v1.financial_signals import router as signals_router
 from app.api.v1.model_versions import router as model_versions_router
 from app.api.v1.reviews import router as reviews_router
+from app.api.v1.students import router as students_router
 from app.api.v1.users import router as users_router
 from app.api.v1.analytics import router as analytics_router
 from app.api.v1.operational_alerts import router as operational_alerts_router
@@ -21,6 +22,7 @@ v1_router.include_router(auth_router, prefix="/auth")
 # Domain routes
 v1_router.include_router(users_router)
 v1_router.include_router(applicants_router)
+v1_router.include_router(students_router)
 v1_router.include_router(applications_router)
 v1_router.include_router(consents_router)
 v1_router.include_router(signals_router)

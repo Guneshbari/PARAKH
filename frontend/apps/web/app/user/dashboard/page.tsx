@@ -151,7 +151,7 @@ export default function UserDashboardPage() {
       <div className="py-24 text-center space-y-4 max-w-md mx-auto">
         <div className="size-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
         <h2 className="text-base font-semibold text-foreground">Loading your dashboard...</h2>
-        <p className="text-xs text-foreground-muted">Fetching verified application records from PARAKH.</p>
+        <p className="text-xs text-foreground-muted">Fetching verified application records from CREDORA.</p>
       </div>
     );
   }
@@ -233,7 +233,7 @@ export default function UserDashboardPage() {
             <div className="lg:col-span-5 flex flex-col justify-between gap-4">
               <AIInsightCard
                 insight="Your verified cashflow telemetry confirms continuous earning cycles with low debt obligations, qualifying you for alternative credit evaluation."
-                detail="Traditional bureaus heavily penalize off-peak weekly swings. PARAKH evaluates your verified recovery velocity and timely utility settlements."
+                detail="Traditional bureaus heavily penalize off-peak weekly swings. CREDORA evaluates your verified recovery velocity and timely utility settlements."
                 actionLabel="View Methodology"
               />
 

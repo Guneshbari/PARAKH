@@ -38,7 +38,7 @@ export function CreditScoreCard({
             )}
           </div>
           <h2 className="text-xl sm:text-2xl font-bold text-foreground tracking-tight">
-            Your PARAKH Assessment
+            Your CREDORA Assessment
           </h2>
         </div>
 
@@ -57,7 +57,7 @@ export function CreditScoreCard({
             </span>
           </div>
           <p className="text-sm text-foreground-secondary leading-relaxed max-w-xl">
-            Alternative telemetry is insufficient to safely synthesize a reliable credit score. Under PARAKH model governance, scores are not fabricated without sufficient verified cashflow history.
+            Alternative telemetry is insufficient to safely synthesize a reliable credit score. Under CREDORA model governance, scores are not fabricated without sufficient verified cashflow history.
           </p>
         </div>
       ) : (

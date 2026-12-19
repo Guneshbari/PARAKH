@@ -600,7 +600,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
             Evaluation Pipeline Progress
           </h2>
           <p className="text-xs sm:text-sm text-foreground-secondary">
-            Auditable tracking of each stage in the PARAKH alternative assessment workflow.
+            Auditable tracking of each stage in the CREDORA alternative assessment workflow.
           </p>
         </div>
 

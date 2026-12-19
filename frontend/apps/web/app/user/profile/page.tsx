@@ -169,7 +169,7 @@ export default function UserProfilePage() {
     setSyncing(true);
     try {
       await fetchProfileData();
-      setSyncSuccess('Telemetry feeds synchronized successfully with PARAKH.');
+      setSyncSuccess('Telemetry feeds synchronized successfully with CREDORA.');
       setTimeout(() => setSyncSuccess(null), 3500);
     } catch {
       // Handled in fetch
@@ -347,7 +347,7 @@ export default function UserProfilePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PARAKH_Applicant_Data_Dossier_${user?.id || 'profile'}.json`;
+    a.download = `CREDORA_Applicant_Data_Dossier_${user?.id || 'profile'}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };

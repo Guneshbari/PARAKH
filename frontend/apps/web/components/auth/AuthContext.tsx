@@ -1,7 +1,7 @@
 'use client';
 
 /**
- * PARAKH Real Authentication Context
+ * CREDORA Real Authentication Context
  * Connects frontend sessions to FastAPI JWT backend (/api/v1/auth/login, /api/v1/auth/me, /api/v1/users).
  *
  * Security Architecture & Tradeoffs:

@@ -282,7 +282,7 @@ export default function AdminApplicationDetailPage({
         outcome: outcome,
         notes:
           decisionNotes ||
-          'Credit review performed in accordance with PARAKH explainability policy.',
+          'Credit review performed in accordance with CREDORA explainability policy.',
       });
 
       if (reviewAction === 'RECORD_OUTCOME') {
@@ -655,7 +655,7 @@ export default function AdminApplicationDetailPage({
         }
         detail={
           assessment?.isInsufficientEvidence
-            ? "Under DPDP Act 2023 and PARAKH model governance, scores are never fabricated or estimated when core cashflow telemetry is missing. Reviewer may request additional verification or record an informed credit outcome."
+            ? "Under DPDP Act 2023 and CREDORA model governance, scores are never fabricated or estimated when core cashflow telemetry is missing. Reviewer may request additional verification or record an informed credit outcome."
             : "Tenure across Swiggy (18 months) and Urban Company (8 months) provides multi-channel diversification. Fixed debt commitments represent less than 10% of median weekly cashflow."
         }
         dismissible={false}
@@ -1251,7 +1251,7 @@ export default function AdminApplicationDetailPage({
             Algorithmic Scoring vs. Certified Underwriting Legal Distinction
           </span>
           <p>
-            PARAKH provides explainable alternative credit intelligence to quantify income volatility and shock rebound velocity. Underwriting decisions are made solely by authorized institutional officers in compliance with applicable credit policy. Automated lending decisions are prohibited.
+            CREDORA provides explainable alternative credit intelligence to quantify income volatility and shock rebound velocity. Underwriting decisions are made solely by authorized institutional officers in compliance with applicable credit policy. Automated lending decisions are prohibited.
           </p>
         </div>
       </div>

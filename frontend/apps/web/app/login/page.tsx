@@ -244,7 +244,7 @@ function LoginFormContent() {
             </div>
             <div className="flex flex-col">
               <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                PARAKH
+                CREDORA
                 <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
                   Access Control
                 </span>
@@ -571,7 +571,7 @@ function LoginFormContent() {
       {/* Institutional Footer */}
       <footer className="relative z-10 w-full border-t border-border py-4 text-center">
         <p className="text-xs sm:text-sm text-foreground-secondary">
-          © 2026 PARAKH Protocol • Volatility-Aware Credit Intelligence • Human Fiduciary Governance
+          © 2026 CREDORA Protocol • Volatility-Aware Credit Intelligence • Human Fiduciary Governance
         </p>
       </footer>
     </div>

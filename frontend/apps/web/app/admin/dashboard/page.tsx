@@ -457,7 +457,7 @@ export default function AdminDashboardPage() {
                 Portfolio Risk Tier Distribution
               </h3>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                Categorized by approved PARAKH alternative risk classifications.
+                Categorized by approved CREDORA alternative risk classifications.
               </p>
             </div>
             <span className="text-xs sm:text-sm font-mono text-foreground-secondary">
@@ -1078,7 +1078,7 @@ export default function AdminDashboardPage() {
             Alternative Credit Review Governance Notice
           </span>
           <p>
-            PARAKH functions strictly as an explainable risk evaluation intelligence engine for partner financial institutions. Credit Reviewers record qualitative review notes and verification items in adherence with institutional credit risk policy. Automated credit approval/rejection is disabled in accordance with human-in-the-loop statutory principles.
+            CREDORA functions strictly as an explainable risk evaluation intelligence engine for partner financial institutions. Credit Reviewers record qualitative review notes and verification items in adherence with institutional credit risk policy. Automated credit approval/rejection is disabled in accordance with human-in-the-loop statutory principles.
           </p>
         </div>
       </div>

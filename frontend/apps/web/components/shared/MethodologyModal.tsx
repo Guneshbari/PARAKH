@@ -88,7 +88,7 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
       points: [
         {
           label: 'Separation of Volatility from Insolvency',
-          desc: 'Traditional bureaus penalize weekly income variation as high risk. PARAKH standardizes coefficient of variation across a rolling 12-week window.',
+          desc: 'Traditional bureaus penalize weekly income variation as high risk. CREDORA standardizes coefficient of variation across a rolling 12-week window.',
         },
         {
           label: 'Monsoon & Weather Multipliers',
@@ -176,7 +176,7 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
       icon: Scale,
       badge: 'Human-in-the-Loop',
       summary:
-        'PARAKH is an assessment intelligence engine. It never executes automated loan originations or binding credit approvals.',
+        'CREDORA is an assessment intelligence engine. It never executes automated loan originations or binding credit approvals.',
       points: [
         {
           label: 'Statutory Independence',
@@ -215,14 +215,14 @@ export function MethodologyModal({ isOpen, onClose }: MethodologyModalProps) {
                 <Sparkles className="size-4" />
               </div>
               <h2 id="methodology-modal-title" className="text-lg sm:text-xl font-semibold text-foreground tracking-tight">
-                PARAKH Assessment Methodology
+                CREDORA Assessment Methodology
               </h2>
               <Badge variant="outline" className="text-xs py-0.5 px-2 font-mono">
                 v2.4 Framework
               </Badge>
             </div>
             <p className="text-xs sm:text-sm text-foreground-secondary max-w-2xl leading-relaxed">
-              How PARAKH translates informal earnings, seasonal volatility, and shock rebound dynamics into explainable alternative credit intelligence.
+              How CREDORA translates informal earnings, seasonal volatility, and shock rebound dynamics into explainable alternative credit intelligence.
             </p>
           </div>
 

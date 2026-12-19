@@ -133,7 +133,7 @@ function SignupFormContent() {
             </div>
             <div className="flex flex-col">
               <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                PARAKH
+                CREDORA
                 <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
                   Registration
                 </span>
@@ -263,7 +263,7 @@ function SignupFormContent() {
                     className="rounded border-border text-primary focus:ring-primary size-4 mt-0.5 accent-primary"
                   />
                   <span className="text-xs sm:text-sm text-foreground-secondary leading-normal">
-                    I consent to PARAKH securely ingesting verified platform activity for alternative credit assessment,
+                    I consent to CREDORA securely ingesting verified platform activity for alternative credit assessment,
                     governed under RBI alternative data guidelines.
                   </span>
                 </label>
@@ -303,7 +303,7 @@ function SignupFormContent() {
 
       <footer className="relative z-10 w-full border-t border-border py-4 text-center">
         <p className="text-xs sm:text-sm text-foreground-secondary">
-          © 2026 PARAKH Protocol • Financial Inclusion for India&apos;s 15 Million Gig Workers
+          © 2026 CREDORA Protocol • Alternative Credit Assessment for Students and Gig Workers
         </p>
       </footer>
     </div>
