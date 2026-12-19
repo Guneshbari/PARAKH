@@ -53,6 +53,9 @@ export default function UserDashboardPage() {
   const [applications, setApplications] = useState<CreditApplication[]>([]);
   const [latestAssessment, setLatestAssessment] = useState<CreditAssessmentResult | null>(null);
   const [rawProfileData, setRawProfileData] = useState<BackendApplicantProfile | null>(null);
+  const [evidenceRequests, setEvidenceRequests] = useState<
+    Array<{ applicationId: string; loanPurpose: string; notes: string; createdAt: string }>
+  >([]);
 
   const fetchDashboardData = useCallback(async () => {
     if (!user) return;
@@ -135,6 +138,32 @@ export default function UserDashboardPage() {
         adaptApplication(a, rawProfile, idx === 0 ? assessmentResult : null)
       );
 
+      // Fetch any reviewer evidence requests for each application
+      const pendingRequests: Array<{
+        applicationId: string;
+        loanPurpose: string;
+        notes: string;
+        createdAt: string;
+      }> = [];
+      await Promise.all(
+        rawApps.map(async (rawApp) => {
+          try {
+            const reviews = await api.getReviewsByApplication(rawApp.id);
+            if (reviews.length > 0 && reviews[0].outcome === 'ADDITIONAL_INFORMATION_REQUIRED') {
+              pendingRequests.push({
+                applicationId: rawApp.id,
+                loanPurpose: rawApp.loan_purpose || 'Credit Application',
+                notes: reviews[0].notes || 'Reviewer requested additional verification evidence.',
+                createdAt: reviews[0].created_at,
+              });
+            }
+          } catch {
+            // Non-blocking
+          }
+        })
+      );
+
+      setEvidenceRequests(pendingRequests);
       setApplications(adaptedApps);
       setLatestAssessment(assessmentResult);
     } catch (err: unknown) {
@@ -229,6 +258,44 @@ export default function UserDashboardPage() {
           )}
         </div>
       </section>
+
+      {/* PER-APPLICATION REVIEWER EVIDENCE REQUESTS BANNER */}
+      {evidenceRequests.length > 0 && (
+        <section className="space-y-3">
+          {evidenceRequests.map((req) => (
+            <Card key={req.applicationId} className="p-4 sm:p-5 border-amber-500/40 bg-amber-500/10 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <AlertCircle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Action Required: Reviewer Requested Verification Evidence</span>
+                </h2>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs font-medium">{req.loanPurpose}</Badge>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    #{req.applicationId.substring(0, 8)}
+                  </Badge>
+                </div>
+              </div>
+              <p className="text-xs text-foreground-secondary whitespace-pre-line">{req.notes}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-foreground-muted">
+                  Requested: {new Date(req.createdAt).toLocaleString()}
+                </span>
+                <Link href={`/user/applications/${req.applicationId}`}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    View Application &amp; Respond
+                    <ArrowRight className="size-3 ml-1" />
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          ))}
+        </section>
+      )}
 
       {/* 2. HERO ASSESSMENT SCORE & CONTEXTUAL AI CARD OR EMPTY STATE */}
       {latestAssessment ? (

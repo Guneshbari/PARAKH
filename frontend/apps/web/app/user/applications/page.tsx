@@ -36,6 +36,9 @@ export default function UserApplicationsPage() {
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
   const [applications, setApplications] = useState<CreditApplication[]>([]);
+  const [evidenceRequestsByAppId, setEvidenceRequestsByAppId] = useState<
+    Record<string, { notes: string; createdAt: string }>
+  >({});
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
@@ -78,11 +81,12 @@ export default function UserApplicationsPage() {
       // Sort newest first
       rawApps.sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime());
 
-      // Adapt each application, fetching assessment if completed/assessed
+      // Adapt each application, fetching latest assessment and any reviewer evidence requests
+      const nextEvidenceRequests: Record<string, { notes: string; createdAt: string }> = {};
       const adaptedList: CreditApplication[] = await Promise.all(
         rawApps.map(async (rawApp) => {
           let assessment = null;
-          if (rawApp.status === 'ASSESSED' || rawApp.status === 'COMPLETED') {
+          if (rawApp.status !== 'DRAFT') {
             try {
               const rawAsmt = await api.getLatestAssessmentByApplication(rawApp.id);
               assessment = adaptAssessment(rawAsmt, rawProfile?.full_name || undefined);
@@ -90,10 +94,22 @@ export default function UserApplicationsPage() {
               assessment = null;
             }
           }
+          try {
+            const reviews = await api.getReviewsByApplication(rawApp.id);
+            if (reviews.length > 0 && reviews[0].outcome === 'ADDITIONAL_INFORMATION_REQUIRED') {
+              nextEvidenceRequests[rawApp.id] = {
+                notes: reviews[0].notes || 'Reviewer requested additional verification evidence.',
+                createdAt: reviews[0].created_at,
+              };
+            }
+          } catch {
+            // Non-blocking
+          }
           return adaptApplication(rawApp, rawProfile, assessment);
         })
       );
 
+      setEvidenceRequestsByAppId(nextEvidenceRequests);
       setApplications(adaptedList);
     } catch (err: unknown) {
       const msg = err instanceof ApiError ? err.userMessage : 'Failed to load applications.';
@@ -111,20 +127,27 @@ export default function UserApplicationsPage() {
     }
   }, [authLoading, user, fetchApplications]);
 
+  const evidenceRequiredApps = applications.filter((app) => Boolean(evidenceRequestsByAppId[app.id]));
+
   const filteredApplications = applications.filter((app) => {
     const matchesSearch =
       app.id.toLowerCase().includes(searchQuery.toLowerCase()) ||
       app.purpose.toLowerCase().includes(searchQuery.toLowerCase());
 
+    const needsEvidence = Boolean(evidenceRequestsByAppId[app.id]);
     const matchesStatus =
       statusFilter === 'ALL' ||
+      (statusFilter === 'EVIDENCE_REQUIRED' && needsEvidence) ||
       (statusFilter === 'COMPLETED' &&
+        !needsEvidence &&
         (app.status === 'ASSESSMENT_COMPLETED' || app.status === 'REVIEW_COMPLETED')) ||
-      (statusFilter === 'REVIEW' && app.status === 'MANUAL_REVIEW_REQUIRED') ||
+      (statusFilter === 'REVIEW' &&
+        (needsEvidence ||
+          app.status === 'MANUAL_REVIEW_REQUIRED' ||
+          app.status === 'DATA_VALIDATION')) ||
       (statusFilter === 'PENDING' &&
-        (app.status === 'SUBMITTED' ||
-          app.status === 'DATA_VALIDATION' ||
-          app.status === 'FINANCIAL_ANALYSIS'));
+        !needsEvidence &&
+        (app.status === 'SUBMITTED' || app.status === 'FINANCIAL_ANALYSIS'));
 
     return matchesSearch && matchesStatus;
   });
@@ -187,6 +210,53 @@ export default function UserApplicationsPage() {
         </Link>
       </div>
 
+      {/* PER-APPLICATION EVIDENCE REQUEST BANNER */}
+      {evidenceRequiredApps.length > 0 && (
+        <Card className="p-4 sm:p-5 border-amber-500/40 bg-amber-500/10 space-y-3">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+            <h2 className="text-sm font-semibold text-foreground">
+              {evidenceRequiredApps.length === 1
+                ? '1 Application Requires Verification Evidence'
+                : `${evidenceRequiredApps.length} Applications Require Verification Evidence`}
+            </h2>
+          </div>
+          <div className="space-y-2">
+            {evidenceRequiredApps.map((app) => {
+              const req = evidenceRequestsByAppId[app.id];
+              return (
+                <div
+                  key={app.id}
+                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 rounded-xl border border-amber-500/30 bg-surface/80 p-3"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-xs font-semibold text-foreground">{app.purpose}</span>
+                      <Badge variant="outline" className="font-mono text-[10px] py-0 px-1.5">
+                        #{app.id.substring(0, 8)}
+                      </Badge>
+                    </div>
+                    <p className="text-xs text-foreground-secondary line-clamp-2 whitespace-pre-line">
+                      {req.notes}
+                    </p>
+                  </div>
+                  <Link href={`/user/applications/${app.id}`} className="shrink-0">
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      className="rounded-full text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                    >
+                      Open &amp; Respond
+                      <ArrowRight className="size-3 ml-1" />
+                    </Button>
+                  </Link>
+                </div>
+              );
+            })}
+          </div>
+        </Card>
+      )}
+
       {/* 2. FILTER & SEARCH BAR */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3">
         {/* Search input */}
@@ -204,6 +274,9 @@ export default function UserApplicationsPage() {
         <div className="flex flex-wrap items-center gap-1.5 bg-surface-highlight p-1 rounded-full border border-border w-full sm:w-auto justify-start sm:justify-end">
           {[
             { id: 'ALL', label: 'All Evaluations' },
+            ...(evidenceRequiredApps.length > 0
+              ? [{ id: 'EVIDENCE_REQUIRED', label: `Evidence Needed (${evidenceRequiredApps.length})` }]
+              : []),
             { id: 'COMPLETED', label: 'Completed' },
             { id: 'REVIEW', label: 'In Review' },
             { id: 'PENDING', label: 'Processing' },
@@ -230,7 +303,7 @@ export default function UserApplicationsPage() {
           <div className="space-y-1">
             <h3 className="text-base font-semibold text-foreground">No Applications Yet</h3>
             <p className="text-xs text-foreground-muted max-w-sm mx-auto leading-relaxed">
-              You haven&apos;t submitted any credit evaluation applications yet. Start a new assessment to evaluate your gig cashflow metrics.
+              You haven&apos;t submitted any credit evaluation applications yet. Start a new assessment to evaluate your financial profile.
             </p>
           </div>
           <Link href="/user/applications/new">
@@ -262,11 +335,25 @@ export default function UserApplicationsPage() {
         <div className="space-y-4">
           {/* Mobile Card List View */}
           <div className="space-y-3 sm:hidden">
-            {filteredApplications.map((app) => (
-              <Link key={app.id} href={`/user/applications/${app.id}`}>
-                <ApplicationCard application={app} />
-              </Link>
-            ))}
+            {filteredApplications.map((app) => {
+              const req = evidenceRequestsByAppId[app.id];
+              return (
+                <Link key={app.id} href={`/user/applications/${app.id}`} className="block space-y-1.5">
+                  <ApplicationCard application={app} />
+                  {req && (
+                    <div className="px-3 py-2 rounded-xl border border-amber-500/40 bg-amber-500/10 flex items-center justify-between gap-2 text-xs">
+                      <span className="font-medium text-amber-800 dark:text-amber-300 flex items-center gap-1.5 truncate">
+                        <AlertCircle className="size-3.5 shrink-0" />
+                        Evidence Required by Reviewer
+                      </span>
+                      <span className="text-amber-700 dark:text-amber-400 font-semibold shrink-0">
+                        Respond →
+                      </span>
+                    </div>
+                  )}
+                </Link>
+              );
+            })}
           </div>
 
           {/* Desktop Table View */}
@@ -284,49 +371,70 @@ export default function UserApplicationsPage() {
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
-                {filteredApplications.map((app) => (
-                  <tr
-                    key={app.id}
-                    className="hover:bg-surface-highlight/50 transition-colors group cursor-pointer"
-                  >
-                    <td className="py-4 px-5 font-mono font-medium text-foreground">
-                      <Link href={`/user/applications/${app.id}`} className="hover:underline">
-                        {app.id.substring(0, 8)}...
-                      </Link>
-                    </td>
-                    <td className="py-4 px-5 text-foreground-secondary font-medium">
-                      {app.purpose}
-                    </td>
-                    <td className="py-4 px-5 font-semibold text-foreground">
-                      {formatCurrency(app.requestedAmount)}
-                    </td>
-                    <td className="py-4 px-5">
-                      <StatusBadge status={app.status} />
-                    </td>
-                    <td className="py-4 px-5">
-                      <RiskBadge riskLevel={app.assessment?.riskLevel || 'UNRATED'} />
-                    </td>
-                    <td className="py-4 px-5 text-foreground-muted">
-                      {new Date(app.submittedAt).toLocaleDateString('en-IN', {
-                        month: 'short',
-                        day: 'numeric',
-                        year: 'numeric',
-                      })}
-                    </td>
-                    <td className="py-4 px-5 text-right">
-                      <Link href={`/user/applications/${app.id}`}>
-                        <Button
-                          variant="ghost"
-                          size="sm"
-                          className="h-8 rounded-full text-xs font-semibold gap-1 text-primary hover:text-primary"
-                        >
-                          <span>Track</span>
-                          <ArrowRight className="size-3" />
-                        </Button>
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
+                {filteredApplications.map((app) => {
+                  const req = evidenceRequestsByAppId[app.id];
+                  return (
+                    <tr
+                      key={app.id}
+                      className={`hover:bg-surface-highlight/50 transition-colors group cursor-pointer ${
+                        req ? 'bg-amber-500/[0.04]' : ''
+                      }`}
+                    >
+                      <td className="py-4 px-5 font-mono font-medium text-foreground">
+                        <Link href={`/user/applications/${app.id}`} className="hover:underline">
+                          {app.id.substring(0, 8)}...
+                        </Link>
+                      </td>
+                      <td className="py-4 px-5 text-foreground-secondary font-medium">
+                        <div>{app.purpose}</div>
+                        {req && (
+                          <div className="mt-1 text-[11px] text-amber-700 dark:text-amber-300 line-clamp-1">
+                            Requested: {req.notes.replace(/\n+/g, ' ')}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-4 px-5 font-semibold text-foreground">
+                        {formatCurrency(app.requestedAmount)}
+                      </td>
+                      <td className="py-4 px-5">
+                        {req ? (
+                          <Badge className="bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/40 hover:bg-amber-500/20 gap-1">
+                            <AlertCircle className="size-3" />
+                            <span>Evidence Required</span>
+                          </Badge>
+                        ) : (
+                          <StatusBadge status={app.status} />
+                        )}
+                      </td>
+                      <td className="py-4 px-5">
+                        <RiskBadge riskLevel={app.assessment?.riskLevel || 'UNRATED'} />
+                      </td>
+                      <td className="py-4 px-5 text-foreground-muted">
+                        {new Date(app.submittedAt).toLocaleDateString('en-IN', {
+                          month: 'short',
+                          day: 'numeric',
+                          year: 'numeric',
+                        })}
+                      </td>
+                      <td className="py-4 px-5 text-right">
+                        <Link href={`/user/applications/${app.id}`}>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            className={`h-8 rounded-full text-xs font-semibold gap-1 ${
+                              req
+                                ? 'text-amber-700 dark:text-amber-300 hover:text-amber-800 hover:bg-amber-500/10'
+                                : 'text-primary hover:text-primary'
+                            }`}
+                          >
+                            <span>{req ? 'Respond' : 'Track'}</span>
+                            <ArrowRight className="size-3" />
+                          </Button>
+                        </Link>
+                      </td>
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>

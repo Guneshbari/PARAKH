@@ -476,9 +476,14 @@ function StudentWorkspaceContent() {
                     Action Required: Reviewer Requested Verification Evidence
                   </h2>
                 </div>
-                <Badge variant="outline" className="text-xs font-mono">
-                  {req.loanPurpose}
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs font-medium">
+                    {req.loanPurpose}
+                  </Badge>
+                  <Badge variant="outline" className="text-[10px] font-mono">
+                    #{req.applicationId.substring(0, 8)}
+                  </Badge>
+                </div>
               </div>
               <div className="text-sm text-foreground whitespace-pre-line bg-surface/80 rounded-xl p-3 border border-border/70">
                 {req.notes}
