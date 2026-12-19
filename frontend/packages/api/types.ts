@@ -641,7 +641,15 @@ export interface BackendStudentFinancialSummary {
   evidence_completeness_score: string | number;
   evidence_sufficiency?: 'INSUFFICIENT_EVIDENCE' | 'LIMITED_EVIDENCE' | 'SUFFICIENT_EVIDENCE';
   has_eligible_expenses?: boolean;
+  has_eligible_recurring_expenses?: boolean;
   has_eligible_liquidity?: boolean;
+  eligible_expense_count?: number;
+  eligible_recurring_expense_count?: number;
+  one_time_expense_total?: string | number;
+  stale_liquidity_count?: number;
+  missing_date_liquidity_count?: number;
+  future_dated_liquidity_count?: number;
+  category_verification?: Record<string, { eligible_count: number; verified_count: number; is_verified: boolean }>;
   provenance_breakdown: Record<string, number>;
   verification_breakdown?: Record<string, number>;
   excluded_rejected_counts?: Record<string, number>;

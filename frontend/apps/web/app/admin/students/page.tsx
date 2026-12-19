@@ -181,8 +181,27 @@ export default function AdminStudentDossierPage() {
                     Excluded Rejected: {dossier.financial_summary.excluded_rejected_counts?.total}
                   </Badge>
                 )}
+                {(dossier.financial_summary.stale_liquidity_count ?? 0) > 0 && (
+                  <Badge variant="outline" className="text-amber-600 border-amber-500/40">
+                    Stale Liquidity: {dossier.financial_summary.stale_liquidity_count}
+                  </Badge>
+                )}
+                {(dossier.financial_summary.missing_date_liquidity_count ?? 0) > 0 && (
+                  <Badge variant="outline" className="text-amber-600 border-amber-500/40">
+                    Undated Liquidity: {dossier.financial_summary.missing_date_liquidity_count}
+                  </Badge>
+                )}
               </div>
             </div>
+            {dossier.financial_summary.category_verification && (
+              <div className="flex flex-wrap gap-2 text-xs">
+                {Object.entries(dossier.financial_summary.category_verification).map(([cat, info]) => (
+                  <Badge key={cat} variant={info.is_verified ? 'default' : 'outline'}>
+                    {cat}: {info.is_verified ? 'Verified' : `Unverified (${info.verified_count}/${info.eligible_count})`}
+                  </Badge>
+                ))}
+              </div>
+            )}
             <div className="space-y-3">
               {dossier.funding_records.map((rec) => (
                 <div

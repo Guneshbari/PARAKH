@@ -262,22 +262,25 @@ npm run build                          # Successful production build
 
 CREDORA supports two equal, isolated applicant segments:
 - **`GIG_WORKER`**: Uses the existing telemetry pipeline (`TelemetryFeaturePipeline`) and configured assessment engine (`ml` LightGBM + TreeSHAP or `mock`).
-- **`STUDENT`**: Uses a dedicated deterministic assessment engine (`credora-student-deterministic v1.1.0`) in `backend/app/assessment/student_engine.py`. Student records **never** enter the gig-worker telemetry pipeline or LightGBM model.
+- **`STUDENT`**: Uses a dedicated deterministic assessment engine (`credora-student-deterministic v1.2.0`) in `backend/app/assessment/student_engine.py`. Student records **never** enter the gig-worker telemetry pipeline or LightGBM model.
 
 ### Evidence Verification Lifecycle
 - **Provenance** (`SELF_DECLARED`, `DOCUMENT_UPLOADED`, `INDEPENDENTLY_VERIFIED`, `SYNTHETIC_TEST_DATA`) is tracked separately from **Verification Status** (`UNVERIFIED`, `PENDING_REVIEW`, `VERIFIED`, `REJECTED`).
-- Applicants cannot submit `INDEPENDENTLY_VERIFIED` provenance or self-verify records (enforced at both API and service layers).
+- Applicants cannot submit `INDEPENDENTLY_VERIFIED` provenance or self-verify records (enforced at both API and service layers; verification methods require an explicit server-side `REVIEWER` or `ADMIN` role with default `None`).
 - Editing any financially material field on a funding, expense, or liquidity record automatically resets `verification_status` to `UNVERIFIED` and downgrades `INDEPENDENTLY_VERIFIED` provenance.
 - `REJECTED` records are strictly excluded from all recurring support, expense, liquidity, and assessment calculations.
 - Reviewer notes are redacted from `APPLICANT` API responses.
 
-### Evidence Sufficiency States
-- **`INSUFFICIENT_EVIDENCE`**: Returned (with `score=None` and `risk_level=INSUFFICIENT`) when academic profile, eligible active recurring funding, or eligible expense records are missing. Missing data is never treated as `HIGHER` risk.
-- **`LIMITED_EVIDENCE`**: Profile has academic info, eligible recurring funding, and eligible expenses, but lacks liquid reserves or independent verification.
-- **`SUFFICIENT_EVIDENCE`**: All core sections are present with eligible records and independent verification.
+### Evidence Sufficiency & Freshness Policies (v1.2.0)
+- **Recurring Expense Gate**: `ONE_TIME` expenses never contribute to monthly recurring expenses and never satisfy the essential expense evidence gate.
+- **Category-Specific Verification**: No single verified record can upgrade unrelated evidence categories. Independent verification is tracked separately for active recurring funding, recurring expenses, and fresh liquidity.
+- **Liquidity Freshness (`MAX_LIQUIDITY_EVIDENCE_AGE_DAYS = 90`)**: Only liquidity records with a valid `as_of_date` within 90 days of the reference date (and not future-dated) contribute to `total_liquid_reserves` and `liquidity_buffer_months`. Stale, missing-date, and future-dated records are excluded and reported separately (never treated as `REJECTED`).
+- **`INSUFFICIENT_EVIDENCE`**: Returned (with `score=None` and `risk_level=INSUFFICIENT`) when academic profile, eligible active recurring funding, or eligible **recurring** expense records are missing. Missing data is never treated as `HIGHER` risk.
+- **`LIMITED_EVIDENCE`**: Essential inputs exist (academic profile + eligible active recurring funding + eligible recurring expenses), but fresh liquidity is missing or any category lacks independent verification.
+- **`SUFFICIENT_EVIDENCE`**: Academic profile + eligible active recurring funding + eligible recurring expenses + fresh liquidity are all present AND independently verified in each category.
 
 ### Experimental Student Assessment Index Disclaimer
 The 300–850 student score is an **experimental, rule-based internal assessment index**, **not** equivalent to a credit bureau score or statistically calibrated probability of default (`risk_probability` is left `None`). Repayment estimates are simple `principal / tenure` estimates that explicitly exclude interest and fees.
 
 ### Production Security Configuration
-When `APP_ENV=production`, `SECRET_KEY` must be overridden with a non-default secret of at least 32 characters (enforced at startup in `backend/app/core/config.py`). Local `docker-compose.yml` defaults `APP_ENV` to `development`.
+When `APP_ENV=production`, `SECRET_KEY` must be overridden with a non-default, high-entropy secret of at least 32 characters (at least 8 distinct characters), and `DATABASE_URL` must be explicitly configured without development/localhost default credentials (enforced at startup in `backend/app/core/config.py`). Local `docker-compose.yml` defaults `APP_ENV` to `development`.

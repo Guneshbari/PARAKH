@@ -131,6 +131,26 @@ class ApplicantProfileResponse(BaseModel):
     created_at: datetime
     updated_at: datetime
 
+    @model_validator(mode="before")
+    @classmethod
+    def default_missing_segment(cls, data: Any) -> Any:
+        if isinstance(data, dict):
+            if data.get("applicant_segment") is None:
+                data["applicant_segment"] = ApplicantSegment.GIG_WORKER
+        elif hasattr(data, "applicant_segment") and getattr(data, "applicant_segment") is None:
+            return {
+                "id": getattr(data, "id"),
+                "user_id": getattr(data, "user_id"),
+                "applicant_segment": ApplicantSegment.GIG_WORKER,
+                "gig_work_type": getattr(data, "gig_work_type", None),
+                "years_working": getattr(data, "years_working", None),
+                "average_working_days": getattr(data, "average_working_days", None),
+                "business_or_loan_purpose": getattr(data, "business_or_loan_purpose", None),
+                "created_at": getattr(data, "created_at"),
+                "updated_at": getattr(data, "updated_at"),
+            }
+        return data
+
     @computed_field
     @property
     def work_type(self) -> str:

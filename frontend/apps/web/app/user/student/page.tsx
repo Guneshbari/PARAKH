@@ -110,6 +110,7 @@ export default function StudentWorkspacePage() {
   const [lType, setLType] = useState<BackendLiquidityType>('SAVINGS');
   const [lDesc, setLDesc] = useState('');
   const [lBalance, setLBalance] = useState('');
+  const [lAsOfDate, setLAsOfDate] = useState(() => new Date().toISOString().slice(0, 10));
 
   // Application & assessment form
   const [loanAmount, setLoanAmount] = useState('25000');
@@ -158,7 +159,15 @@ export default function StudentWorkspacePage() {
   }, []);
 
   useEffect(() => {
-    if (user?.id) loadAll();
+    if (!user?.id) return;
+    let active = true;
+    const run = async () => {
+      if (active) await loadAll();
+    };
+    void run();
+    return () => {
+      active = false;
+    };
   }, [user?.id, loadAll]);
 
   const handleSaveAcademic = async (e: React.FormEvent) => {
@@ -251,6 +260,7 @@ export default function StudentWorkspacePage() {
         reserve_type: lType,
         description: lDesc.trim(),
         balance: Number(lBalance),
+        as_of_date: lAsOfDate || null,
         evidence_provenance: 'SELF_DECLARED',
       });
       setLDesc('');
@@ -683,7 +693,7 @@ export default function StudentWorkspacePage() {
             <form onSubmit={handleAddLiquidity} className="space-y-4">
               <h2 className="text-lg font-semibold text-foreground">Add Savings or Liquid Reserve</h2>
               <p className="text-xs text-foreground-muted">Savings are evaluated as a liquidity buffer and are never counted as recurring monthly income.</p>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                 <select value={lType} onChange={(e) => setLType(e.target.value as BackendLiquidityType)} className="h-10 rounded-lg border border-border bg-background px-3 text-sm">
                   <option value="SAVINGS">Savings Account</option>
                   <option value="LIQUID_RESERVE">Liquid Reserve</option>
@@ -692,6 +702,7 @@ export default function StudentWorkspacePage() {
                 </select>
                 <Input required value={lDesc} onChange={(e) => setLDesc(e.target.value)} placeholder="Description" />
                 <Input required type="number" min={0} value={lBalance} onChange={(e) => setLBalance(e.target.value)} placeholder="Current Balance (INR)" />
+                <Input required type="date" value={lAsOfDate} onChange={(e) => setLAsOfDate(e.target.value)} title="Balance as-of date (must be within 90 days)" />
               </div>
               <Button type="submit" size="sm"><Plus className="size-4 mr-1.5" />Add Reserve</Button>
             </form>
@@ -795,7 +806,7 @@ export default function StudentWorkspacePage() {
                 <div className="p-3 rounded-xl bg-surface-highlight">
                   <p className="text-xs text-foreground-secondary">Methodology</p>
                   <p className="text-sm font-semibold">
-                    credora-student-deterministic v{String(((assessmentResult.explanation || {}) as Record<string, unknown>).methodology_version || '1.1.0')}
+                    credora-student-deterministic v{String(((assessmentResult.explanation || {}) as Record<string, unknown>).methodology_version || '1.2.0')}
                   </p>
                 </div>
               </div>

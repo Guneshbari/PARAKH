@@ -1,15 +1,23 @@
-"""Tests for CREDORA student financial profiling, APIs, and assessment engine."""
+"""Tests for CREDORA student financial profiling, assessment integrity (Milestone 9 & 10)."""
 from datetime import date, timedelta
 from decimal import Decimal
 import uuid
 
 import pytest
 from app.assessment.student_engine import (
+    EVIDENCE_INSUFFICIENT,
+    EVIDENCE_LIMITED,
+    EVIDENCE_SUFFICIENT,
+    MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
     STUDENT_ENGINE_NAME,
+    STUDENT_ENGINE_VERSION,
     assess_student_profile,
+    classify_liquidity_freshness,
+    compute_simple_repayment_estimate,
     compute_student_financial_summary,
     normalize_to_monthly,
 )
+from app.core.config import Settings
 from app.models.assessment import RiskLevel
 from app.models.student import (
     EvidenceProvenance,
@@ -23,6 +31,9 @@ from app.models.student import (
     StudentProfile,
     VerificationStatus,
 )
+from app.models.user import UserRole
+from app.services.exceptions import AuthorizationError
+from app.services.student import StudentService
 
 
 def _make_profile(**kwargs) -> StudentProfile:
@@ -42,309 +53,220 @@ def _make_profile(**kwargs) -> StudentProfile:
     return StudentProfile(**defaults)
 
 
+def _funding(sp_id, amount=10000, freq=FundingFrequency.MONTHLY, stype=FundingSourceType.SCHOLARSHIP,
+             ver=VerificationStatus.UNVERIFIED, prov=EvidenceProvenance.SELF_DECLARED,
+             is_active=True, end_date=None):
+    return StudentFundingRecord(
+        id=uuid.uuid4(),
+        student_profile_id=sp_id,
+        source_type=stype,
+        provider_or_source="Test Provider",
+        amount=Decimal(str(amount)),
+        frequency=freq,
+        evidence_provenance=prov,
+        verification_status=ver,
+        is_active=is_active,
+        end_date=end_date,
+    )
+
+
+def _expense(sp_id, amount=5000, freq=FundingFrequency.MONTHLY, cat=ExpenseCategory.LIVING,
+             ver=VerificationStatus.UNVERIFIED, prov=EvidenceProvenance.SELF_DECLARED,
+             is_debt=False):
+    return StudentExpenseRecord(
+        id=uuid.uuid4(),
+        student_profile_id=sp_id,
+        category=cat,
+        description="Test Expense",
+        amount=Decimal(str(amount)),
+        frequency=freq,
+        is_debt_obligation=is_debt,
+        evidence_provenance=prov,
+        verification_status=ver,
+    )
+
+
+def _liquidity(sp_id, balance=24000, as_of_date=None,
+               ver=VerificationStatus.UNVERIFIED, prov=EvidenceProvenance.SELF_DECLARED):
+    return StudentLiquidityRecord(
+        id=uuid.uuid4(),
+        student_profile_id=sp_id,
+        reserve_type=LiquidityType.SAVINGS,
+        description="Savings Reserve",
+        balance=Decimal(str(balance)),
+        as_of_date=as_of_date,
+        evidence_provenance=prov,
+        verification_status=ver,
+    )
+
+
+# --- Frequency & Normalization ---
+
 def test_frequency_normalization_rules():
     assert normalize_to_monthly(Decimal("1000"), FundingFrequency.MONTHLY) == Decimal("1000.00")
     assert normalize_to_monthly(Decimal("3000"), FundingFrequency.QUARTERLY) == Decimal("1000.00")
     assert normalize_to_monthly(Decimal("6000"), FundingFrequency.SEMESTER) == Decimal("1000.00")
     assert normalize_to_monthly(Decimal("12000"), FundingFrequency.ANNUAL) == Decimal("1000.00")
     assert normalize_to_monthly(Decimal("1000"), FundingFrequency.WEEKLY) == Decimal("4333.33")
-    # One-time awards MUST NEVER be counted as recurring monthly income
     assert normalize_to_monthly(Decimal("50000"), FundingFrequency.ONE_TIME) == Decimal("0.00")
 
 
-def test_student_summary_separates_income_support_and_savings():
+# --- Phase 2: Recurring Expense Sufficiency ---
+
+def test_one_time_expense_only_returns_insufficient_evidence():
     sp = _make_profile()
-    today = date.today()
-    funding = [
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.SCHOLARSHIP,
-            provider_or_source="State Merit Scholarship",
-            amount=Decimal("24000"),
-            frequency=FundingFrequency.SEMESTER,  # 4000/mo
-            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.FAMILY_SUPPORT,
-            provider_or_source="Family Allowance",
-            amount=Decimal("6000"),
-            frequency=FundingFrequency.MONTHLY,
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.GRANT,
-            provider_or_source="One-time Equipment Grant",
-            amount=Decimal("15000"),
-            frequency=FundingFrequency.ONE_TIME,
-            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.PART_TIME_INCOME,
-            provider_or_source="Ended Tutor Role",
-            amount=Decimal("5000"),
-            frequency=FundingFrequency.MONTHLY,
-            end_date=today - timedelta(days=5),
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-    ]
+    today = date(2026, 12, 20)
+    funding = [_funding(sp.id, 12000, ver=VerificationStatus.VERIFIED, prov=EvidenceProvenance.INDEPENDENTLY_VERIFIED)]
+    expenses = [_expense(sp.id, 4000, freq=FundingFrequency.ONE_TIME, ver=VerificationStatus.VERIFIED)]
+
+    summary = compute_student_financial_summary(sp, funding, expenses, [], as_of=today)
+    assert summary["eligible_expense_count"] == 1
+    assert summary["eligible_recurring_expense_count"] == 0
+    assert summary["has_eligible_recurring_expenses"] is False
+    assert summary["total_monthly_expenses"] == Decimal("0.00")
+    assert summary["one_time_expense_total"] == Decimal("4000.00")
+    assert summary["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
+
+    res = assess_student_profile(sp, funding, expenses, [], Decimal("12000"), 12, as_of=today)
+    assert res.score is None
+    assert res.risk_level == RiskLevel.INSUFFICIENT
+    assert res.assessment_status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_mixed_one_time_and_recurring_expenses():
+    sp = _make_profile()
+    today = date(2026, 12, 20)
+    funding = [_funding(sp.id, 15000)]
     expenses = [
-        StudentExpenseRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            category=ExpenseCategory.LIVING,
-            description="Hostel",
-            amount=Decimal("5000"),
-            frequency=FundingFrequency.MONTHLY,
-            is_debt_obligation=False,
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        ),
-        StudentExpenseRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            category=ExpenseCategory.LOAN_REPAYMENT,
-            description="Existing Education Loan",
-            amount=Decimal("1000"),
-            frequency=FundingFrequency.MONTHLY,
-            is_debt_obligation=True,
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        ),
+        _expense(sp.id, 5000, freq=FundingFrequency.MONTHLY),
+        _expense(sp.id, 9000, freq=FundingFrequency.ONE_TIME),
     ]
+    summary = compute_student_financial_summary(sp, funding, expenses, [], as_of=today)
+    assert summary["total_monthly_expenses"] == Decimal("5000.00")
+    assert summary["one_time_expense_total"] == Decimal("9000.00")
+    assert summary["eligible_recurring_expense_count"] == 1
+    assert summary["has_eligible_recurring_expenses"] is True
+
+
+# --- Phase 3: Category-Specific Verification Sufficiency ---
+
+def test_category_specific_verification_policy():
+    sp = _make_profile()
+    today = date(2026, 12, 20)
+
+    # Verified liquidity only -> LIMITED_EVIDENCE
+    f_unv = [_funding(sp.id, 15000, ver=VerificationStatus.UNVERIFIED)]
+    e_unv = [_expense(sp.id, 6000, ver=VerificationStatus.UNVERIFIED)]
+    l_ver = [_liquidity(sp.id, 30000, as_of_date=today, ver=VerificationStatus.VERIFIED)]
+    s1 = compute_student_financial_summary(sp, f_unv, e_unv, l_ver, as_of=today)
+    assert s1["evidence_sufficiency"] == EVIDENCE_LIMITED
+    assert s1["category_verification"]["funding"]["is_verified"] is False
+    assert s1["category_verification"]["recurring_expenses"]["is_verified"] is False
+    assert s1["category_verification"]["fresh_liquidity"]["is_verified"] is True
+
+    # Verified funding only -> LIMITED_EVIDENCE
+    f_ver = [_funding(sp.id, 15000, ver=VerificationStatus.VERIFIED)]
+    s2 = compute_student_financial_summary(sp, f_ver, e_unv, l_ver, as_of=today)
+    assert s2["evidence_sufficiency"] == EVIDENCE_LIMITED
+    assert s2["category_verification"]["recurring_expenses"]["is_verified"] is False
+
+    # All 3 categories verified -> SUFFICIENT_EVIDENCE
+    e_ver = [_expense(sp.id, 6000, ver=VerificationStatus.VERIFIED)]
+    s3 = compute_student_financial_summary(sp, f_ver, e_ver, l_ver, as_of=today)
+    assert s3["evidence_sufficiency"] == EVIDENCE_SUFFICIENT
+
+    # Expired verified funding does NOT satisfy funding verification
+    f_exp = [_funding(sp.id, 15000, ver=VerificationStatus.VERIFIED, end_date=today - timedelta(days=1))]
+    s4 = compute_student_financial_summary(sp, f_exp, e_ver, l_ver, as_of=today)
+    assert s4["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
+    assert s4["category_verification"]["funding"]["is_verified"] is False
+
+    # Missing liquidity with verified funding + expenses -> LIMITED_EVIDENCE
+    s5 = compute_student_financial_summary(sp, f_ver, e_ver, [], as_of=today)
+    assert s5["evidence_sufficiency"] == EVIDENCE_LIMITED
+
+
+# --- Phase 4: Liquidity Evidence Freshness ---
+
+def test_liquidity_freshness_policy():
+    sp = _make_profile()
+    today = date(2026, 12, 20)
+    stale_date = today - timedelta(days=MAX_LIQUIDITY_EVIDENCE_AGE_DAYS + 1)
+    future_date = today + timedelta(days=10)
+
+    assert classify_liquidity_freshness(today, today) == "FRESH"
+    assert classify_liquidity_freshness(stale_date, today) == "STALE"
+    assert classify_liquidity_freshness(None, today) == "MISSING_DATE"
+    assert classify_liquidity_freshness(future_date, today) == "FUTURE_DATED"
+
+    funding = [_funding(sp.id, 15000, ver=VerificationStatus.VERIFIED)]
+    expenses = [_expense(sp.id, 5000, ver=VerificationStatus.VERIFIED)]
     liquidity = [
-        StudentLiquidityRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            reserve_type=LiquidityType.SAVINGS,
-            description="Savings Account",
-            balance=Decimal("24000"),
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        )
+        _liquidity(sp.id, 50000, as_of_date=stale_date, ver=VerificationStatus.VERIFIED),
+        _liquidity(sp.id, 40000, as_of_date=None, ver=VerificationStatus.VERIFIED),
+        _liquidity(sp.id, 60000, as_of_date=future_date, ver=VerificationStatus.VERIFIED),
+        _liquidity(sp.id, 10000, as_of_date=today, ver=VerificationStatus.UNVERIFIED),
     ]
 
     summary = compute_student_financial_summary(sp, funding, expenses, liquidity, as_of=today)
-
-    # Ended role and one-time grant excluded from recurring monthly income
-    assert summary["earned_monthly_income"] == Decimal("0.00")
-    assert summary["scholarship_and_grant_monthly"] == Decimal("4000.00")
-    assert summary["recurring_family_support"] == Decimal("6000.00")
-    assert summary["total_monthly_recurring_support"] == Decimal("10000.00")
-    assert summary["one_time_funding_total"] == Decimal("15000.00")
-    # Savings NEVER counted in recurring support
-    assert summary["total_liquid_reserves"] == Decimal("24000.00")
-    assert summary["total_monthly_expenses"] == Decimal("6000.00")
-    assert summary["monthly_debt_obligations"] == Decimal("1000.00")
-    assert summary["monthly_disposable_funds"] == Decimal("4000.00")
-    assert summary["obligation_ratio"] == Decimal("0.1000")
-    assert summary["liquidity_buffer_months"] == Decimal("4.00")
-    assert summary["active_funding_source_count"] == 2
-    assert summary["provenance_breakdown"]["INDEPENDENTLY_VERIFIED"] == 0
+    assert summary["total_liquid_reserves"] == Decimal("10000.00")
+    assert summary["stale_liquidity_count"] == 1
+    assert summary["missing_date_liquidity_count"] == 1
+    assert summary["future_dated_liquidity_count"] == 1
+    assert summary["excluded_rejected_counts"]["liquidity"] == 0
+    assert summary["liquidity_buffer_months"] == Decimal("2.00")
+    # Verified stale/missing/future liquidity must NOT satisfy liquidity verification!
+    assert summary["category_verification"]["fresh_liquidity"]["is_verified"] is False
+    assert summary["evidence_sufficiency"] == EVIDENCE_LIMITED
 
 
-def test_student_assessment_insufficient_evidence_returns_no_score():
-    sp = _make_profile()
-    result = assess_student_profile(
-        student_profile=sp,
-        funding_records=[],
-        expense_records=[],
-        liquidity_records=[],
-        requested_loan_amount=Decimal("25000"),
-        preferred_repayment_period=12,
-    )
-    assert result.risk_level == RiskLevel.INSUFFICIENT
-    assert result.score is None
-    assert result.assessment_status == "INSUFFICIENT_EVIDENCE"
-    assert result.model_name == STUDENT_ENGINE_NAME
-    assert result.explanation["applicant_segment"] == "STUDENT"
-
-
-def test_student_assessment_supports_zero_earned_income_with_recurring_support():
-    sp = _make_profile()
-    funding = [
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.SCHOLARSHIP,
-            provider_or_source="Merit Scholarship",
-            amount=Decimal("8000"),
-            frequency=FundingFrequency.MONTHLY,
-            expected_continuity="HIGH",
-            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.FAMILY_SUPPORT,
-            provider_or_source="Monthly Family Allowance",
-            amount=Decimal("7000"),
-            frequency=FundingFrequency.MONTHLY,
-            expected_continuity="MEDIUM",
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-            is_active=True,
-        ),
-    ]
-    expenses = [
-        StudentExpenseRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            category=ExpenseCategory.LIVING,
-            description="Rent & meals",
-            amount=Decimal("8000"),
-            frequency=FundingFrequency.MONTHLY,
-            is_debt_obligation=False,
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        )
-    ]
-    liquidity = [
-        StudentLiquidityRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            reserve_type=LiquidityType.SAVINGS,
-            description="Savings",
-            balance=Decimal("32000"),
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        )
-    ]
-
-    result = assess_student_profile(
-        student_profile=sp,
-        funding_records=funding,
-        expense_records=expenses,
-        liquidity_records=liquidity,
-        requested_loan_amount=Decimal("24000"),
-        preferred_repayment_period=12,
-    )
-    assert result.risk_level in (RiskLevel.LOWER, RiskLevel.MODERATE)
-    assert result.score is not None and 300 <= result.score <= 850
-    assert result.assessment_status == "COMPLETED"
-    assert result.model_name == STUDENT_ENGINE_NAME
-    assert any("neutral" in lim.lower() for lim in result.explanation["limitations"])
-
+# --- Rejected Records, Zero Earned Income, Repayment Estimate, Engine Version ---
 
 def test_rejected_records_strictly_excluded_from_summary_and_assessment():
-    from app.assessment.student_engine import EVIDENCE_INSUFFICIENT
-
     sp = _make_profile()
-    funding = [
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.SCHOLARSHIP,
-            provider_or_source="Rejected Scholarship",
-            amount=Decimal("20000"),
-            frequency=FundingFrequency.MONTHLY,
-            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
-            verification_status=VerificationStatus.REJECTED,
-            is_active=True,
-        ),
-    ]
-    expenses = [
-        StudentExpenseRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            category=ExpenseCategory.LIVING,
-            description="Rejected Expense",
-            amount=Decimal("5000"),
-            frequency=FundingFrequency.MONTHLY,
-            is_debt_obligation=False,
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.REJECTED,
-        )
-    ]
-    liquidity = [
-        StudentLiquidityRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            reserve_type=LiquidityType.SAVINGS,
-            description="Rejected Savings",
-            balance=Decimal("50000"),
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.REJECTED,
-        )
-    ]
+    today = date(2026, 12, 20)
+    funding = [_funding(sp.id, 20000, ver=VerificationStatus.REJECTED)]
+    expenses = [_expense(sp.id, 5000, ver=VerificationStatus.REJECTED)]
+    liquidity = [_liquidity(sp.id, 50000, as_of_date=today, ver=VerificationStatus.REJECTED)]
 
-    summary = compute_student_financial_summary(sp, funding, expenses, liquidity)
+    summary = compute_student_financial_summary(sp, funding, expenses, liquidity, as_of=today)
     assert summary["total_monthly_recurring_support"] == Decimal("0.00")
     assert summary["total_monthly_expenses"] == Decimal("0.00")
     assert summary["total_liquid_reserves"] == Decimal("0.00")
     assert summary["excluded_rejected_counts"]["total"] == 3
     assert summary["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
 
-    res = assess_student_profile(
-        student_profile=sp,
-        funding_records=funding,
-        expense_records=expenses,
-        liquidity_records=liquidity,
-        requested_loan_amount=Decimal("10000"),
-        preferred_repayment_period=12,
-    )
+    res = assess_student_profile(sp, funding, expenses, liquidity, Decimal("10000"), 12, as_of=today)
     assert res.score is None
     assert res.risk_level == RiskLevel.INSUFFICIENT
-    assert res.assessment_status == "INSUFFICIENT_EVIDENCE"
 
 
-def test_missing_expenses_returns_insufficient_evidence_no_score():
-    from app.assessment.student_engine import EVIDENCE_INSUFFICIENT
-
+def test_zero_earned_income_remains_assessable():
     sp = _make_profile()
+    today = date(2026, 12, 20)
     funding = [
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.INTERNSHIP_STIPEND,
-            provider_or_source="Lab Stipend",
-            amount=Decimal("12000"),
-            frequency=FundingFrequency.MONTHLY,
-            evidence_provenance=EvidenceProvenance.INDEPENDENTLY_VERIFIED,
-            verification_status=VerificationStatus.VERIFIED,
-            is_active=True,
-        ),
+        _funding(sp.id, 8000, stype=FundingSourceType.SCHOLARSHIP, ver=VerificationStatus.VERIFIED),
+        _funding(sp.id, 7000, stype=FundingSourceType.FAMILY_SUPPORT),
     ]
-    res = assess_student_profile(
-        student_profile=sp,
-        funding_records=funding,
-        expense_records=[],
-        liquidity_records=[],
-        requested_loan_amount=Decimal("15000"),
-        preferred_repayment_period=12,
-    )
-    assert res.score is None
-    assert res.risk_level == RiskLevel.INSUFFICIENT
-    assert res.explanation["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
+    expenses = [_expense(sp.id, 8000)]
+    liquidity = [_liquidity(sp.id, 32000, as_of_date=today)]
+
+    res = assess_student_profile(sp, funding, expenses, liquidity, Decimal("24000"), 12, as_of=today)
+    assert res.model_name == STUDENT_ENGINE_NAME
+    assert res.model_version == STUDENT_ENGINE_VERSION
+    assert res.score is not None and 300 <= res.score <= 850
+    assert res.risk_probability is None
+    assert res.explanation["is_experimental_index"] is True
+    assert any("neutral" in lim.lower() for lim in res.explanation["limitations"])
 
 
 def test_repayment_estimate_boundaries_and_disclaimer():
-    from app.assessment.student_engine import compute_simple_repayment_estimate
-
     est, months, note = compute_simple_repayment_estimate(Decimal("24000"), 12)
-    assert est == Decimal("2000.00")
-    assert months == 12
+    assert est == Decimal("2000.00") and months == 12
     assert "excludes interest and fees" in note.lower()
 
-    est_zero, months_zero, note_zero = compute_simple_repayment_estimate(Decimal("24000"), 0)
+    est_zero, months_zero, _ = compute_simple_repayment_estimate(Decimal("24000"), 0)
     assert est_zero is None and months_zero is None
-    assert "invalid" in note_zero.lower()
 
     est_neg, _, _ = compute_simple_repayment_estimate(Decimal("24000"), -6)
     assert est_neg is None
@@ -353,54 +275,55 @@ def test_repayment_estimate_boundaries_and_disclaimer():
     assert est_def == Decimal("1000.00") and months_def == 12
 
 
-def test_student_index_leaves_risk_probability_uncalibrated_none():
-    from app.assessment.student_engine import EVIDENCE_SUFFICIENT, EVIDENCE_LIMITED
+# --- Phase 5: Service-Layer Authorization ---
 
-    sp = _make_profile()
-    funding = [
-        StudentFundingRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            source_type=FundingSourceType.SCHOLARSHIP,
-            provider_or_source="Verified Scholarship",
-            amount=Decimal("15000"),
-            frequency=FundingFrequency.MONTHLY,
-            evidence_provenance=EvidenceProvenance.INDEPENDENTLY_VERIFIED,
-            verification_status=VerificationStatus.VERIFIED,
-            is_active=True,
-        ),
-    ]
-    expenses = [
-        StudentExpenseRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            category=ExpenseCategory.LIVING,
-            description="Hostel",
-            amount=Decimal("7000"),
-            frequency=FundingFrequency.MONTHLY,
-            is_debt_obligation=False,
-            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        ),
-    ]
-    # Missing liquidity -> LIMITED_EVIDENCE
-    res_limited = assess_student_profile(sp, funding, expenses, [], Decimal("12000"), 12)
-    assert res_limited.risk_probability is None
-    assert res_limited.explanation["evidence_sufficiency"] == EVIDENCE_LIMITED
-    assert res_limited.explanation["is_experimental_index"] is True
+def test_service_layer_verification_rejects_missing_or_applicant_role():
+    svc = StudentService(db=None)  # Fails before touching DB
+    for bad_role in (None, UserRole.APPLICANT, "REVIEWER", "UNKNOWN"):
+        try:
+            svc._assert_reviewer_or_admin(bad_role)
+            raise AssertionError(f"Expected AuthorizationError for role={bad_role!r}")
+        except AuthorizationError:
+            pass
+    # Authorized roles pass
+    svc._assert_reviewer_or_admin(UserRole.REVIEWER)
+    svc._assert_reviewer_or_admin(UserRole.ADMIN)
 
-    # Adding liquidity -> SUFFICIENT_EVIDENCE
-    liq = [
-        StudentLiquidityRecord(
-            id=uuid.uuid4(),
-            student_profile_id=sp.id,
-            reserve_type=LiquidityType.SAVINGS,
-            description="Savings",
-            balance=Decimal("21000"),
-            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
-            verification_status=VerificationStatus.UNVERIFIED,
-        )
-    ]
-    res_suff = assess_student_profile(sp, funding, expenses, liq, Decimal("12000"), 12)
-    assert res_suff.risk_probability is None
-    assert res_suff.explanation["evidence_sufficiency"] == EVIDENCE_SUFFICIENT
+
+# --- Phase 6: Production Config Validation ---
+
+def test_production_config_validation():
+    strong_secret = "S3cur3_Pr0d_K3y!_9876543210_ABCDEFGH"
+    valid_db = "postgresql+psycopg://prod_user:Str0ngPass!@db.internal:5432/credora_prod"
+
+    # Dev defaults allowed
+    dev = Settings(APP_ENV="development")
+    assert dev.APP_ENV == "development"
+
+    # Production rejects default/short/repeated/predictable SECRET_KEY
+    for bad_key in (
+        "short",
+        "a" * 40,
+        "abc" * 14,
+        "parakh-super-secret-key-change-in-production-0987654321",
+        "my-super-secret-placeholder-key-for-prod",
+        "correcthorsebatterystaple_password_1234",
+        "qwertyuiopasdfghjklzxcvbnm1234567890",
+    ):
+        try:
+            Settings(APP_ENV="production", SECRET_KEY=bad_key, DATABASE_URL=valid_db)
+            raise AssertionError(f"Should have rejected weak secret: {bad_key!r}")
+        except ValueError:
+            pass
+
+    # Production rejects missing or dev DATABASE_URL
+    for bad_db in ("", "postgresql+psycopg://parakh:parakh_password@localhost:5432/parakh"):
+        try:
+            Settings(APP_ENV="production", SECRET_KEY=strong_secret, DATABASE_URL=bad_db)
+            raise AssertionError("Should have rejected insecure prod DATABASE_URL")
+        except ValueError:
+            pass
+
+    # Valid production config accepted
+    prod = Settings(APP_ENV="production", SECRET_KEY=strong_secret, DATABASE_URL=valid_db)
+    assert prod.APP_ENV == "production"

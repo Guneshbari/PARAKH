@@ -172,9 +172,9 @@ class StudentService:
         return provenance
 
     def _assert_reviewer_or_admin(self, actor_role: Optional[UserRole]) -> None:
-        if actor_role not in (UserRole.REVIEWER, UserRole.ADMIN):
+        if not isinstance(actor_role, UserRole) or actor_role not in (UserRole.REVIEWER, UserRole.ADMIN):
             raise AuthorizationError(
-                "Only authorized reviewers or administrators can verify or reject student evidence."
+                "Explicitly authenticated REVIEWER or ADMIN role is required to verify or reject student evidence."
             )
 
     def _has_material_change(
@@ -424,8 +424,9 @@ class StudentService:
         record_id: uuid.UUID,
         update: RecordVerificationUpdate,
         reviewer_user_id: uuid.UUID,
-        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
+        reviewer_role: Optional[UserRole] = None,
     ) -> StudentFundingRecord:
+        self._assert_reviewer_or_admin(reviewer_role)
         rec = self.db.query(StudentFundingRecord).filter(StudentFundingRecord.id == record_id).first()
         if not rec:
             raise EntityNotFoundError(f"StudentFundingRecord '{record_id}' not found.")
@@ -530,8 +531,9 @@ class StudentService:
         record_id: uuid.UUID,
         update: RecordVerificationUpdate,
         reviewer_user_id: uuid.UUID,
-        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
+        reviewer_role: Optional[UserRole] = None,
     ) -> StudentExpenseRecord:
+        self._assert_reviewer_or_admin(reviewer_role)
         rec = self.db.query(StudentExpenseRecord).filter(StudentExpenseRecord.id == record_id).first()
         if not rec:
             raise EntityNotFoundError(f"StudentExpenseRecord '{record_id}' not found.")
@@ -636,8 +638,9 @@ class StudentService:
         record_id: uuid.UUID,
         update: RecordVerificationUpdate,
         reviewer_user_id: uuid.UUID,
-        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
+        reviewer_role: Optional[UserRole] = None,
     ) -> StudentLiquidityRecord:
+        self._assert_reviewer_or_admin(reviewer_role)
         rec = self.db.query(StudentLiquidityRecord).filter(StudentLiquidityRecord.id == record_id).first()
         if not rec:
             raise EntityNotFoundError(f"StudentLiquidityRecord '{record_id}' not found.")

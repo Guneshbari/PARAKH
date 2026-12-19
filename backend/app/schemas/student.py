@@ -1,7 +1,7 @@
 """Pydantic schemas for student profile, financial records, and summary."""
 from datetime import date, datetime
 from decimal import Decimal
-from typing import Dict, List, Optional
+from typing import Any, Dict, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
@@ -221,21 +221,31 @@ class StudentFinancialSummary(BaseModel):
     recurring_family_support: Decimal
     other_recurring_support: Decimal
     one_time_funding_total: Decimal
+    one_time_expense_total: Decimal = Decimal("0.00")
     total_monthly_expenses: Decimal
     monthly_living_expenses: Decimal
     monthly_education_expenses: Decimal
     monthly_debt_obligations: Decimal
     monthly_disposable_funds: Decimal
     total_liquid_reserves: Decimal
+    reference_date: Optional[str] = None
+    max_liquidity_age_days: int = 90
     expense_coverage_ratio: Optional[Decimal] = None
     obligation_ratio: Optional[Decimal] = None
     liquidity_buffer_months: Optional[Decimal] = None
     funding_source_concentration: Optional[Decimal] = None
     active_funding_source_count: int
+    eligible_expense_count: int = 0
+    eligible_recurring_expense_count: int = 0
     evidence_completeness_score: Decimal
     evidence_sufficiency: str = "INSUFFICIENT_EVIDENCE"
     has_eligible_expenses: bool = False
+    has_eligible_recurring_expenses: bool = False
     has_eligible_liquidity: bool = False
+    stale_liquidity_count: int = 0
+    missing_date_liquidity_count: int = 0
+    future_dated_liquidity_count: int = 0
+    category_verification: Dict[str, Any] = Field(default_factory=dict)
     provenance_breakdown: Dict[str, int]
     verification_breakdown: Dict[str, int] = Field(default_factory=dict)
     excluded_rejected_counts: Dict[str, int] = Field(default_factory=dict)

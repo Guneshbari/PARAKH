@@ -5,8 +5,54 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 _INSECURE_DEFAULT_SECRETS = {
     "parakh-super-secret-key-change-in-production-0987654321",
     "change-me",
+    "changeme",
     "secret",
+    "dev-secret",
+    "test-secret",
 }
+
+_PREDICTABLE_SECRET_SUBSTRINGS = (
+    "change-in-production",
+    "change_in_production",
+    "changeme",
+    "change-me",
+    "placeholder",
+    "example",
+    "password",
+    "qwerty",
+    "123456",
+    "098765",
+    "default-secret",
+    "default_secret",
+    "super-secret",
+    "super_secret",
+    "test-secret",
+    "dev-secret",
+)
+
+
+def _is_weak_secret(key: str) -> bool:
+    """Reject default, short, repeated-character, or predictable secrets."""
+    lowered = key.lower()
+    if key in _INSECURE_DEFAULT_SECRETS or len(key) < 32:
+        return True
+    if len(set(key)) < 10:
+        return True
+    if any(token in lowered for token in _PREDICTABLE_SECRET_SUBSTRINGS):
+        return True
+    # Reject simple repeated chunk patterns (e.g., "abcabcabc...")
+    for period in range(1, 9):
+        chunk = key[:period]
+        if chunk * (len(key) // period) == key[: period * (len(key) // period)]:
+            return True
+    return False
+
+_INSECURE_PROD_DB_MARKERS = (
+    "parakh:parakh_password@",
+    "postgres:postgres@",
+    "localhost:5432/parakh",
+    "127.0.0.1:5432/parakh",
+)
 
 
 class Settings(BaseSettings):
@@ -37,6 +83,9 @@ class Settings(BaseSettings):
     # Assessment Engine Selection ("mock" or "ml")
     ASSESSMENT_ENGINE: str = "mock"
 
+    # Student Assessment Configuration
+    MAX_LIQUIDITY_EVIDENCE_AGE_DAYS: int = 90
+
     # ML Inference Pipeline Configuration
     ML_MANIFEST_PATH: Optional[str] = None
     ML_DATASET_PATH: Optional[str] = None
@@ -45,10 +94,22 @@ class Settings(BaseSettings):
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
         if self.APP_ENV.lower().strip() == "production":
-            if self.SECRET_KEY in _INSECURE_DEFAULT_SECRETS or len(self.SECRET_KEY) < 32:
+            key = (self.SECRET_KEY or "").strip()
+            if _is_weak_secret(key):
                 raise ValueError(
-                    "In production (APP_ENV=production), SECRET_KEY must be set to a strong, "
-                    "non-default value of at least 32 characters."
+                    "In production (APP_ENV=production), SECRET_KEY must be explicitly set "
+                    "to a strong, non-default, non-predictable secret of at least 32 characters."
+                )
+
+            db_url = (self.DATABASE_URL or "").strip()
+            if not db_url:
+                raise ValueError(
+                    "In production (APP_ENV=production), DATABASE_URL must be explicitly configured."
+                )
+            if any(marker in db_url for marker in _INSECURE_PROD_DB_MARKERS):
+                raise ValueError(
+                    "In production (APP_ENV=production), DATABASE_URL must not use "
+                    "development/default database credentials or localhost defaults."
                 )
         return self
 

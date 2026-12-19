@@ -1,18 +1,35 @@
 """Deterministic student financial summary and experimental assessment engine.
 
-Milestone 9 — Assessment Integrity & Evidence Verification Policy:
+Milestone 10 — Assessment Integrity Closure (v1.2.0):
 - Strictly separate from the gig-worker telemetry pipeline and LightGBM model.
 - Centralized evidence eligibility policy: REJECTED records are strictly excluded
   from all recurring support, expense, and liquidity calculations.
-- Unverified/self-declared records remain usable in provisional calculations but
-  carry lower evidentiary confidence and keep the profile in LIMITED_EVIDENCE
-  until independent verification is recorded.
-- Explicit evidence sufficiency states (INSUFFICIENT_EVIDENCE, LIMITED_EVIDENCE,
-  SUFFICIENT_EVIDENCE) are independent of risk classification.
-- When essential evidence (academic profile, eligible recurring funding, or
-  eligible expense records) is missing, NO numeric score is produced.
-- The 300–850 output is an experimental rule-based internal assessment index,
-  NOT a bureau credit score or statistically calibrated probability of default.
+- Recurring Expense Sufficiency Policy:
+    ONE_TIME expense records are tracked separately and MUST NOT contribute to
+    monthly recurring expense totals or satisfy the essential recurring expense
+    evidence gate. Only eligible non-ONE_TIME expense records satisfy the gate.
+- Category-Specific Verification Policy:
+    No single verified record can upgrade unrelated evidence categories.
+    * INSUFFICIENT_EVIDENCE: missing academic profile, zero eligible active
+      recurring funding, or zero eligible recurring expenses. (score=None.)
+    * SUFFICIENT_EVIDENCE: academic profile + >=1 eligible active recurring
+      funding + >=1 eligible recurring expense + >=1 fresh eligible liquidity
+      record AND at least one VERIFIED record in EACH of those three categories
+      (funding, recurring expenses, fresh liquidity).
+    * LIMITED_EVIDENCE: essential inputs exist (academic profile + eligible
+      active recurring funding + eligible recurring expenses), but fresh
+      liquidity is missing or any category lacks independent verification.
+- Liquidity Evidence Freshness Policy:
+    Default MAX_LIQUIDITY_EVIDENCE_AGE_DAYS = 90 days relative to the
+    deterministic reference date (as_of or date.today()).
+    * Missing as_of_date -> excluded from current reserves (missing_date_liquidity_count).
+    * Future-dated (as_of_date > ref_date) -> excluded from current reserves (future_dated_liquidity_count).
+    * Stale ((ref_date - as_of_date).days > max_age_days) -> excluded from current reserves (stale_liquidity_count).
+    * Stale/missing-date/future-dated records are NOT treated as REJECTED.
+- Experimental Index Disclaimer:
+    The 300–850 output is an experimental rule-based internal assessment index,
+    NOT a bureau credit score or statistically calibrated probability of default
+    (risk_probability is strictly None).
 - Repayment estimates are simple principal / tenure estimates excluding interest
   and fees.
 - Missing conventional credit history is treated neutrally (zero penalty).
@@ -36,7 +53,9 @@ from app.models.student import (
 )
 
 STUDENT_ENGINE_NAME = "credora-student-deterministic"
-STUDENT_ENGINE_VERSION = "1.1.0"
+STUDENT_ENGINE_VERSION = "1.2.0"
+
+MAX_LIQUIDITY_EVIDENCE_AGE_DAYS = 90
 
 EVIDENCE_INSUFFICIENT = "INSUFFICIENT_EVIDENCE"
 EVIDENCE_LIMITED = "LIMITED_EVIDENCE"
@@ -71,11 +90,29 @@ def is_evidence_eligible(verification_status: Optional[VerificationStatus]) -> b
     return verification_status != VerificationStatus.REJECTED
 
 
+def classify_liquidity_freshness(
+    as_of_date: Optional[date],
+    ref_date: date,
+    max_age_days: int = MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
+) -> str:
+    """Classify a liquidity record's date freshness relative to ref_date.
+
+    Returns one of: 'FRESH', 'MISSING_DATE', 'FUTURE_DATED', 'STALE'.
+    """
+    if as_of_date is None:
+        return "MISSING_DATE"
+    if as_of_date > ref_date:
+        return "FUTURE_DATED"
+    if (ref_date - as_of_date).days > max_age_days:
+        return "STALE"
+    return "FRESH"
+
+
 def normalize_to_monthly(amount: Decimal, frequency: FundingFrequency) -> Decimal:
     """Normalize a recurring amount to its comparable monthly equivalent.
 
     ONE_TIME amounts strictly return Decimal('0.00') so they are never counted
-    as recurring monthly income.
+    as recurring monthly income or recurring monthly expenses.
     """
     amt = Decimal(str(amount))
     factor = _FREQUENCY_TO_MONTHLY_FACTOR.get(frequency, Decimal("0"))
@@ -86,11 +123,7 @@ def compute_simple_repayment_estimate(
     requested_loan_amount: Decimal,
     preferred_repayment_period: Optional[int],
 ) -> Tuple[Optional[Decimal], Optional[int], str]:
-    """Compute a transparent, interest-and-fees-exclusive simple repayment estimate.
-
-    Returns:
-        (estimated_monthly_principal, repayment_months, note)
-    """
+    """Compute a transparent, interest-and-fees-exclusive simple repayment estimate."""
     amt = Decimal(str(requested_loan_amount))
     if amt <= 0:
         return None, None, "Invalid loan amount; repayment estimate unavailable."
@@ -146,7 +179,6 @@ def _estimate_continuity_score(record: StudentFundingRecord, ref_date: date) -> 
     elif record.source_type in (FundingSourceType.INTERNSHIP_STIPEND, FundingSourceType.PART_TIME_INCOME):
         base = Decimal("0.70")
     elif record.source_type == FundingSourceType.FAMILY_SUPPORT:
-        # Family support is kept distinct and never assumed guaranteed or permanent
         base = Decimal("0.55")
     else:
         base = Decimal("0.50")
@@ -172,12 +204,9 @@ def compute_student_financial_summary(
     expense_records: Sequence[StudentExpenseRecord],
     liquidity_records: Sequence[StudentLiquidityRecord],
     as_of: Optional[date] = None,
+    max_liquidity_age_days: int = MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
 ) -> Dict[str, Any]:
-    """Compute reproducible monthly financial metrics from eligible student records.
-
-    Strictly excludes REJECTED records from all totals and ratios.
-    Tracks excluded counts explicitly for transparency and auditing.
-    """
+    """Compute reproducible monthly financial metrics from eligible student records."""
     ref_date = as_of or date.today()
 
     earned_monthly = Decimal("0.00")
@@ -194,6 +223,11 @@ def compute_student_financial_summary(
     rejected_funding_count = 0
     rejected_expense_count = 0
     rejected_liquidity_count = 0
+
+    # Category-specific verification counters (core eligible records only)
+    verified_active_recurring_funding_count = 0
+    verified_recurring_expense_count = 0
+    verified_fresh_liquidity_count = 0
 
     for rec in funding_records:
         prov_key = rec.evidence_provenance.value if rec.evidence_provenance else EvidenceProvenance.SELF_DECLARED.value
@@ -220,6 +254,8 @@ def compute_student_financial_summary(
             continue
 
         active_source_monthly.append((rec, monthly))
+        if rec.verification_status == VerificationStatus.VERIFIED:
+            verified_active_recurring_funding_count += 1
 
         if rec.source_type in (FundingSourceType.INTERNSHIP_STIPEND, FundingSourceType.PART_TIME_INCOME):
             earned_monthly += monthly
@@ -239,6 +275,8 @@ def compute_student_financial_summary(
     debt_monthly = Decimal("0.00")
     other_expenses_monthly = Decimal("0.00")
     eligible_expense_count = 0
+    eligible_recurring_expense_count = 0
+    one_time_expense_total = Decimal("0.00")
 
     for exp in expense_records:
         prov_key = exp.evidence_provenance.value if exp.evidence_provenance else EvidenceProvenance.SELF_DECLARED.value
@@ -253,8 +291,16 @@ def compute_student_financial_summary(
         eligible_records.append(exp)
         eligible_expense_count += 1
 
+        # ONE_TIME expenses MUST NOT contribute to recurring monthly expenses
+        # or satisfy the essential recurring expense evidence gate.
         if exp.frequency == FundingFrequency.ONE_TIME:
+            one_time_expense_total += Decimal(str(exp.amount))
             continue
+
+        eligible_recurring_expense_count += 1
+        if exp.verification_status == VerificationStatus.VERIFIED:
+            verified_recurring_expense_count += 1
+
         monthly = normalize_to_monthly(exp.amount, exp.frequency)
         if exp.category == ExpenseCategory.LIVING:
             living_monthly += monthly
@@ -269,14 +315,20 @@ def compute_student_financial_summary(
         living_monthly + education_monthly + debt_monthly + other_expenses_monthly
     ).quantize(_Q2, rounding=ROUND_HALF_UP)
 
+    has_recurring_expenses = eligible_recurring_expense_count > 0
+
     monthly_disposable: Optional[Decimal] = None
-    if eligible_expense_count > 0:
+    if has_recurring_expenses:
         monthly_disposable = (total_recurring - total_monthly_expenses).quantize(_Q2, rounding=ROUND_HALF_UP)
 
-    # Savings / liquid reserves are strictly NEVER added to recurring monthly income.
-    # Missing liquidity record is NOT treated as a verified zero balance.
-    eligible_liquidity_count = 0
+    # Liquidity freshness policy: only FRESH, eligible liquidity contributes to
+    # current reserves, liquidity buffer months, and liquidity sufficiency.
+    fresh_eligible_liquidity_count = 0
+    stale_liquidity_count = 0
+    missing_date_liquidity_count = 0
+    future_dated_liquidity_count = 0
     total_liquid_reserves = Decimal("0.00")
+
     for liq in liquidity_records:
         prov_key = liq.evidence_provenance.value if liq.evidence_provenance else EvidenceProvenance.SELF_DECLARED.value
         provenance_breakdown[prov_key] = provenance_breakdown.get(prov_key, 0) + 1
@@ -287,21 +339,40 @@ def compute_student_financial_summary(
             rejected_liquidity_count += 1
             continue
 
+        freshness = classify_liquidity_freshness(
+            liq.as_of_date,
+            ref_date=ref_date,
+            max_age_days=max_liquidity_age_days,
+        )
+        if freshness == "STALE":
+            stale_liquidity_count += 1
+            continue
+        if freshness == "MISSING_DATE":
+            missing_date_liquidity_count += 1
+            continue
+        if freshness == "FUTURE_DATED":
+            future_dated_liquidity_count += 1
+            continue
+
         eligible_records.append(liq)
-        eligible_liquidity_count += 1
+        fresh_eligible_liquidity_count += 1
+        if liq.verification_status == VerificationStatus.VERIFIED:
+            verified_fresh_liquidity_count += 1
         total_liquid_reserves += Decimal(str(liq.balance))
+
     total_liquid_reserves = total_liquid_reserves.quantize(_Q2, rounding=ROUND_HALF_UP)
+    has_fresh_liquidity = fresh_eligible_liquidity_count > 0
 
     expense_coverage_ratio: Optional[Decimal] = None
-    if eligible_expense_count > 0 and total_monthly_expenses > 0:
+    if has_recurring_expenses and total_monthly_expenses > 0:
         expense_coverage_ratio = (total_recurring / total_monthly_expenses).quantize(_Q4, rounding=ROUND_HALF_UP)
 
     obligation_ratio: Optional[Decimal] = None
-    if total_recurring > 0 and eligible_expense_count > 0:
+    if total_recurring > 0 and has_recurring_expenses:
         obligation_ratio = (debt_monthly / total_recurring).quantize(_Q4, rounding=ROUND_HALF_UP)
 
     liquidity_buffer_months: Optional[Decimal] = None
-    if eligible_liquidity_count > 0 and eligible_expense_count > 0 and total_monthly_expenses > 0:
+    if has_fresh_liquidity and has_recurring_expenses and total_monthly_expenses > 0:
         liquidity_buffer_months = (total_liquid_reserves / total_monthly_expenses).quantize(_Q2, rounding=ROUND_HALF_UP)
 
     funding_concentration: Optional[Decimal] = None
@@ -317,11 +388,35 @@ def compute_student_financial_summary(
         )
         continuity_score = (weighted_sum / total_recurring).quantize(_Q4, rounding=ROUND_HALF_UP)
 
+    # Category-specific verification flags
+    funding_verified = verified_active_recurring_funding_count > 0
+    expenses_verified = verified_recurring_expense_count > 0
+    liquidity_verified = verified_fresh_liquidity_count > 0
+
+    category_verification = {
+        "funding": {
+            "eligible_count": len(active_source_monthly),
+            "verified_count": verified_active_recurring_funding_count,
+            "is_verified": funding_verified,
+        },
+        "recurring_expenses": {
+            "eligible_count": eligible_recurring_expense_count,
+            "verified_count": verified_recurring_expense_count,
+            "is_verified": expenses_verified,
+        },
+        "fresh_liquidity": {
+            "eligible_count": fresh_eligible_liquidity_count,
+            "verified_count": verified_fresh_liquidity_count,
+            "is_verified": liquidity_verified,
+        },
+    }
+
     missing_info: List[str] = []
     completeness_points = 0
     total_points = 5
 
-    if student_profile.institution_name and student_profile.course_or_programme:
+    has_academic_profile = bool(student_profile.institution_name and student_profile.course_or_programme)
+    if has_academic_profile:
         completeness_points += 1
     else:
         missing_info.append("Academic institution and programme details")
@@ -331,17 +426,31 @@ def compute_student_financial_summary(
     else:
         missing_info.append("At least one eligible active recurring funding or income source")
 
-    if eligible_expense_count > 0:
+    if has_recurring_expenses:
         completeness_points += 1
     else:
-        missing_info.append("At least one eligible monthly expense or obligation record")
+        missing_info.append("At least one eligible recurring monthly expense or obligation record (one-time expenses do not qualify)")
 
-    if eligible_liquidity_count > 0:
+    if has_fresh_liquidity:
         completeness_points += 1
     else:
-        missing_info.append("Savings or liquid financial reserve balance (unavailable, not assumed zero)")
+        missing_info.append(
+            f"Current savings or liquid reserve balance dated within {max_liquidity_age_days} days (unavailable, not assumed zero)"
+        )
 
-    verified_count = verification_breakdown.get(VerificationStatus.VERIFIED.value, 0)
+    if stale_liquidity_count > 0:
+        missing_info.append(
+            f"{stale_liquidity_count} liquidity record(s) are older than {max_liquidity_age_days} days and were excluded as stale"
+        )
+    if missing_date_liquidity_count > 0:
+        missing_info.append(
+            f"{missing_date_liquidity_count} liquidity record(s) are missing as_of_date and were excluded from current reserves"
+        )
+    if future_dated_liquidity_count > 0:
+        missing_info.append(
+            f"{future_dated_liquidity_count} liquidity record(s) have future as_of_date values and were excluded from current reserves"
+        )
+
     if eligible_records:
         weighted_prov = Decimal("0")
         for rec in eligible_records:
@@ -350,23 +459,29 @@ def compute_student_financial_summary(
                 p = EvidenceProvenance.INDEPENDENTLY_VERIFIED
             weighted_prov += _PROVENANCE_WEIGHT.get(p, Decimal("0.40"))
         avg_prov = weighted_prov / Decimal(str(len(eligible_records)))
-        if verified_count > 0 or avg_prov >= Decimal("0.68"):
-            completeness_points += 1
-        else:
-            missing_info.append("Supporting documents or independent reviewer verification for self-declared entries")
     else:
         avg_prov = Decimal("0")
-        missing_info.append("Eligible supporting financial records")
 
-    # Determine explicit evidence sufficiency state (independent of risk category)
-    if (
-        not student_profile.institution_name
-        or not student_profile.course_or_programme
-        or not active_source_monthly
-        or eligible_expense_count == 0
-    ):
+    # Strict category-specific verification requirement for full completeness point & SUFFICIENT_EVIDENCE
+    all_categories_verified = funding_verified and expenses_verified and liquidity_verified
+    if all_categories_verified:
+        completeness_points += 1
+    else:
+        unverified_cats = []
+        if not funding_verified:
+            unverified_cats.append("active recurring funding")
+        if not expenses_verified:
+            unverified_cats.append("recurring expenses")
+        if not liquidity_verified:
+            unverified_cats.append("fresh liquidity")
+        missing_info.append(
+            f"Independent reviewer verification missing for: {', '.join(unverified_cats)}"
+        )
+
+    # Explicit Evidence Sufficiency State (independent of risk tier)
+    if not has_academic_profile or not active_source_monthly or not has_recurring_expenses:
         evidence_sufficiency = EVIDENCE_INSUFFICIENT
-    elif eligible_liquidity_count == 0 or verified_count == 0:
+    elif not has_fresh_liquidity or not all_categories_verified:
         evidence_sufficiency = EVIDENCE_LIMITED
     else:
         evidence_sufficiency = EVIDENCE_SUFFICIENT
@@ -379,20 +494,29 @@ def compute_student_financial_summary(
 
     return {
         "student_profile_id": student_profile.id,
+        "reference_date": ref_date.isoformat(),
+        "max_liquidity_age_days": max_liquidity_age_days,
         "total_monthly_recurring_support": total_recurring,
         "earned_monthly_income": earned_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "scholarship_and_grant_monthly": scholarship_grant_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "recurring_family_support": family_support_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "other_recurring_support": other_recurring_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "one_time_funding_total": one_time_total.quantize(_Q2, rounding=ROUND_HALF_UP),
+        "one_time_expense_total": one_time_expense_total.quantize(_Q2, rounding=ROUND_HALF_UP),
         "total_monthly_expenses": total_monthly_expenses,
         "monthly_living_expenses": living_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "monthly_education_expenses": education_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "monthly_debt_obligations": debt_monthly.quantize(_Q2, rounding=ROUND_HALF_UP),
         "monthly_disposable_funds": monthly_disposable if monthly_disposable is not None else Decimal("0.00"),
         "total_liquid_reserves": total_liquid_reserves,
-        "has_eligible_expenses": eligible_expense_count > 0,
-        "has_eligible_liquidity": eligible_liquidity_count > 0,
+        "eligible_expense_count": eligible_expense_count,
+        "eligible_recurring_expense_count": eligible_recurring_expense_count,
+        "has_eligible_expenses": has_recurring_expenses,
+        "has_eligible_recurring_expenses": has_recurring_expenses,
+        "has_eligible_liquidity": has_fresh_liquidity,
+        "stale_liquidity_count": stale_liquidity_count,
+        "missing_date_liquidity_count": missing_date_liquidity_count,
+        "future_dated_liquidity_count": future_dated_liquidity_count,
         "expense_coverage_ratio": expense_coverage_ratio,
         "obligation_ratio": obligation_ratio,
         "liquidity_buffer_months": liquidity_buffer_months,
@@ -401,6 +525,7 @@ def compute_student_financial_summary(
         "active_funding_source_count": len(active_source_monthly),
         "evidence_completeness_score": evidence_completeness_score,
         "evidence_sufficiency": evidence_sufficiency,
+        "category_verification": category_verification,
         "provenance_breakdown": provenance_breakdown,
         "verification_breakdown": verification_breakdown,
         "excluded_rejected_counts": {
@@ -429,12 +554,10 @@ def assess_student_profile(
     requested_loan_amount: Decimal,
     preferred_repayment_period: Optional[int] = None,
     as_of: Optional[date] = None,
+    max_liquidity_age_days: int = MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
 ) -> AssessmentResult:
-    """Run the deterministic experimental student assessment engine.
-
-    Never fabricates a score when essential evidence (academic profile, eligible
-    active recurring funding, or eligible expenses) is missing.
-    """
+    """Run the deterministic experimental student assessment engine (v1.2.0)."""
+    ref_date = as_of or date.today()
     now_iso = datetime.now(timezone.utc).isoformat()
     estimated_repayment, repayment_months, repayment_note = compute_simple_repayment_estimate(
         requested_loan_amount=requested_loan_amount,
@@ -442,10 +565,11 @@ def assess_student_profile(
     )
 
     base_limitations = [
-        "Experimental internal rule-based assessment index (v1.1.0), NOT a bureau credit score.",
+        f"Experimental internal rule-based assessment index (v{STUDENT_ENGINE_VERSION}), NOT a bureau credit score.",
         "Not statistically calibrated to predict default probability; no validated student outcome dataset exists.",
         "Missing conventional credit bureau history is treated neutrally and never penalized.",
         "Family support is kept distinct from earned income and is not assumed permanently guaranteed.",
+        f"Only fresh liquidity balances dated within {max_liquidity_age_days} days are included in current reserves.",
         repayment_note,
         "This assessment is decision-support only and never constitutes a guaranteed loan approval.",
     ]
@@ -471,7 +595,7 @@ def assess_student_profile(
                 "recommendations": [
                     "Create your student academic profile.",
                     "Add at least one eligible active recurring funding or income source.",
-                    "Add monthly living/education expenses so repayment affordability can be evaluated.",
+                    "Add recurring monthly living/education expenses so repayment affordability can be evaluated.",
                 ],
                 "key_factors": [],
             },
@@ -482,14 +606,15 @@ def assess_student_profile(
         funding_records=funding_records,
         expense_records=expense_records,
         liquidity_records=liquidity_records,
-        as_of=as_of,
+        as_of=ref_date,
+        max_liquidity_age_days=max_liquidity_age_days,
     )
 
     evidence_sufficiency: str = summary["evidence_sufficiency"]
     total_recurring: Decimal = summary["total_monthly_recurring_support"]
     total_expenses: Decimal = summary["total_monthly_expenses"]
-    has_expenses: bool = summary["has_eligible_expenses"]
-    has_liquidity: bool = summary["has_eligible_liquidity"]
+    has_recurring_expenses: bool = summary["has_eligible_recurring_expenses"]
+    has_fresh_liquidity: bool = summary["has_eligible_liquidity"]
     disposable: Decimal = summary["monthly_disposable_funds"]
     coverage: Optional[Decimal] = summary["expense_coverage_ratio"]
     obligation_ratio: Optional[Decimal] = summary["obligation_ratio"]
@@ -501,14 +626,13 @@ def assess_student_profile(
     missing_info: List[str] = list(summary["missing_information"])
     excluded_counts: Dict[str, int] = summary["excluded_rejected_counts"]
 
-    # Strict sufficiency gate: NO score if academic profile, eligible recurring funding,
-    # or eligible expense data is missing. INSUFFICIENT_EVIDENCE is NOT HIGHER risk.
+    # Strict sufficiency gate: NO score without academic profile, eligible active
+    # recurring funding, AND eligible recurring expenses.
     if evidence_sufficiency == EVIDENCE_INSUFFICIENT:
         recs = list(missing_info)
         if excluded_counts["total"] > 0:
             recs.append(
-                f"{excluded_counts['total']} rejected record(s) were excluded from calculations. "
-                "Update with valid supporting documentation if you wish to resubmit."
+                f"{excluded_counts['total']} rejected record(s) were excluded from calculations."
             )
         return AssessmentResult(
             score=None,
@@ -523,6 +647,10 @@ def assess_student_profile(
                 "score_label": "Experimental Assessment Index",
                 "assessed_at": now_iso,
                 "evidence_sufficiency": EVIDENCE_INSUFFICIENT,
+                "category_verification": summary["category_verification"],
+                "stale_liquidity_count": summary["stale_liquidity_count"],
+                "missing_date_liquidity_count": summary["missing_date_liquidity_count"],
+                "future_dated_liquidity_count": summary["future_dated_liquidity_count"],
                 "estimated_monthly_repayment": str(estimated_repayment) if estimated_repayment is not None else None,
                 "repayment_period_months": repayment_months,
                 "repayment_estimate_note": repayment_note,
@@ -533,14 +661,13 @@ def assess_student_profile(
                 "risk_factors": [],
                 "limitations": base_limitations,
                 "recommendations": recs or [
-                    "Provide at least one active recurring funding source and monthly expense details."
+                    "Provide at least one active recurring funding source and recurring monthly expense details."
                 ],
                 "key_factors": [],
             },
         )
 
-    # Calculate transparent component scores (0.0 to 1.0)
-    # 1. Expense coverage (30%)
+    # Component scores (0.0 to 1.0)
     if coverage is not None:
         if coverage >= Decimal("1.50"):
             coverage_component = Decimal("0.95")
@@ -555,8 +682,7 @@ def assess_student_profile(
     else:
         coverage_component = Decimal("0.50")
 
-    # 2. Repayment affordability against disposable funds (20%)
-    if estimated_repayment is not None and has_expenses:
+    if estimated_repayment is not None and has_recurring_expenses:
         if disposable >= estimated_repayment * Decimal("1.5"):
             affordability_component = Decimal("0.92")
         elif disposable >= estimated_repayment:
@@ -568,11 +694,10 @@ def assess_student_profile(
     else:
         affordability_component = Decimal("0.50")
 
-    # 3. Funding continuity (20%)
     continuity_component = continuity if continuity is not None else Decimal("0.50")
 
-    # 4. Liquidity buffer (15%) — missing liquidity is NOT treated as verified zero
-    if has_liquidity and liquidity_months is not None:
+    # Missing, stale, missing-date, or future-dated liquidity is NOT treated as verified zero or boosted
+    if has_fresh_liquidity and liquidity_months is not None:
         if liquidity_months >= Decimal("6"):
             liquidity_component = Decimal("0.95")
         elif liquidity_months >= Decimal("3"):
@@ -584,7 +709,6 @@ def assess_student_profile(
     else:
         liquidity_component = Decimal("0.50")
 
-    # 5. Diversification & evidence quality (15%)
     diversification_component = (
         Decimal("0.85")
         if (concentration is not None and concentration <= Decimal("0.55"))
@@ -602,7 +726,6 @@ def assess_student_profile(
         + quality_component * Decimal("0.15")
     ).quantize(_Q4, rounding=ROUND_HALF_UP)
 
-    # Experimental internal assessment index mapped to 300–850 (NOT a bureau score)
     index_score = max(300, min(850, int(round(300 + float(composite) * 550))))
 
     if index_score >= 690:
@@ -612,7 +735,6 @@ def assess_student_profile(
     else:
         risk_level = RiskLevel.HIGHER
 
-    # Note: Do NOT fabricate a calibrated PD; risk_probability left as None for rule-based student index
     positive_factors: List[str] = []
     risk_factors: List[str] = []
     recommendations: List[str] = []
@@ -656,7 +778,7 @@ def assess_student_profile(
 
     if coverage is not None:
         if coverage >= Decimal("1.20"):
-            positive_factors.append(f"Recurring support covers {coverage:.2f}x of eligible monthly expenses.")
+            positive_factors.append(f"Recurring support covers {coverage:.2f}x of eligible monthly recurring expenses.")
         elif coverage < Decimal("1.00"):
             risk_factors.append(f"Expense coverage is below 1.0x ({coverage:.2f}x); potential monthly funding gap.")
             recommendations.append("Reduce discretionary expenses or document additional recurring funding.")
@@ -668,7 +790,7 @@ def assess_student_profile(
             "impact": "high",
         })
 
-    if estimated_repayment is not None and has_expenses:
+    if estimated_repayment is not None and has_recurring_expenses:
         if disposable < estimated_repayment:
             risk_factors.append(
                 f"Simple principal-only estimate (INR {estimated_repayment}/mo) exceeds disposable funds (INR {disposable}/mo)."
@@ -683,23 +805,33 @@ def assess_student_profile(
         risk_factors.append(f"Existing debt obligations consume {obligation_ratio * 100:.1f}% of recurring funds.")
         recommendations.append("Avoid taking on overlapping repayment obligations until existing commitments reduce.")
 
-    if has_liquidity and liquidity_months is not None:
+    if has_fresh_liquidity and liquidity_months is not None:
         if liquidity_months >= Decimal("3"):
-            positive_factors.append(f"Liquid reserves cover approximately {liquidity_months:.1f} months of expenses.")
+            positive_factors.append(f"Fresh liquid reserves cover approximately {liquidity_months:.1f} months of recurring expenses.")
         elif liquidity_months < Decimal("1"):
-            risk_factors.append("Declared liquid reserves cover less than 1 month of expenses.")
+            risk_factors.append("Declared fresh liquid reserves cover less than 1 month of recurring expenses.")
             recommendations.append("Build a small liquid reserve buffer before borrowing.")
     else:
-        recommendations.append("Add a savings or liquid reserve entry (currently unavailable, not assumed zero).")
+        recommendations.append(
+            f"Provide a current savings or liquid reserve entry dated within {max_liquidity_age_days} days."
+        )
+
+    if summary["stale_liquidity_count"] > 0:
+        recommendations.append(
+            f"Update {summary['stale_liquidity_count']} stale liquidity record(s) older than {max_liquidity_age_days} days."
+        )
+    if summary["missing_date_liquidity_count"] > 0:
+        recommendations.append(
+            f"Add as_of_date to {summary['missing_date_liquidity_count']} liquidity record(s) so freshness can be verified."
+        )
+    if summary["future_dated_liquidity_count"] > 0:
+        recommendations.append(
+            f"Correct {summary['future_dated_liquidity_count']} future-dated liquidity record(s)."
+        )
 
     if concentration is not None and concentration >= Decimal("0.85") and active_sources == 1:
         risk_factors.append("All recurring support depends on a single funding source (high concentration).")
         recommendations.append("Document secondary support, stipend, or reserve buffers to reduce concentration risk.")
-
-    if summary["verification_breakdown"].get(VerificationStatus.VERIFIED.value, 0) == 0:
-        recommendations.append(
-            "No records are independently verified yet. Submit supporting documents for reviewer verification."
-        )
 
     if excluded_counts["total"] > 0:
         recommendations.append(
@@ -730,6 +862,10 @@ def assess_student_profile(
         "is_experimental_index": True,
         "assessed_at": now_iso,
         "evidence_sufficiency": evidence_sufficiency,
+        "category_verification": summary["category_verification"],
+        "stale_liquidity_count": summary["stale_liquidity_count"],
+        "missing_date_liquidity_count": summary["missing_date_liquidity_count"],
+        "future_dated_liquidity_count": summary["future_dated_liquidity_count"],
         "component_scores": component_scores,
         "estimated_monthly_repayment": str(estimated_repayment) if estimated_repayment is not None else None,
         "repayment_period_months": repayment_months,
@@ -747,7 +883,7 @@ def assess_student_profile(
 
     return AssessmentResult(
         score=index_score,
-        risk_probability=None,  # Explicitly uncalibrated — rule-based experimental index
+        risk_probability=None,  # Explicitly uncalibrated — experimental rule-based index
         risk_level=risk_level,
         confidence=completeness,
         debt_to_income=min(Decimal("9.9999"), dti_val),
