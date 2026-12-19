@@ -776,6 +776,16 @@ export class ParakhApiClient {
     });
   }
 
+  async updateStudentFunding(
+    recordId: string,
+    payload: Partial<import('./types').BackendStudentFundingRecordCreate>
+  ): Promise<import('./types').BackendStudentFundingRecordResponse> {
+    return this.request(`/api/v1/students/funding/${encodeURIComponent(recordId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async verifyStudentFunding(
     recordId: string,
     verificationStatus: import('./types').BackendVerificationStatus,
@@ -814,6 +824,16 @@ export class ParakhApiClient {
     });
   }
 
+  async updateStudentExpense(
+    recordId: string,
+    payload: Partial<import('./types').BackendStudentExpenseRecordCreate>
+  ): Promise<import('./types').BackendStudentExpenseRecordResponse> {
+    return this.request(`/api/v1/students/expenses/${encodeURIComponent(recordId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
   async verifyStudentExpense(
     recordId: string,
     verificationStatus: import('./types').BackendVerificationStatus,
@@ -849,6 +869,16 @@ export class ParakhApiClient {
   async deleteStudentLiquidity(recordId: string): Promise<void> {
     await this.request(`/api/v1/students/liquidity/${encodeURIComponent(recordId)}`, {
       method: 'DELETE',
+    });
+  }
+
+  async updateStudentLiquidity(
+    recordId: string,
+    payload: Partial<import('./types').BackendStudentLiquidityRecordCreate>
+  ): Promise<import('./types').BackendStudentLiquidityRecordResponse> {
+    return this.request(`/api/v1/students/liquidity/${encodeURIComponent(recordId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
     });
   }
 

@@ -337,9 +337,16 @@ export default function StudentWorkspacePage() {
               STUDENT SEGMENT
             </Badge>
             {summary && (
-              <Badge variant="secondary" className="text-xs">
-                Profile Completion: {summary.profile_completion_percent}%
-              </Badge>
+              <>
+                <Badge variant="secondary" className="text-xs">
+                  Profile Completion: {summary.profile_completion_percent}%
+                </Badge>
+                {summary.evidence_sufficiency && (
+                  <Badge variant={summary.evidence_sufficiency === 'SUFFICIENT_EVIDENCE' ? 'default' : 'outline'} className="text-xs">
+                    {summary.evidence_sufficiency}
+                  </Badge>
+                )}
+              </>
             )}
           </div>
           <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -453,6 +460,15 @@ export default function StudentWorkspacePage() {
 
             <Card className="p-5 space-y-3">
               <h2 className="font-semibold text-foreground">Evidence Completeness & Missing Info</h2>
+              {summary.category_verification && (
+                <div className="flex flex-wrap gap-1.5 text-xs">
+                  {Object.entries(summary.category_verification).map(([cat, info]) => (
+                    <Badge key={cat} variant={info.is_verified ? 'default' : 'outline'}>
+                      {cat.replace(/_/g, ' ')}: {info.is_verified ? 'Verified' : `${info.verified_count}/${info.eligible_count} Verified`}
+                    </Badge>
+                  ))}
+                </div>
+              )}
               <div className="flex flex-wrap gap-2 text-xs">
                 {Object.entries(summary.provenance_breakdown).map(([k, v]) => (
                   <Badge key={k} variant="outline">
