@@ -639,7 +639,12 @@ export interface BackendStudentFinancialSummary {
   funding_source_concentration?: string | number | null;
   active_funding_source_count: number;
   evidence_completeness_score: string | number;
+  evidence_sufficiency?: 'INSUFFICIENT_EVIDENCE' | 'LIMITED_EVIDENCE' | 'SUFFICIENT_EVIDENCE';
+  has_eligible_expenses?: boolean;
+  has_eligible_liquidity?: boolean;
   provenance_breakdown: Record<string, number>;
+  verification_breakdown?: Record<string, number>;
+  excluded_rejected_counts?: Record<string, number>;
   missing_information: string[];
   profile_completion_percent: number;
 }

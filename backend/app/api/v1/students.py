@@ -176,7 +176,10 @@ def get_student_dossier(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: cannot view another student's dossier.",
         )
-    return student_service.get_dossier_by_applicant(applicant_profile_id)
+    return student_service.get_dossier_by_applicant(
+        applicant_profile_id,
+        include_reviewer_notes=(current_user.role in (UserRole.REVIEWER, UserRole.ADMIN)),
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -195,7 +198,11 @@ def list_funding_records(
 ) -> List[StudentFundingRecordResponse]:
     sp = student_service.get_student_profile(student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=True)
-    return [StudentFundingRecordResponse.model_validate(r) for r in student_service.list_funding_records(sp.id)]
+    items = [StudentFundingRecordResponse.model_validate(r) for r in student_service.list_funding_records(sp.id)]
+    if current_user.role == UserRole.APPLICANT:
+        for item in items:
+            item.reviewer_notes = None
+    return items
 
 
 @router.post(
@@ -270,7 +277,9 @@ def verify_funding_record(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Only reviewers and administrators can verify financial records.",
         )
-    updated = student_service.verify_funding_record(record_id, payload, current_user.id)
+    updated = student_service.verify_funding_record(
+        record_id, payload, current_user.id, reviewer_role=current_user.role
+    )
     return StudentFundingRecordResponse.model_validate(updated)
 
 
@@ -290,7 +299,11 @@ def list_expense_records(
 ) -> List[StudentExpenseRecordResponse]:
     sp = student_service.get_student_profile(student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=True)
-    return [StudentExpenseRecordResponse.model_validate(r) for r in student_service.list_expense_records(sp.id)]
+    items = [StudentExpenseRecordResponse.model_validate(r) for r in student_service.list_expense_records(sp.id)]
+    if current_user.role == UserRole.APPLICANT:
+        for item in items:
+            item.reviewer_notes = None
+    return items
 
 
 @router.post(
@@ -349,6 +362,28 @@ def delete_expense_record(
     student_service.delete_expense_record(record_id, current_user.id)
 
 
+@router.patch(
+    "/expenses/{record_id}/verify",
+    response_model=StudentExpenseRecordResponse,
+    summary="Verify Student Expense Record (Reviewer/Admin)",
+)
+def verify_expense_record(
+    record_id: UUID,
+    payload: RecordVerificationUpdate,
+    current_user: User = Depends(get_current_active_user),
+    student_service: StudentService = Depends(get_student_service),
+) -> StudentExpenseRecordResponse:
+    if current_user.role not in (UserRole.REVIEWER, UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only reviewers and administrators can verify financial records.",
+        )
+    updated = student_service.verify_expense_record(
+        record_id, payload, current_user.id, reviewer_role=current_user.role
+    )
+    return StudentExpenseRecordResponse.model_validate(updated)
+
+
 # ---------------------------------------------------------------------------
 # Liquidity / Savings Records CRUD
 # ---------------------------------------------------------------------------
@@ -365,7 +400,11 @@ def list_liquidity_records(
 ) -> List[StudentLiquidityRecordResponse]:
     sp = student_service.get_student_profile(student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=True)
-    return [StudentLiquidityRecordResponse.model_validate(r) for r in student_service.list_liquidity_records(sp.id)]
+    items = [StudentLiquidityRecordResponse.model_validate(r) for r in student_service.list_liquidity_records(sp.id)]
+    if current_user.role == UserRole.APPLICANT:
+        for item in items:
+            item.reviewer_notes = None
+    return items
 
 
 @router.post(
@@ -422,3 +461,25 @@ def delete_liquidity_record(
     sp = student_service.get_student_profile(rec.student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=False)
     student_service.delete_liquidity_record(record_id, current_user.id)
+
+
+@router.patch(
+    "/liquidity/{record_id}/verify",
+    response_model=StudentLiquidityRecordResponse,
+    summary="Verify Student Liquidity Record (Reviewer/Admin)",
+)
+def verify_liquidity_record(
+    record_id: UUID,
+    payload: RecordVerificationUpdate,
+    current_user: User = Depends(get_current_active_user),
+    student_service: StudentService = Depends(get_student_service),
+) -> StudentLiquidityRecordResponse:
+    if current_user.role not in (UserRole.REVIEWER, UserRole.ADMIN):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only reviewers and administrators can verify financial records.",
+        )
+    updated = student_service.verify_liquidity_record(
+        record_id, payload, current_user.id, reviewer_role=current_user.role
+    )
+    return StudentLiquidityRecordResponse.model_validate(updated)

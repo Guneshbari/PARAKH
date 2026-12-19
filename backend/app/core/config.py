@@ -1,5 +1,12 @@
 from typing import Optional
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+_INSECURE_DEFAULT_SECRETS = {
+    "parakh-super-secret-key-change-in-production-0987654321",
+    "change-me",
+    "secret",
+}
 
 
 class Settings(BaseSettings):
@@ -34,6 +41,16 @@ class Settings(BaseSettings):
     ML_MANIFEST_PATH: Optional[str] = None
     ML_DATASET_PATH: Optional[str] = None
     ML_PREPROCESSOR_PATH: Optional[str] = None
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.APP_ENV.lower().strip() == "production":
+            if self.SECRET_KEY in _INSECURE_DEFAULT_SECRETS or len(self.SECRET_KEY) < 32:
+                raise ValueError(
+                    "In production (APP_ENV=production), SECRET_KEY must be set to a strong, "
+                    "non-default value of at least 32 characters."
+                )
+        return self
 
 
 settings = Settings()

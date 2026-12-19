@@ -36,7 +36,7 @@ services:
       ACCESS_TOKEN_EXPIRE_MINUTES: 1440
       ASSESSMENT_ENGINE: ${ASSESSMENT_ENGINE:-ml}
       DEBUG: "false"
-      APP_ENV: production
+      APP_ENV: ${APP_ENV:-development}
     healthcheck:
       test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
       interval: 5s

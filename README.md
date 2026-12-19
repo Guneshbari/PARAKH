@@ -255,3 +255,29 @@ npm run build                          # Successful production build
 1. **Alternative Credit Assessment Engine**: Powered by the frozen `volatility-aware-risk-model` v1.0.0 (`models/artifacts/volatility_aware_risk_model.joblib`) with deterministic `TelemetryFeaturePipeline` feature derivation, persisted `CreditRiskPreprocessor` artifact, and persisted TreeSHAP explanations.
 2. **External Gateway Mocking**: In local demonstration mode, external platform account aggregators (Swiggy, Zomato, AA gateways) are simulated through synthetic API payloads rather than live sandbox OAuth connections.
 3. **Database Port Exposure**: PostgreSQL is intentionally not exposed on the host machine to enforce network security. All database interaction occurs via the backend container or Docker network.
+
+---
+
+## Student Segment & Milestone 9 Integrity Policy
+
+CREDORA supports two equal, isolated applicant segments:
+- **`GIG_WORKER`**: Uses the existing telemetry pipeline (`TelemetryFeaturePipeline`) and configured assessment engine (`ml` LightGBM + TreeSHAP or `mock`).
+- **`STUDENT`**: Uses a dedicated deterministic assessment engine (`credora-student-deterministic v1.1.0`) in `backend/app/assessment/student_engine.py`. Student records **never** enter the gig-worker telemetry pipeline or LightGBM model.
+
+### Evidence Verification Lifecycle
+- **Provenance** (`SELF_DECLARED`, `DOCUMENT_UPLOADED`, `INDEPENDENTLY_VERIFIED`, `SYNTHETIC_TEST_DATA`) is tracked separately from **Verification Status** (`UNVERIFIED`, `PENDING_REVIEW`, `VERIFIED`, `REJECTED`).
+- Applicants cannot submit `INDEPENDENTLY_VERIFIED` provenance or self-verify records (enforced at both API and service layers).
+- Editing any financially material field on a funding, expense, or liquidity record automatically resets `verification_status` to `UNVERIFIED` and downgrades `INDEPENDENTLY_VERIFIED` provenance.
+- `REJECTED` records are strictly excluded from all recurring support, expense, liquidity, and assessment calculations.
+- Reviewer notes are redacted from `APPLICANT` API responses.
+
+### Evidence Sufficiency States
+- **`INSUFFICIENT_EVIDENCE`**: Returned (with `score=None` and `risk_level=INSUFFICIENT`) when academic profile, eligible active recurring funding, or eligible expense records are missing. Missing data is never treated as `HIGHER` risk.
+- **`LIMITED_EVIDENCE`**: Profile has academic info, eligible recurring funding, and eligible expenses, but lacks liquid reserves or independent verification.
+- **`SUFFICIENT_EVIDENCE`**: All core sections are present with eligible records and independent verification.
+
+### Experimental Student Assessment Index Disclaimer
+The 300–850 student score is an **experimental, rule-based internal assessment index**, **not** equivalent to a credit bureau score or statistically calibrated probability of default (`risk_probability` is left `None`). Repayment estimates are simple `principal / tenure` estimates that explicitly exclude interest and fees.
+
+### Production Security Configuration
+When `APP_ENV=production`, `SECRET_KEY` must be overridden with a non-default secret of at least 32 characters (enforced at startup in `backend/app/core/config.py`). Local `docker-compose.yml` defaults `APP_ENV` to `development`.

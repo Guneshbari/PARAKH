@@ -814,6 +814,20 @@ export class ParakhApiClient {
     });
   }
 
+  async verifyStudentExpense(
+    recordId: string,
+    verificationStatus: import('./types').BackendVerificationStatus,
+    reviewerNotes?: string
+  ): Promise<import('./types').BackendStudentExpenseRecordResponse> {
+    return this.request(`/api/v1/students/expenses/${encodeURIComponent(recordId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        verification_status: verificationStatus,
+        reviewer_notes: reviewerNotes,
+      }),
+    });
+  }
+
   async listStudentLiquidity(
     studentProfileId: string
   ): Promise<import('./types').BackendStudentLiquidityRecordResponse[]> {
@@ -835,6 +849,20 @@ export class ParakhApiClient {
   async deleteStudentLiquidity(recordId: string): Promise<void> {
     await this.request(`/api/v1/students/liquidity/${encodeURIComponent(recordId)}`, {
       method: 'DELETE',
+    });
+  }
+
+  async verifyStudentLiquidity(
+    recordId: string,
+    verificationStatus: import('./types').BackendVerificationStatus,
+    reviewerNotes?: string
+  ): Promise<import('./types').BackendStudentLiquidityRecordResponse> {
+    return this.request(`/api/v1/students/liquidity/${encodeURIComponent(recordId)}/verify`, {
+      method: 'PATCH',
+      body: JSON.stringify({
+        verification_status: verificationStatus,
+        reviewer_notes: reviewerNotes,
+      }),
     });
   }
 }

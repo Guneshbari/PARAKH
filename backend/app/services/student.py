@@ -1,6 +1,18 @@
-"""Service layer for student profiles, financial records, summaries, and dossiers."""
+"""Service layer for student profiles, financial records, verification, summaries, and dossiers.
+
+Milestone 9 hardening:
+- Material edit invalidation: modifying any financially material field on a funding,
+  expense, or liquidity record resets verification_status to UNVERIFIED and reverts
+  INDEPENDENTLY_VERIFIED provenance to DOCUMENT_UPLOADED (if evidence_reference exists)
+  or SELF_DECLARED.
+- Service-layer role enforcement: only REVIEWER or ADMIN may verify/reject records.
+- Applicants can never submit INDEPENDENTLY_VERIFIED provenance.
+- Verification actions emit full audit metadata (previous_status, new_status, reviewer_notes, timestamp).
+- Reviewer notes are redacted when returning dossiers/records to APPLICANT users.
+"""
+from datetime import datetime, timezone
 import uuid
-from typing import List, Optional, Union
+from typing import Any, List, Optional, Set, Union
 
 from sqlalchemy.orm import Session
 
@@ -15,21 +27,66 @@ from app.models.student import (
     StudentProfile,
     VerificationStatus,
 )
+from app.models.user import UserRole
 from app.schemas.student import (
     RecordVerificationUpdate,
     StudentDossierResponse,
     StudentExpenseRecordCreate,
+    StudentExpenseRecordResponse,
     StudentExpenseRecordUpdate,
     StudentFinancialSummary,
     StudentFundingRecordCreate,
+    StudentFundingRecordResponse,
     StudentFundingRecordUpdate,
     StudentLiquidityRecordCreate,
     StudentLiquidityRecordUpdate,
+    StudentLiquidityRecordResponse,
     StudentProfileCreate,
     StudentProfileUpdate,
 )
 from app.services.audit import AuditService
-from app.services.exceptions import DuplicateEntityError, EntityNotFoundError, ValidationError
+from app.services.exceptions import (
+    AuthorizationError,
+    DuplicateEntityError,
+    EntityNotFoundError,
+    ValidationError,
+)
+
+# Material fields whose modification invalidates any prior verification status
+FUNDING_MATERIAL_FIELDS: Set[str] = {
+    "source_type",
+    "provider_or_source",
+    "support_category",
+    "amount",
+    "frequency",
+    "start_date",
+    "end_date",
+    "payment_status",
+    "payment_regularity",
+    "expected_continuity",
+    "evidence_reference",
+    "evidence_provenance",
+    "is_active",
+}
+
+EXPENSE_MATERIAL_FIELDS: Set[str] = {
+    "category",
+    "description",
+    "amount",
+    "frequency",
+    "is_debt_obligation",
+    "evidence_reference",
+    "evidence_provenance",
+}
+
+LIQUIDITY_MATERIAL_FIELDS: Set[str] = {
+    "reserve_type",
+    "description",
+    "balance",
+    "as_of_date",
+    "evidence_reference",
+    "evidence_provenance",
+}
 
 
 class StudentService:
@@ -114,6 +171,84 @@ class StudentService:
             )
         return provenance
 
+    def _assert_reviewer_or_admin(self, actor_role: Optional[UserRole]) -> None:
+        if actor_role not in (UserRole.REVIEWER, UserRole.ADMIN):
+            raise AuthorizationError(
+                "Only authorized reviewers or administrators can verify or reject student evidence."
+            )
+
+    def _has_material_change(
+        self,
+        record: Any,
+        updates: dict,
+        material_fields: Set[str],
+    ) -> bool:
+        for field in material_fields:
+            if field in updates and getattr(record, field, None) != updates[field]:
+                return True
+        return False
+
+    def _invalidate_verification(self, record: Any, updates: dict) -> bool:
+        """Reset verification status and downgrade INDEPENDENTLY_VERIFIED provenance."""
+        previous_status = record.verification_status
+        was_verified = previous_status in (
+            VerificationStatus.VERIFIED,
+            VerificationStatus.REJECTED,
+            VerificationStatus.PENDING_REVIEW,
+        )
+        record.verification_status = VerificationStatus.UNVERIFIED
+        # Never allow an edited record to retain INDEPENDENTLY_VERIFIED provenance
+        if record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED and "evidence_provenance" not in updates:
+            has_ref = bool(updates.get("evidence_reference", record.evidence_reference))
+            record.evidence_provenance = (
+                EvidenceProvenance.DOCUMENT_UPLOADED if has_ref else EvidenceProvenance.SELF_DECLARED
+            )
+        return was_verified
+
+    def _apply_verification(
+        self,
+        record: Any,
+        update: RecordVerificationUpdate,
+        reviewer_user_id: uuid.UUID,
+        reviewer_role: Optional[UserRole],
+        kind: str,
+    ) -> Any:
+        self._assert_reviewer_or_admin(reviewer_role)
+        previous_status = record.verification_status.value if record.verification_status else None
+        record.verification_status = update.verification_status
+        record.reviewer_notes = update.reviewer_notes
+
+        if update.verification_status == VerificationStatus.VERIFIED:
+            record.evidence_provenance = EvidenceProvenance.INDEPENDENTLY_VERIFIED
+        elif (
+            update.verification_status in (VerificationStatus.REJECTED, VerificationStatus.UNVERIFIED)
+            and record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED
+        ):
+            record.evidence_provenance = (
+                EvidenceProvenance.DOCUMENT_UPLOADED
+                if record.evidence_reference
+                else EvidenceProvenance.SELF_DECLARED
+            )
+
+        self.db.add(record)
+        self._safe_audit(
+            AuditAction.STUDENT_FINANCIAL_RECORD_UPDATED,
+            user_id=reviewer_user_id,
+            entity_type=f"Student{kind.capitalize()}Record",
+            entity_id=record.id,
+            details={
+                "kind": f"{kind}_verify",
+                "record_id": str(record.id),
+                "previous_status": previous_status,
+                "new_status": update.verification_status.value,
+                "reviewer_notes": update.reviewer_notes,
+                "reviewed_at": datetime.now(timezone.utc).isoformat(),
+            },
+        )
+        self.db.commit()
+        self.db.refresh(record)
+        return record
+
     # ------------------------------------------------------------------
     # Student Profile CRUD
     # ------------------------------------------------------------------
@@ -143,7 +278,6 @@ class StudentService:
                 self.db.add(ap)
                 self.db.flush()
 
-        # Mark applicant profile as STUDENT if creating a student profile
         if ap.applicant_segment != ApplicantSegment.STUDENT:
             ap.applicant_segment = ApplicantSegment.STUDENT
             self.db.add(ap)
@@ -158,6 +292,7 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_PROFILE_CREATED,
             user_id=user_id,
+            entity_id=ap.id,
             details={"applicant_profile_id": str(ap.id), "institution": sp.institution_name},
         )
         self.db.commit()
@@ -178,6 +313,7 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_PROFILE_UPDATED,
             user_id=actor_user_id,
+            entity_id=sp.id,
             details={"student_profile_id": str(sp.id), "fields": sorted(updates.keys())},
         )
         self.db.commit()
@@ -185,7 +321,7 @@ class StudentService:
         return sp
 
     # ------------------------------------------------------------------
-    # Funding Records CRUD
+    # Funding Records CRUD + Reviewer Verification
     # ------------------------------------------------------------------
 
     def list_funding_records(self, student_profile_id: uuid.UUID) -> List[StudentFundingRecord]:
@@ -216,6 +352,7 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_CREATED,
             user_id=actor_user_id,
+            entity_type="StudentFundingRecord",
             details={"kind": "funding", "source_type": rec.source_type.value},
         )
         self.db.commit()
@@ -236,20 +373,33 @@ class StudentService:
             updates["evidence_provenance"] = self._sanitize_applicant_provenance(
                 updates["evidence_provenance"]
             )
-            # Reset verification when evidence changes
-            rec.verification_status = VerificationStatus.UNVERIFIED
-        if updates.get("start_date") or updates.get("end_date"):
-            start = updates.get("start_date", rec.start_date)
-            end = updates.get("end_date", rec.end_date)
-            if start and end and end < start:
-                raise ValidationError("end_date cannot be earlier than start_date.")
+        start = updates.get("start_date", rec.start_date)
+        end = updates.get("end_date", rec.end_date)
+        if start and end and end < start:
+            raise ValidationError("end_date cannot be earlier than start_date.")
+
+        material_changed = self._has_material_change(rec, updates, FUNDING_MATERIAL_FIELDS)
+        prev_status = rec.verification_status.value if rec.verification_status else None
+        invalidated = False
+        if material_changed:
+            invalidated = self._invalidate_verification(rec, updates)
+
         for k, v in updates.items():
             setattr(rec, k, v)
         self.db.add(rec)
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_UPDATED,
             user_id=actor_user_id,
-            details={"kind": "funding", "record_id": str(rec.id)},
+            entity_type="StudentFundingRecord",
+            entity_id=rec.id,
+            details={
+                "kind": "funding",
+                "record_id": str(rec.id),
+                "changed_fields": sorted(updates.keys()),
+                "verification_invalidated": invalidated,
+                "previous_status": prev_status,
+                "new_status": rec.verification_status.value,
+            },
         )
         self.db.commit()
         self.db.refresh(rec)
@@ -263,6 +413,8 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_DELETED,
             user_id=actor_user_id,
+            entity_type="StudentFundingRecord",
+            entity_id=record_id,
             details={"kind": "funding", "record_id": str(record_id)},
         )
         self.db.commit()
@@ -272,26 +424,15 @@ class StudentService:
         record_id: uuid.UUID,
         update: RecordVerificationUpdate,
         reviewer_user_id: uuid.UUID,
+        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
     ) -> StudentFundingRecord:
         rec = self.db.query(StudentFundingRecord).filter(StudentFundingRecord.id == record_id).first()
         if not rec:
             raise EntityNotFoundError(f"StudentFundingRecord '{record_id}' not found.")
-        rec.verification_status = update.verification_status
-        rec.reviewer_notes = update.reviewer_notes
-        if update.verification_status == VerificationStatus.VERIFIED:
-            rec.evidence_provenance = EvidenceProvenance.INDEPENDENTLY_VERIFIED
-        self.db.add(rec)
-        self._safe_audit(
-            AuditAction.STUDENT_FINANCIAL_RECORD_UPDATED,
-            user_id=reviewer_user_id,
-            details={"kind": "funding_verify", "record_id": str(rec.id), "status": update.verification_status.value},
-        )
-        self.db.commit()
-        self.db.refresh(rec)
-        return rec
+        return self._apply_verification(rec, update, reviewer_user_id, reviewer_role, kind="funding")
 
     # ------------------------------------------------------------------
-    # Expense & Obligation Records CRUD
+    # Expense & Obligation Records CRUD + Reviewer Verification
     # ------------------------------------------------------------------
 
     def list_expense_records(self, student_profile_id: uuid.UUID) -> List[StudentExpenseRecord]:
@@ -322,6 +463,7 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_CREATED,
             user_id=actor_user_id,
+            entity_type="StudentExpenseRecord",
             details={"kind": "expense", "category": rec.category.value},
         )
         self.db.commit()
@@ -342,14 +484,28 @@ class StudentService:
             updates["evidence_provenance"] = self._sanitize_applicant_provenance(
                 updates["evidence_provenance"]
             )
-            rec.verification_status = VerificationStatus.UNVERIFIED
+        material_changed = self._has_material_change(rec, updates, EXPENSE_MATERIAL_FIELDS)
+        prev_status = rec.verification_status.value if rec.verification_status else None
+        invalidated = False
+        if material_changed:
+            invalidated = self._invalidate_verification(rec, updates)
+
         for k, v in updates.items():
             setattr(rec, k, v)
         self.db.add(rec)
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_UPDATED,
             user_id=actor_user_id,
-            details={"kind": "expense", "record_id": str(rec.id)},
+            entity_type="StudentExpenseRecord",
+            entity_id=rec.id,
+            details={
+                "kind": "expense",
+                "record_id": str(rec.id),
+                "changed_fields": sorted(updates.keys()),
+                "verification_invalidated": invalidated,
+                "previous_status": prev_status,
+                "new_status": rec.verification_status.value,
+            },
         )
         self.db.commit()
         self.db.refresh(rec)
@@ -363,12 +519,26 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_DELETED,
             user_id=actor_user_id,
+            entity_type="StudentExpenseRecord",
+            entity_id=record_id,
             details={"kind": "expense", "record_id": str(record_id)},
         )
         self.db.commit()
 
+    def verify_expense_record(
+        self,
+        record_id: uuid.UUID,
+        update: RecordVerificationUpdate,
+        reviewer_user_id: uuid.UUID,
+        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
+    ) -> StudentExpenseRecord:
+        rec = self.db.query(StudentExpenseRecord).filter(StudentExpenseRecord.id == record_id).first()
+        if not rec:
+            raise EntityNotFoundError(f"StudentExpenseRecord '{record_id}' not found.")
+        return self._apply_verification(rec, update, reviewer_user_id, reviewer_role, kind="expense")
+
     # ------------------------------------------------------------------
-    # Liquidity / Savings Records CRUD
+    # Liquidity / Savings Records CRUD + Reviewer Verification
     # ------------------------------------------------------------------
 
     def list_liquidity_records(self, student_profile_id: uuid.UUID) -> List[StudentLiquidityRecord]:
@@ -399,6 +569,7 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_CREATED,
             user_id=actor_user_id,
+            entity_type="StudentLiquidityRecord",
             details={"kind": "liquidity", "reserve_type": rec.reserve_type.value},
         )
         self.db.commit()
@@ -419,14 +590,28 @@ class StudentService:
             updates["evidence_provenance"] = self._sanitize_applicant_provenance(
                 updates["evidence_provenance"]
             )
-            rec.verification_status = VerificationStatus.UNVERIFIED
+        material_changed = self._has_material_change(rec, updates, LIQUIDITY_MATERIAL_FIELDS)
+        prev_status = rec.verification_status.value if rec.verification_status else None
+        invalidated = False
+        if material_changed:
+            invalidated = self._invalidate_verification(rec, updates)
+
         for k, v in updates.items():
             setattr(rec, k, v)
         self.db.add(rec)
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_UPDATED,
             user_id=actor_user_id,
-            details={"kind": "liquidity", "record_id": str(rec.id)},
+            entity_type="StudentLiquidityRecord",
+            entity_id=rec.id,
+            details={
+                "kind": "liquidity",
+                "record_id": str(rec.id),
+                "changed_fields": sorted(updates.keys()),
+                "verification_invalidated": invalidated,
+                "previous_status": prev_status,
+                "new_status": rec.verification_status.value,
+            },
         )
         self.db.commit()
         self.db.refresh(rec)
@@ -440,12 +625,26 @@ class StudentService:
         self._safe_audit(
             AuditAction.STUDENT_FINANCIAL_RECORD_DELETED,
             user_id=actor_user_id,
+            entity_type="StudentLiquidityRecord",
+            entity_id=record_id,
             details={"kind": "liquidity", "record_id": str(record_id)},
         )
         self.db.commit()
 
+    def verify_liquidity_record(
+        self,
+        record_id: uuid.UUID,
+        update: RecordVerificationUpdate,
+        reviewer_user_id: uuid.UUID,
+        reviewer_role: Optional[UserRole] = UserRole.REVIEWER,
+    ) -> StudentLiquidityRecord:
+        rec = self.db.query(StudentLiquidityRecord).filter(StudentLiquidityRecord.id == record_id).first()
+        if not rec:
+            raise EntityNotFoundError(f"StudentLiquidityRecord '{record_id}' not found.")
+        return self._apply_verification(rec, update, reviewer_user_id, reviewer_role, kind="liquidity")
+
     # ------------------------------------------------------------------
-    # Financial Summary & Dossier
+    # Financial Summary & Unified Dossier
     # ------------------------------------------------------------------
 
     def get_financial_summary(self, student_profile_id: uuid.UUID) -> StudentFinancialSummary:
@@ -457,7 +656,11 @@ class StudentService:
         raw.pop("funding_continuity_score", None)
         return StudentFinancialSummary(**raw)
 
-    def get_dossier_by_applicant(self, applicant_profile_id: uuid.UUID) -> StudentDossierResponse:
+    def get_dossier_by_applicant(
+        self,
+        applicant_profile_id: uuid.UUID,
+        include_reviewer_notes: bool = True,
+    ) -> StudentDossierResponse:
         ap = self.get_applicant_profile(applicant_profile_id)
         sp = self.get_student_profile_by_applicant(ap.id)
         if not sp:
@@ -470,13 +673,21 @@ class StudentService:
         summary_raw = compute_student_financial_summary(sp, funding, expenses, liquidity)
         summary_raw.pop("funding_continuity_score", None)
 
+        f_resp = [StudentFundingRecordResponse.model_validate(r) for r in funding]
+        e_resp = [StudentExpenseRecordResponse.model_validate(r) for r in expenses]
+        l_resp = [StudentLiquidityRecordResponse.model_validate(r) for r in liquidity]
+
+        if not include_reviewer_notes:
+            for item in (*f_resp, *e_resp, *l_resp):
+                item.reviewer_notes = None
+
         return StudentDossierResponse(
             applicant_profile_id=ap.id,
             user_id=ap.user_id,
             applicant_segment=ap.applicant_segment.value,
             student_profile=sp,
-            funding_records=funding,
-            expense_records=expenses,
-            liquidity_records=liquidity,
+            funding_records=f_resp,
+            expense_records=e_resp,
+            liquidity_records=l_resp,
             financial_summary=StudentFinancialSummary(**summary_raw),
         )

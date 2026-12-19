@@ -240,3 +240,167 @@ def test_student_assessment_supports_zero_earned_income_with_recurring_support()
     assert result.assessment_status == "COMPLETED"
     assert result.model_name == STUDENT_ENGINE_NAME
     assert any("neutral" in lim.lower() for lim in result.explanation["limitations"])
+
+
+def test_rejected_records_strictly_excluded_from_summary_and_assessment():
+    from app.assessment.student_engine import EVIDENCE_INSUFFICIENT
+
+    sp = _make_profile()
+    funding = [
+        StudentFundingRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            source_type=FundingSourceType.SCHOLARSHIP,
+            provider_or_source="Rejected Scholarship",
+            amount=Decimal("20000"),
+            frequency=FundingFrequency.MONTHLY,
+            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
+            verification_status=VerificationStatus.REJECTED,
+            is_active=True,
+        ),
+    ]
+    expenses = [
+        StudentExpenseRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            category=ExpenseCategory.LIVING,
+            description="Rejected Expense",
+            amount=Decimal("5000"),
+            frequency=FundingFrequency.MONTHLY,
+            is_debt_obligation=False,
+            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
+            verification_status=VerificationStatus.REJECTED,
+        )
+    ]
+    liquidity = [
+        StudentLiquidityRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            reserve_type=LiquidityType.SAVINGS,
+            description="Rejected Savings",
+            balance=Decimal("50000"),
+            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
+            verification_status=VerificationStatus.REJECTED,
+        )
+    ]
+
+    summary = compute_student_financial_summary(sp, funding, expenses, liquidity)
+    assert summary["total_monthly_recurring_support"] == Decimal("0.00")
+    assert summary["total_monthly_expenses"] == Decimal("0.00")
+    assert summary["total_liquid_reserves"] == Decimal("0.00")
+    assert summary["excluded_rejected_counts"]["total"] == 3
+    assert summary["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
+
+    res = assess_student_profile(
+        student_profile=sp,
+        funding_records=funding,
+        expense_records=expenses,
+        liquidity_records=liquidity,
+        requested_loan_amount=Decimal("10000"),
+        preferred_repayment_period=12,
+    )
+    assert res.score is None
+    assert res.risk_level == RiskLevel.INSUFFICIENT
+    assert res.assessment_status == "INSUFFICIENT_EVIDENCE"
+
+
+def test_missing_expenses_returns_insufficient_evidence_no_score():
+    from app.assessment.student_engine import EVIDENCE_INSUFFICIENT
+
+    sp = _make_profile()
+    funding = [
+        StudentFundingRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            source_type=FundingSourceType.INTERNSHIP_STIPEND,
+            provider_or_source="Lab Stipend",
+            amount=Decimal("12000"),
+            frequency=FundingFrequency.MONTHLY,
+            evidence_provenance=EvidenceProvenance.INDEPENDENTLY_VERIFIED,
+            verification_status=VerificationStatus.VERIFIED,
+            is_active=True,
+        ),
+    ]
+    res = assess_student_profile(
+        student_profile=sp,
+        funding_records=funding,
+        expense_records=[],
+        liquidity_records=[],
+        requested_loan_amount=Decimal("15000"),
+        preferred_repayment_period=12,
+    )
+    assert res.score is None
+    assert res.risk_level == RiskLevel.INSUFFICIENT
+    assert res.explanation["evidence_sufficiency"] == EVIDENCE_INSUFFICIENT
+
+
+def test_repayment_estimate_boundaries_and_disclaimer():
+    from app.assessment.student_engine import compute_simple_repayment_estimate
+
+    est, months, note = compute_simple_repayment_estimate(Decimal("24000"), 12)
+    assert est == Decimal("2000.00")
+    assert months == 12
+    assert "excludes interest and fees" in note.lower()
+
+    est_zero, months_zero, note_zero = compute_simple_repayment_estimate(Decimal("24000"), 0)
+    assert est_zero is None and months_zero is None
+    assert "invalid" in note_zero.lower()
+
+    est_neg, _, _ = compute_simple_repayment_estimate(Decimal("24000"), -6)
+    assert est_neg is None
+
+    est_def, months_def, _ = compute_simple_repayment_estimate(Decimal("12000"), None)
+    assert est_def == Decimal("1000.00") and months_def == 12
+
+
+def test_student_index_leaves_risk_probability_uncalibrated_none():
+    from app.assessment.student_engine import EVIDENCE_SUFFICIENT, EVIDENCE_LIMITED
+
+    sp = _make_profile()
+    funding = [
+        StudentFundingRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            source_type=FundingSourceType.SCHOLARSHIP,
+            provider_or_source="Verified Scholarship",
+            amount=Decimal("15000"),
+            frequency=FundingFrequency.MONTHLY,
+            evidence_provenance=EvidenceProvenance.INDEPENDENTLY_VERIFIED,
+            verification_status=VerificationStatus.VERIFIED,
+            is_active=True,
+        ),
+    ]
+    expenses = [
+        StudentExpenseRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            category=ExpenseCategory.LIVING,
+            description="Hostel",
+            amount=Decimal("7000"),
+            frequency=FundingFrequency.MONTHLY,
+            is_debt_obligation=False,
+            evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
+            verification_status=VerificationStatus.UNVERIFIED,
+        ),
+    ]
+    # Missing liquidity -> LIMITED_EVIDENCE
+    res_limited = assess_student_profile(sp, funding, expenses, [], Decimal("12000"), 12)
+    assert res_limited.risk_probability is None
+    assert res_limited.explanation["evidence_sufficiency"] == EVIDENCE_LIMITED
+    assert res_limited.explanation["is_experimental_index"] is True
+
+    # Adding liquidity -> SUFFICIENT_EVIDENCE
+    liq = [
+        StudentLiquidityRecord(
+            id=uuid.uuid4(),
+            student_profile_id=sp.id,
+            reserve_type=LiquidityType.SAVINGS,
+            description="Savings",
+            balance=Decimal("21000"),
+            evidence_provenance=EvidenceProvenance.SELF_DECLARED,
+            verification_status=VerificationStatus.UNVERIFIED,
+        )
+    ]
+    res_suff = assess_student_profile(sp, funding, expenses, liq, Decimal("12000"), 12)
+    assert res_suff.risk_probability is None
+    assert res_suff.explanation["evidence_sufficiency"] == EVIDENCE_SUFFICIENT

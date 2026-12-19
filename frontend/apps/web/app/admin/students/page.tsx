@@ -53,12 +53,23 @@ export default function AdminStudentDossierPage() {
     }
   };
 
-  const handleVerify = async (recordId: string, status: BackendVerificationStatus) => {
+  const handleVerify = async (
+    kind: 'funding' | 'expense' | 'liquidity',
+    recordId: string,
+    status: BackendVerificationStatus
+  ) => {
     setError(null);
     setNotice(null);
     try {
-      await api.verifyStudentFunding(recordId, status, `Reviewed by officer via CREDORA Student Dossier (${status})`);
-      setNotice(`Funding record marked ${status}.`);
+      const note = `Reviewed by officer via CREDORA Student Dossier (${status})`;
+      if (kind === 'funding') {
+        await api.verifyStudentFunding(recordId, status, note);
+      } else if (kind === 'expense') {
+        await api.verifyStudentExpense(recordId, status, note);
+      } else {
+        await api.verifyStudentLiquidity(recordId, status, note);
+      }
+      setNotice(`${kind.charAt(0).toUpperCase() + kind.slice(1)} record marked ${status}.`);
       if (dossier) {
         await loadDossier(dossier.applicant_profile_id);
       }
@@ -157,27 +168,48 @@ export default function AdminStudentDossierPage() {
           </div>
 
           <Card className="p-5 space-y-3">
-            <h3 className="font-semibold">Funding & Income Evidence ({dossier.funding_records.length})</h3>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="font-semibold">Funding & Income Evidence ({dossier.funding_records.length})</h3>
+              <div className="flex flex-wrap gap-2">
+                {dossier.financial_summary.evidence_sufficiency && (
+                  <Badge variant="outline">
+                    Sufficiency: {dossier.financial_summary.evidence_sufficiency}
+                  </Badge>
+                )}
+                {(dossier.financial_summary.excluded_rejected_counts?.total ?? 0) > 0 && (
+                  <Badge variant="outline" className="text-red-600 border-red-500/40">
+                    Excluded Rejected: {dossier.financial_summary.excluded_rejected_counts?.total}
+                  </Badge>
+                )}
+              </div>
+            </div>
             <div className="space-y-3">
               {dossier.funding_records.map((rec) => (
-                <div key={rec.id} className="flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border border-border">
+                <div
+                  key={rec.id}
+                  className={`flex flex-wrap items-center justify-between gap-3 p-3.5 rounded-xl border ${
+                    rec.verification_status === 'REJECTED'
+                      ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                      : 'border-border'
+                  }`}
+                >
                   <div className="space-y-1">
                     <p className="font-medium text-sm">{rec.provider_or_source}</p>
                     <div className="flex flex-wrap gap-1.5">
                       <Badge variant="secondary">{rec.source_type}</Badge>
                       <Badge variant="outline">{formatINR(rec.amount)} / {rec.frequency}</Badge>
-                      <Badge variant="outline">{rec.evidence_provenance}</Badge>
+                      <Badge variant="outline">Provenance: {rec.evidence_provenance}</Badge>
                       <Badge variant={rec.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
                         {rec.verification_status}
                       </Badge>
                     </div>
                   </div>
                   <div className="flex items-center gap-2">
-                    <Button size="sm" variant="outline" onClick={() => handleVerify(rec.id, 'VERIFIED')}>
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('funding', rec.id, 'VERIFIED')}>
                       <CheckCircle2 className="size-3.5 mr-1 text-emerald-600" />
                       Verify
                     </Button>
-                    <Button size="sm" variant="outline" onClick={() => handleVerify(rec.id, 'REJECTED')}>
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('funding', rec.id, 'REJECTED')}>
                       <XCircle className="size-3.5 mr-1 text-red-500" />
                       Reject
                     </Button>
@@ -188,21 +220,67 @@ export default function AdminStudentDossierPage() {
           </Card>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            <Card className="p-5 space-y-2">
+            <Card className="p-5 space-y-3">
               <h3 className="font-semibold">Expenses & Obligations ({dossier.expense_records.length})</h3>
               {dossier.expense_records.map((exp) => (
-                <div key={exp.id} className="flex justify-between text-sm py-1.5 border-b border-border/50 last:border-0">
-                  <span>{exp.description} ({exp.category})</span>
-                  <span className="font-medium">{formatINR(exp.amount)} / {exp.frequency}</span>
+                <div
+                  key={exp.id}
+                  className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${
+                    exp.verification_status === 'REJECTED'
+                      ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                      : 'border-border/60'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">{exp.description} ({exp.category})</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="outline">{formatINR(exp.amount)} / {exp.frequency}</Badge>
+                      <Badge variant="outline">{exp.evidence_provenance}</Badge>
+                      <Badge variant={exp.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {exp.verification_status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('expense', exp.id, 'VERIFIED')}>
+                      <CheckCircle2 className="size-3.5 text-emerald-600" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('expense', exp.id, 'REJECTED')}>
+                      <XCircle className="size-3.5 text-red-500" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </Card>
-            <Card className="p-5 space-y-2">
+            <Card className="p-5 space-y-3">
               <h3 className="font-semibold">Savings & Liquid Reserves ({dossier.liquidity_records.length})</h3>
               {dossier.liquidity_records.map((liq) => (
-                <div key={liq.id} className="flex justify-between text-sm py-1.5 border-b border-border/50 last:border-0">
-                  <span>{liq.description} ({liq.reserve_type})</span>
-                  <span className="font-medium">{formatINR(liq.balance)}</span>
+                <div
+                  key={liq.id}
+                  className={`flex flex-wrap items-center justify-between gap-2 p-3 rounded-xl border ${
+                    liq.verification_status === 'REJECTED'
+                      ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                      : 'border-border/60'
+                  }`}
+                >
+                  <div className="space-y-1">
+                    <p className="text-sm font-medium">{liq.description} ({liq.reserve_type})</p>
+                    <div className="flex flex-wrap gap-1.5">
+                      <Badge variant="outline">{formatINR(liq.balance)}</Badge>
+                      <Badge variant="outline">{liq.evidence_provenance}</Badge>
+                      <Badge variant={liq.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {liq.verification_status}
+                      </Badge>
+                    </div>
+                  </div>
+                  <div className="flex items-center gap-1.5">
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('liquidity', liq.id, 'VERIFIED')}>
+                      <CheckCircle2 className="size-3.5 text-emerald-600" />
+                    </Button>
+                    <Button size="sm" variant="outline" onClick={() => handleVerify('liquidity', liq.id, 'REJECTED')}>
+                      <XCircle className="size-3.5 text-red-500" />
+                    </Button>
+                  </div>
                 </div>
               ))}
             </Card>

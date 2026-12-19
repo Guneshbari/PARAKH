@@ -585,15 +585,27 @@ export default function StudentWorkspacePage() {
             ) : (
               <div className="space-y-2">
                 {funding.map((rec) => (
-                  <div key={rec.id} className="flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border border-border">
+                  <div
+                    key={rec.id}
+                    className={`flex flex-wrap items-center justify-between gap-3 p-3 rounded-xl border ${
+                      rec.verification_status === 'REJECTED'
+                        ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                        : 'border-border'
+                    }`}
+                  >
                     <div>
                       <p className="font-medium text-sm text-foreground">{rec.provider_or_source}</p>
                       <div className="flex flex-wrap gap-1.5 mt-1">
                         <Badge variant="secondary">{SOURCE_LABELS[rec.source_type]}</Badge>
                         <Badge variant="outline">{formatINR(rec.amount)} / {FREQ_LABELS[rec.frequency]}</Badge>
-                        <Badge variant="outline">{rec.evidence_provenance}</Badge>
-                        <Badge variant="outline">{rec.verification_status}</Badge>
+                        <Badge variant="outline">Provenance: {rec.evidence_provenance}</Badge>
+                        <Badge variant={rec.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                          {rec.verification_status}
+                        </Badge>
                       </div>
+                      {rec.verification_status === 'REJECTED' && (
+                        <p className="text-xs text-red-500 mt-1">Excluded from assessment calculations.</p>
+                      )}
                     </div>
                     <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentFunding(rec.id); await loadAll(); }}>
                       <Trash2 className="size-4 text-red-500" />
@@ -636,10 +648,23 @@ export default function StudentWorkspacePage() {
               <p className="text-sm text-foreground-muted">No expenses recorded yet.</p>
             ) : (
               expenses.map((rec) => (
-                <div key={rec.id} className="flex items-center justify-between p-3 rounded-xl border border-border">
+                <div
+                  key={rec.id}
+                  className={`flex items-center justify-between p-3 rounded-xl border ${
+                    rec.verification_status === 'REJECTED'
+                      ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                      : 'border-border'
+                  }`}
+                >
                   <div>
                     <p className="font-medium text-sm">{rec.description}</p>
                     <p className="text-xs text-foreground-muted">{rec.category} • {formatINR(rec.amount)} / {FREQ_LABELS[rec.frequency]}</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      <Badge variant="outline">Provenance: {rec.evidence_provenance}</Badge>
+                      <Badge variant={rec.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {rec.verification_status}
+                      </Badge>
+                    </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentExpense(rec.id); await loadAll(); }}>
                     <Trash2 className="size-4 text-red-500" />
@@ -676,10 +701,23 @@ export default function StudentWorkspacePage() {
               <p className="text-sm text-foreground-muted">No savings or reserves recorded yet.</p>
             ) : (
               liquidity.map((rec) => (
-                <div key={rec.id} className="flex items-center justify-between p-3 rounded-xl border border-border">
+                <div
+                  key={rec.id}
+                  className={`flex items-center justify-between p-3 rounded-xl border ${
+                    rec.verification_status === 'REJECTED'
+                      ? 'border-red-500/40 bg-red-500/5 opacity-80'
+                      : 'border-border'
+                  }`}
+                >
                   <div>
                     <p className="font-medium text-sm">{rec.description}</p>
                     <p className="text-xs text-foreground-muted">{rec.reserve_type} • {formatINR(rec.balance)}</p>
+                    <div className="flex flex-wrap gap-1.5 mt-1">
+                      <Badge variant="outline">Provenance: {rec.evidence_provenance}</Badge>
+                      <Badge variant={rec.verification_status === 'VERIFIED' ? 'default' : 'outline'}>
+                        {rec.verification_status}
+                      </Badge>
+                    </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentLiquidity(rec.id); await loadAll(); }}>
                     <Trash2 className="size-4 text-red-500" />
@@ -726,23 +764,46 @@ export default function StudentWorkspacePage() {
           {assessmentResult && (
             <Card className="p-6 space-y-4 border-emerald-500/30">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-lg font-bold text-foreground">Assessment Result</h3>
-                <Badge>{String(assessmentResult.risk_level)}</Badge>
+                <div>
+                  <h3 className="text-lg font-bold text-foreground">Experimental Student Assessment Result</h3>
+                  <p className="text-xs text-foreground-muted">
+                    Rule-based internal assessment index (NOT a bureau credit score or calibrated default probability).
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <Badge variant="outline">
+                    Sufficiency: {String(((assessmentResult.explanation || {}) as Record<string, unknown>).evidence_sufficiency || 'UNKNOWN')}
+                  </Badge>
+                  <Badge>
+                    {assessmentResult.credit_score != null
+                      ? `Risk Tier: ${String(assessmentResult.risk_level)}`
+                      : 'No Score Issued'}
+                  </Badge>
+                </div>
               </div>
               <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                 <div className="p-3 rounded-xl bg-surface-highlight">
-                  <p className="text-xs text-foreground-secondary">Score</p>
-                  <p className="text-2xl font-bold">{assessmentResult.credit_score != null ? String(assessmentResult.credit_score) : 'Insufficient Evidence'}</p>
+                  <p className="text-xs text-foreground-secondary">Experimental Assessment Index</p>
+                  <p className="text-2xl font-bold">
+                    {assessmentResult.credit_score != null ? String(assessmentResult.credit_score) : 'Insufficient Evidence'}
+                  </p>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-highlight">
-                  <p className="text-xs text-foreground-secondary">Status</p>
+                  <p className="text-xs text-foreground-secondary">Assessment Status</p>
                   <p className="text-sm font-semibold">{String(assessmentResult.assessment_status)}</p>
                 </div>
                 <div className="p-3 rounded-xl bg-surface-highlight">
                   <p className="text-xs text-foreground-secondary">Methodology</p>
-                  <p className="text-sm font-semibold">credora-student-deterministic v1.0.0</p>
+                  <p className="text-sm font-semibold">
+                    credora-student-deterministic v{String(((assessmentResult.explanation || {}) as Record<string, unknown>).methodology_version || '1.1.0')}
+                  </p>
                 </div>
               </div>
+              {Boolean(((assessmentResult.explanation || {}) as Record<string, unknown>).repayment_estimate_note) && (
+                <p className="text-xs text-foreground-muted border-t border-border pt-2">
+                  Repayment Estimate Note: {String(((assessmentResult.explanation || {}) as Record<string, unknown>).repayment_estimate_note)}
+                </p>
+              )}
               {(() => {
                 const exp = (assessmentResult.explanation || {}) as Record<string, unknown>;
                 const pos = Array.isArray(exp.positive_factors) ? exp.positive_factors : [];

@@ -233,7 +233,12 @@ class StudentFinancialSummary(BaseModel):
     funding_source_concentration: Optional[Decimal] = None
     active_funding_source_count: int
     evidence_completeness_score: Decimal
+    evidence_sufficiency: str = "INSUFFICIENT_EVIDENCE"
+    has_eligible_expenses: bool = False
+    has_eligible_liquidity: bool = False
     provenance_breakdown: Dict[str, int]
+    verification_breakdown: Dict[str, int] = Field(default_factory=dict)
+    excluded_rejected_counts: Dict[str, int] = Field(default_factory=dict)
     missing_information: List[str]
     profile_completion_percent: int
 
