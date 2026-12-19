@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Sparkles,
   PlusCircle,
@@ -44,6 +45,7 @@ import type {
 
 export default function UserDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const router = useRouter();
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -71,6 +73,12 @@ export default function UserDashboardPage() {
       }
 
       setRawProfileData(rawProfile);
+
+      // Segment isolation: route STUDENT applicants directly to their dedicated Student Workspace
+      if (rawProfile?.applicant_segment === 'STUDENT') {
+        router.replace('/user/student');
+        return;
+      }
 
       if (!rawProfile) {
         // No applicant profile yet

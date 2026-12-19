@@ -340,13 +340,14 @@ export class ParakhApiClient {
   async updateApplicationStatus(
     applicationId: string,
     status: string,
-    note?: string
+    _note?: string
   ): Promise<BackendApplication> {
-    const query = new URLSearchParams({ status });
-    if (note) query.append('note', note);
     return this.request<BackendApplication>(
-      `/api/v1/applications/${encodeURIComponent(applicationId)}/status?${query.toString()}`,
-      { method: 'PATCH' }
+      `/api/v1/applications/${encodeURIComponent(applicationId)}/status`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({ status }),
+      }
     );
   }
 

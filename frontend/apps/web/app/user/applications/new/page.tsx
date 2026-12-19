@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
@@ -46,6 +46,29 @@ export default function NewApplicationPage() {
   const [submissionError, setSubmissionError] = useState<string | null>(null);
   const [createdApp, setCreatedApp] = useState<BackendApplication | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+
+  // Segment isolation: redirect STUDENT applicants to the dedicated student assessment flow
+  useEffect(() => {
+    if (!user?.id) return;
+    let active = true;
+    const checkSegment = async () => {
+      try {
+        const profile = await api.getApplicantByUserId(user.id);
+        if (active && profile?.applicant_segment === 'STUDENT') {
+          router.replace('/user/student?tab=apply');
+          return;
+        }
+      } catch {
+        if (active && user.email?.toLowerCase().includes('student')) {
+          router.replace('/user/student?tab=apply');
+        }
+      }
+    };
+    void checkSegment();
+    return () => {
+      active = false;
+    };
+  }, [user?.id, user?.email, router]);
 
   // Form State initialized with realistic defaults for a smooth test run
   const [formData, setFormData] = useState<ApplicationFormData>({

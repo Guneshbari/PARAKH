@@ -63,6 +63,7 @@ export default function AdminApplicationDetailPage({
   const { user } = useAuth();
 
   const [application, setApplication] = useState<any | null>(null);
+  const [isStudentApplication, setIsStudentApplication] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -137,6 +138,11 @@ export default function AdminApplicationDetailPage({
         latestReview ? adaptReviewOutcome(latestReview) : null
       );
 
+      const expSeg = ((assessment?.explanation || {}) as Record<string, unknown>).applicant_segment;
+      setIsStudentApplication(
+        profile?.applicant_segment === 'STUDENT' || expSeg === 'STUDENT'
+      );
+
       const appData = {
         ...adapted,
         triggerReason:
@@ -146,7 +152,9 @@ export default function AdminApplicationDetailPage({
             ? 'Inflow signals currently under aggregation'
             : 'Standard credit risk evaluation',
         sectorTag:
-          profile?.work_type === 'GIG_WORKER'
+          profile?.applicant_segment === 'STUDENT' || expSeg === 'STUDENT'
+            ? 'Student Segment'
+            : profile?.work_type === 'GIG_WORKER'
             ? 'Urban Gig Delivery'
             : profile?.work_type === 'INFORMAL_VENDOR'
             ? 'Informal Commerce'
@@ -947,18 +955,37 @@ export default function AdminApplicationDetailPage({
           {/* Verification Items (shown for REQUEST_VERIFICATION) */}
           {reviewAction === 'REQUEST_VERIFICATION' && (
             <div className="space-y-3 p-4 rounded-2xl bg-surface-highlight border border-border">
-              <label className="text-xs sm:text-sm font-semibold text-foreground block">
-                Select or Specify Required Verification Evidence
-              </label>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs sm:text-sm font-semibold text-foreground block">
+                  Select or Specify Required Verification Evidence
+                </label>
+                {isStudentApplication && (
+                  <Link href="/admin/students">
+                    <Badge variant="outline" className="text-xs cursor-pointer hover:bg-surface">
+                      Open Student Dossier →
+                    </Badge>
+                  </Link>
+                )}
+              </div>
 
               <div className="flex flex-wrap gap-2">
-                {[
-                  'Latest 30-day UPI QR settlement report',
-                  'Urban Company partner rating certificate',
-                  'DigiLocker Re-attestation',
-                  'Bank Account Aggregator live consent refresh',
-                  'Manual passbook scan of cash deposits',
-                ].map((item) => {
+                {(isStudentApplication
+                  ? [
+                      'Scholarship or grant award letter',
+                      'College enrolment / bonafide certificate',
+                      'Internship stipend or part-time payslip',
+                      'Family support bank transfer proof',
+                      'Hostel or tuition fee receipt',
+                      'Updated savings balance statement (within 90 days)',
+                    ]
+                  : [
+                      'Latest 30-day UPI QR settlement report',
+                      'Urban Company partner rating certificate',
+                      'DigiLocker Re-attestation',
+                      'Bank Account Aggregator live consent refresh',
+                      'Manual passbook scan of cash deposits',
+                    ]
+                ).map((item) => {
                   const isChecked = requestedItems.includes(item);
                   return (
                     <button

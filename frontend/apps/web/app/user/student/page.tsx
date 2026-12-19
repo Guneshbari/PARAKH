@@ -1,7 +1,8 @@
 'use client';
 
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { Suspense, useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
+import { useRouter, useSearchParams } from 'next/navigation';
 import {
   GraduationCap,
   Wallet,
@@ -65,9 +66,26 @@ const formatINR = (val: string | number | null | undefined) => {
   }).format(num);
 };
 
-export default function StudentWorkspacePage() {
+function StudentWorkspaceContent() {
   const { user } = useAuth();
-  const [activeTab, setActiveTab] = useState<TabKey>('summary');
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialTab = searchParams.get('tab') as TabKey | null;
+  const [activeTab, setActiveTab] = useState<TabKey>(
+    initialTab && ['summary', 'academic', 'funding', 'expenses', 'liquidity', 'apply'].includes(initialTab)
+      ? initialTab
+      : 'summary'
+  );
+
+  // Sync activeTab whenever ?tab=... query param changes during client-side navigation
+  useEffect(() => {
+    const tabParam = searchParams.get('tab') as TabKey | null;
+    if (tabParam && ['summary', 'academic', 'funding', 'expenses', 'liquidity', 'apply'].includes(tabParam)) {
+      setActiveTab(tabParam);
+    } else if (tabParam === null) {
+      setActiveTab((prev) => (prev === 'apply' ? 'summary' : prev));
+    }
+  }, [searchParams]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -119,11 +137,27 @@ export default function StudentWorkspacePage() {
   const [consentChecked, setConsentChecked] = useState(false);
   const [submittingApp, setSubmittingApp] = useState(false);
   const [assessmentResult, setAssessmentResult] = useState<Record<string, unknown> | null>(null);
+  const [lastSubmittedAppId, setLastSubmittedAppId] = useState<string | null>(null);
+  const [evidenceRequests, setEvidenceRequests] = useState<
+    Array<{ applicationId: string; loanPurpose: string; notes: string; createdAt: string }>
+  >([]);
 
   const loadAll = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
+      // Segment isolation: redirect GIG_WORKER applicants to their dedicated gig dashboard
+      if (user?.id) {
+        try {
+          const ap = await api.getApplicantByUserId(user.id);
+          if (ap && ap.applicant_segment === 'GIG_WORKER') {
+            router.replace('/user/dashboard');
+            return;
+          }
+        } catch {
+          // No applicant profile yet — allow student onboarding
+        }
+      }
       const sp = await api.getMyStudentProfile();
       setProfile(sp);
       if (sp) {
@@ -148,6 +182,37 @@ export default function StudentWorkspacePage() {
         setFunding(fund);
         setExpenses(exp);
         setLiquidity(liq);
+
+        // Fetch any reviewer requests for additional verification evidence on student applications
+        try {
+          const apps = await api.getApplicationsByApplicant(sp.applicant_profile_id);
+          const pendingRequests: Array<{
+            applicationId: string;
+            loanPurpose: string;
+            notes: string;
+            createdAt: string;
+          }> = [];
+          await Promise.all(
+            (apps || []).map(async (app) => {
+              try {
+                const reviews = await api.getReviewsByApplication(app.id);
+                if (reviews.length > 0 && reviews[0].outcome === 'ADDITIONAL_INFORMATION_REQUIRED') {
+                  pendingRequests.push({
+                    applicationId: app.id,
+                    loanPurpose: app.loan_purpose || 'Student Credit Application',
+                    notes: reviews[0].notes || 'Reviewer requested additional verification evidence.',
+                    createdAt: reviews[0].created_at,
+                  });
+                }
+              } catch {
+                // Non-blocking
+              }
+            })
+          );
+          setEvidenceRequests(pendingRequests);
+        } catch {
+          setEvidenceRequests([]);
+        }
       } else {
         setActiveTab('academic');
       }
@@ -156,7 +221,7 @@ export default function StudentWorkspacePage() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [user?.id, router]);
 
   useEffect(() => {
     if (!user?.id) return;
@@ -297,8 +362,27 @@ export default function StudentWorkspacePage() {
         purpose: 'CREDORA student alternative credit assessment',
       });
       const result = await api.triggerAssessment(app.id);
+      setLastSubmittedAppId(app.id);
       setAssessmentResult(result as unknown as Record<string, unknown>);
-      setSuccess('Student alternative credit assessment completed!');
+      // Send application to reviewer queue with appropriate status
+      try {
+        const nextStatus = result.risk_level === 'INSUFFICIENT' ? 'MANUAL_REVIEW' : 'SUBMITTED';
+        await api.updateApplicationStatus(app.id, nextStatus);
+      } catch {
+        // Non-blocking if backend already transitioned status
+      }
+      setSuccess(
+        result.risk_level === 'INSUFFICIENT'
+          ? 'Application submitted and routed to the Reviewer Queue for manual review.'
+          : 'Student assessment completed and sent to the Reviewer Queue!'
+      );
+      // Silently refresh summary without unmounting the newly displayed assessment result card
+      try {
+        const updatedSum = await api.getStudentFinancialSummary(profile.id);
+        setSummary(updatedSum);
+      } catch {
+        // Non-blocking
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not complete student application & assessment.');
     } finally {
@@ -374,6 +458,41 @@ export default function StudentWorkspacePage() {
         <div className="p-3.5 rounded-xl border border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-400 text-sm flex items-center gap-2">
           <CheckCircle2 className="size-4 shrink-0" />
           <span>{success}</span>
+        </div>
+      )}
+
+      {/* Reviewer Verification Evidence Requests Banner */}
+      {evidenceRequests.length > 0 && (
+        <div className="space-y-3">
+          {evidenceRequests.map((req) => (
+            <Card
+              key={req.applicationId}
+              className="p-4 sm:p-5 border border-amber-500/40 bg-amber-500/10 space-y-2.5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-2">
+                  <AlertCircle className="size-4.5 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <h2 className="text-sm sm:text-base font-bold text-foreground">
+                    Action Required: Reviewer Requested Verification Evidence
+                  </h2>
+                </div>
+                <Badge variant="outline" className="text-xs font-mono">
+                  {req.loanPurpose}
+                </Badge>
+              </div>
+              <div className="text-sm text-foreground whitespace-pre-line bg-surface/80 rounded-xl p-3 border border-border/70">
+                {req.notes}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-secondary">
+                <span>Requested: {new Date(req.createdAt).toLocaleString()}</span>
+                <Link href={`/user/applications/${req.applicationId}`}>
+                  <Button size="sm" variant="outline" className="h-8 text-xs">
+                    View Application & Respond
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          ))}
         </div>
       )}
 
@@ -831,6 +950,16 @@ export default function StudentWorkspacePage() {
                   Repayment Estimate Note: {String(((assessmentResult.explanation || {}) as Record<string, unknown>).repayment_estimate_note)}
                 </p>
               )}
+              {lastSubmittedAppId && (
+                <div className="flex flex-wrap gap-2 pt-2 border-t border-border">
+                  <Link href={`/user/results/${lastSubmittedAppId}`}>
+                    <Button size="sm">View Full Assessment Report</Button>
+                  </Link>
+                  <Link href={`/user/applications/${lastSubmittedAppId}`}>
+                    <Button size="sm" variant="outline">View Application Status</Button>
+                  </Link>
+                </div>
+              )}
               {(() => {
                 const exp = (assessmentResult.explanation || {}) as Record<string, unknown>;
                 const pos = Array.isArray(exp.positive_factors) ? exp.positive_factors : [];
@@ -871,5 +1000,21 @@ export default function StudentWorkspacePage() {
         </div>
       )}
     </div>
+  );
+}
+
+export default function StudentWorkspacePage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="p-8 max-w-6xl mx-auto">
+          <Card className="p-10 text-center text-sm text-foreground-secondary">
+            Loading CREDORA Student Workspace...
+          </Card>
+        </div>
+      }
+    >
+      <StudentWorkspaceContent />
+    </Suspense>
   );
 }

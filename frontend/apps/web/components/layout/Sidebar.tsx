@@ -100,7 +100,8 @@ export function Sidebar({ portal }: SidebarProps) {
       (applicantSegment === null && Boolean(user?.email?.toLowerCase().includes('student'))));
 
   const studentLinks: NavLinkItem[] = [
-    { href: '/user/student', label: 'Student Workspace', icon: GraduationCap, highlight: true },
+    { href: '/user/student', label: 'Student Workspace', icon: GraduationCap },
+    { href: '/user/student?tab=apply', label: 'New Assessment', icon: PlusCircle, highlight: true },
     { href: '/user/applications', label: 'My Applications', icon: FileText },
     {
       href: latestAppId ? `/user/results/${latestAppId}` : '/user/results',
