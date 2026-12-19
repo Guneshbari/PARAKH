@@ -39,6 +39,7 @@ export function Sidebar({ portal }: SidebarProps) {
 
   const [pendingCount, setPendingCount] = useState<number | null>(null);
   const [latestAppId, setLatestAppId] = useState<string | null>(null);
+  const [applicantSegment, setApplicantSegment] = useState<'GIG_WORKER' | 'STUDENT' | null>(null);
 
   useEffect(() => {
     let isMounted = true;
@@ -67,6 +68,13 @@ export function Sidebar({ portal }: SidebarProps) {
         try {
           const profile = await api.getApplicantByUserId(user.id);
           if (!isMounted || !profile) return;
+          if (profile.applicant_segment === 'STUDENT' || profile.applicant_segment === 'GIG_WORKER') {
+            setApplicantSegment(profile.applicant_segment);
+          } else if (user.email?.toLowerCase().includes('student')) {
+            setApplicantSegment('STUDENT');
+          } else {
+            setApplicantSegment('GIG_WORKER');
+          }
           const apps = await api.getApplicationsByApplicant(profile.id);
           if (!isMounted || !apps || apps.length === 0) return;
           const sorted = [...apps].sort(
@@ -84,9 +92,25 @@ export function Sidebar({ portal }: SidebarProps) {
     return () => {
       isMounted = false;
     };
-  }, [effectivePortal, user?.id]);
+  }, [effectivePortal, user?.id, user?.email]);
 
-  const userLinks: NavLinkItem[] = [
+  const isStudent =
+    effectivePortal === 'user' &&
+    (applicantSegment === 'STUDENT' ||
+      (applicantSegment === null && Boolean(user?.email?.toLowerCase().includes('student'))));
+
+  const studentLinks: NavLinkItem[] = [
+    { href: '/user/student', label: 'Student Workspace', icon: GraduationCap, highlight: true },
+    { href: '/user/applications', label: 'My Applications', icon: FileText },
+    {
+      href: latestAppId ? `/user/results/${latestAppId}` : '/user/results',
+      label: 'Assessment Report',
+      icon: BarChart3,
+    },
+    { href: '/user/profile', label: 'Account Profile', icon: User },
+  ];
+
+  const gigWorkerLinks: NavLinkItem[] = [
     { href: '/user/dashboard', label: 'Applicant Dashboard', icon: Home },
     { href: '/user/applications', label: 'My Applications', icon: FileText },
     { href: '/user/applications/new', label: 'New Application', icon: PlusCircle, highlight: true },
@@ -96,7 +120,6 @@ export function Sidebar({ portal }: SidebarProps) {
       icon: BarChart3,
     },
     { href: '/user/profile', label: 'Applicant Profile', icon: User },
-    { href: '/user/student', label: 'Student Profile', icon: GraduationCap },
   ];
 
   const adminLinks: NavLinkItem[] = [
@@ -114,14 +137,29 @@ export function Sidebar({ portal }: SidebarProps) {
     { href: '/admin/profile', label: 'Profile', icon: User },
   ];
 
-  const links = effectivePortal === 'admin' ? adminLinks : userLinks;
+  const links = effectivePortal === 'admin' ? adminLinks : isStudent ? studentLinks : gigWorkerLinks;
+
+  const railTitle =
+    effectivePortal === 'admin'
+      ? 'Credit Review Rail'
+      : isStudent
+        ? 'Student Workspace'
+        : 'Gig Worker Workspace';
+
+  const initials = effectivePortal === 'admin' ? 'PS' : isStudent ? 'ST' : 'AV';
+  const roleSubtitle =
+    effectivePortal === 'admin'
+      ? 'Credit Reviewer'
+      : isStudent
+        ? 'Student Applicant'
+        : 'Gig Worker Applicant';
 
   return (
     <aside className="hidden md:flex flex-col w-64 shrink-0 border-r border-[rgba(15,23,42,0.07)] dark:border-border bg-[#FFFFFF] dark:bg-[#0D0E10] h-full overflow-y-auto p-4 justify-between transition-colors duration-200 shadow-[0_4px_20px_rgba(15,23,42,0.04)] dark:shadow-none dashboard-sidebar">
       <div className="space-y-5">
         <div className="px-3 pt-1">
           <span className="text-xs font-bold uppercase tracking-wider text-foreground-secondary">
-            {effectivePortal === 'admin' ? 'Credit Review Rail' : 'Applicant Workspace'}
+            {railTitle}
           </span>
         </div>
 
@@ -174,16 +212,16 @@ export function Sidebar({ portal }: SidebarProps) {
       <div className="pt-3.5 border-t border-[rgba(15,23,42,0.07)] dark:border-border space-y-2 mt-auto select-none cursor-default">
         <div className="flex items-center justify-between p-2.5 rounded-xl bg-surface-highlight/50 dark:bg-surface-elevated border border-border/60">
           <div className="flex items-center gap-2.5 min-w-0">
-            {/* AV / PS Initials Avatar Badge */}
+            {/* AV / ST / PS Initials Avatar Badge */}
             <div className="size-7.5 rounded-lg bg-surface-elevated text-foreground-secondary dark:bg-surface-highlight dark:text-foreground-secondary flex items-center justify-center font-bold text-xs shrink-0 border border-border shadow-2xs">
-              {effectivePortal === 'admin' ? 'PS' : 'AV'}
+              {initials}
             </div>
             <div className="flex flex-col min-w-0">
               <span className="text-sm font-semibold text-foreground truncate">
-                {user?.name || (effectivePortal === 'admin' ? 'Priya Sharma' : 'Arjun Verma')}
+                {user?.name || (effectivePortal === 'admin' ? 'Priya Sharma' : isStudent ? 'Student Demo' : 'Arjun Verma')}
               </span>
               <span className="text-xs text-foreground-secondary truncate">
-                {effectivePortal === 'admin' ? 'Reviewer' : 'Verified Applicant'}
+                {roleSubtitle}
               </span>
             </div>
           </div>

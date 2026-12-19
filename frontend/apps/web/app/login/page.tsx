@@ -39,11 +39,19 @@ const DEMO_PRESETS = {
     name: 'Arjun Verma',
     email: 'arjun.verma@example.com',
     password: 'Password123!',
+    portalRole: 'applicant' as UserRole,
+  },
+  student: {
+    name: 'Ananya Patel',
+    email: 'student.demo@credora.example',
+    password: 'Password123!',
+    portalRole: 'applicant' as UserRole,
   },
   reviewer: {
     name: 'Priya Sharma',
     email: 'reviewer@parakh.internal',
     password: 'Password123!',
+    portalRole: 'reviewer' as UserRole,
   },
 };
 
@@ -109,10 +117,14 @@ function LoginFormContent() {
     }
   };
 
-  const getDestinationUrl = (role?: string) => {
+  const getDestinationUrl = (role?: string, userEmail?: string) => {
     const roleUpper = role?.toUpperCase();
     if (roleUpper === 'REVIEWER' || roleUpper === 'ADMIN') {
       return redirectUrl && redirectUrl.startsWith('/admin') ? redirectUrl : '/admin/dashboard';
+    }
+    const cleanEmail = (userEmail || email).trim().toLowerCase();
+    if (cleanEmail === DEMO_PRESETS.student.email.toLowerCase() || cleanEmail.includes('student')) {
+      return redirectUrl && redirectUrl.startsWith('/user') ? redirectUrl : '/user/student';
     }
     return redirectUrl && redirectUrl.startsWith('/user') ? redirectUrl : '/user/dashboard';
   };
@@ -162,7 +174,7 @@ function LoginFormContent() {
 
       // Brief confirmation window to showcase verification
       setTimeout(() => {
-        router.push(getDestinationUrl(authUser.role));
+        router.push(getDestinationUrl(authUser.role, authUser.email));
       }, 400);
     } catch (err: unknown) {
       const msg =
@@ -176,23 +188,23 @@ function LoginFormContent() {
     }
   };
 
-  const handleFillDemo = (role: 'applicant' | 'reviewer') => {
+  const handleFillDemo = (presetKey: 'applicant' | 'student' | 'reviewer') => {
     setError(null);
     setAuthStatus('idle');
-    const preset = DEMO_PRESETS[role];
+    const preset = DEMO_PRESETS[presetKey];
     setEmail(preset.email);
     setPassword(preset.password);
-    setActiveRole(role);
+    setActiveRole(preset.portalRole);
   };
 
-  const handleDemoLogin = async (role: 'applicant' | 'reviewer') => {
+  const handleDemoLogin = async (presetKey: 'applicant' | 'student' | 'reviewer') => {
     setError(null);
-    const preset = DEMO_PRESETS[role];
+    const preset = DEMO_PRESETS[presetKey];
 
     // Populate UI fields
     setEmail(preset.email);
     setPassword(preset.password);
-    setActiveRole(role);
+    setActiveRole(preset.portalRole);
 
     setAuthStatus('submitting');
     setIsSubmitting(true);
@@ -201,14 +213,14 @@ function LoginFormContent() {
       const authUser = await login({
         email: preset.email,
         password: preset.password,
-        portalRole: role,
+        portalRole: preset.portalRole,
       });
 
       setAuthStatus('success');
       setError(null);
 
       setTimeout(() => {
-        router.push(getDestinationUrl(authUser.role));
+        router.push(getDestinationUrl(authUser.role, preset.email));
       }, 400);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Demo authentication failed.';
@@ -272,7 +284,9 @@ function LoginFormContent() {
 
       {/* Main Authentication Container */}
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
-        <div className="w-full max-w-md space-y-6">
+        <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
+          {/* Left Column: Role Switcher + Sign-In Form */}
+          <div className="lg:col-span-6 w-full max-w-md mx-auto lg:max-w-none space-y-5">
           {/* Role Switcher Pills */}
           <div className="flex p-1 rounded-2xl bg-surface-elevated border border-border shadow-xs">
             <button
@@ -456,111 +470,154 @@ function LoginFormContent() {
               )}
             </div>
           </AuthFormCard>
+          </div>
 
-          {/* ==========================================================
-              ⚡ HACKATHON DEMO MODE: ONE-CLICK EVALUATOR SIGN-IN
-              ========================================================== */}
-          <div className="rounded-2xl border border-border bg-surface-elevated p-4 sm:p-5 shadow-xs space-y-3 transition-colors duration-200">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-2">
-                <div className="flex h-5 w-5 items-center justify-center rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background text-xs font-black">
-                  ⚡
+          {/* Right Column: Demo Mode • Pre-provisioned Credentials */}
+          <div className="lg:col-span-6 w-full rounded-2xl border border-border bg-surface-elevated p-5 sm:p-6 shadow-xs space-y-4 transition-colors duration-200">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background">
+                  <KeyRound className="size-3.5" />
                 </div>
                 <h2 className="text-xs sm:text-sm font-bold uppercase tracking-wider text-foreground">
                   Demo Mode • Pre-provisioned Credentials
                 </h2>
               </div>
-              <Badge variant="outline" className="text-xs font-mono">
+              <Badge variant="outline" className="text-xs font-mono shrink-0">
                 Validated Auth
               </Badge>
             </div>
             <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-              For evaluation convenience, you can test authentication using the prototype&apos;s registered demo credentials.
-              All actions pass through strict credential and role verification.
+              Test authentication using the registered demo credentials below. Every action passes through full credential and role verification.
             </p>
 
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 pt-1">
-              {/* Applicant Demo Card */}
-              <div className="flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-border bg-surface text-left space-y-2 min-w-0">
-                <div>
-                  <div className="flex items-center justify-between w-full">
-                    <span className="text-xs sm:text-sm font-bold text-foreground">
-                      Applicant Demo
-                    </span>
-                    <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                      User
-                    </Badge>
+            <div className="flex flex-col gap-3 pt-1">
+              {/* Gig Worker Demo Card */}
+              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        Gig Worker Demo
+                      </span>
+                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
+                        Gig Worker
+                      </Badge>
+                    </div>
+                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+                      {DEMO_PRESETS.applicant.name}
+                    </p>
                   </div>
-                  <p className="text-xs sm:text-sm text-foreground-secondary mt-1 font-semibold truncate">
-                    {DEMO_PRESETS.applicant.name}
-                  </p>
-                  <div className="text-xs font-mono text-foreground-secondary space-y-1 mt-1.5 bg-surface-highlight/50 p-2 rounded-md border border-border break-all min-w-0">
-                    <div><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.applicant.email}</div>
-                    <div><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.applicant.password}</div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleFillDemo('applicant')}
+                      className="text-xs h-8 px-3 font-medium whitespace-nowrap"
+                    >
+                      Fill Form
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleDemoLogin('applicant')}
+                      disabled={isSubmitting}
+                      className="text-xs h-8 px-3 font-semibold whitespace-nowrap"
+                    >
+                      Sign In
+                    </Button>
                   </div>
                 </div>
+                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.applicant.email}</span>
+                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.applicant.password}</span>
+                </div>
+              </div>
 
-                <div className="flex items-center gap-2 pt-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleFillDemo('applicant')}
-                    className="flex-1 text-xs h-8 px-2 font-medium min-w-0 truncate"
-                  >
-                    Fill Form
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleDemoLogin('applicant')}
-                    disabled={isSubmitting}
-                    className="flex-1 text-xs h-8 px-2 font-semibold min-w-0 truncate"
-                  >
-                    Sign In
-                  </Button>
+              {/* Student Demo Card */}
+              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        Student Demo
+                      </span>
+                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
+                        Student
+                      </Badge>
+                    </div>
+                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+                      {DEMO_PRESETS.student.name}
+                    </p>
+                  </div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleFillDemo('student')}
+                      className="text-xs h-8 px-3 font-medium whitespace-nowrap"
+                    >
+                      Fill Form
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleDemoLogin('student')}
+                      disabled={isSubmitting}
+                      className="text-xs h-8 px-3 font-semibold whitespace-nowrap"
+                    >
+                      Sign In
+                    </Button>
+                  </div>
+                </div>
+                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.student.email}</span>
+                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.student.password}</span>
                 </div>
               </div>
 
               {/* Reviewer Demo Card */}
-              <div className="flex flex-col justify-between p-3 sm:p-3.5 rounded-xl border border-border bg-surface text-left space-y-2 min-w-0">
-                <div>
-                  <div className="flex items-center justify-between w-full">
-                    <span className="text-xs sm:text-sm font-bold text-foreground">
-                      Credit Reviewer Demo
-                    </span>
-                    <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                      Reviewer
-                    </Badge>
+              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
+                <div className="flex flex-wrap items-start justify-between gap-2">
+                  <div>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-bold text-foreground">
+                        Credit Reviewer Demo
+                      </span>
+                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
+                        Reviewer
+                      </Badge>
+                    </div>
+                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+                      {DEMO_PRESETS.reviewer.name}
+                    </p>
                   </div>
-                  <p className="text-xs sm:text-sm text-foreground-secondary mt-1 font-semibold truncate">
-                    {DEMO_PRESETS.reviewer.name}
-                  </p>
-                  <div className="text-xs font-mono text-foreground-secondary space-y-1 mt-1.5 bg-surface-highlight/50 p-2 rounded-md border border-border break-all min-w-0">
-                    <div><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.reviewer.email}</div>
-                    <div><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.reviewer.password}</div>
+                  <div className="flex items-center gap-2 shrink-0">
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => handleFillDemo('reviewer')}
+                      className="text-xs h-8 px-3 font-medium whitespace-nowrap"
+                    >
+                      Fill Form
+                    </Button>
+                    <Button
+                      type="button"
+                      size="sm"
+                      onClick={() => handleDemoLogin('reviewer')}
+                      disabled={isSubmitting}
+                      className="text-xs h-8 px-3 font-semibold whitespace-nowrap"
+                    >
+                      Authenticate
+                    </Button>
                   </div>
                 </div>
-
-                <div className="flex items-center gap-2 pt-1.5">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => handleFillDemo('reviewer')}
-                    className="flex-1 text-xs h-8 px-2 font-medium min-w-0 truncate"
-                  >
-                    Fill Form
-                  </Button>
-                  <Button
-                    type="button"
-                    size="sm"
-                    onClick={() => handleDemoLogin('reviewer')}
-                    disabled={isSubmitting}
-                    className="flex-1 text-xs h-8 px-2 font-semibold min-w-0 truncate"
-                  >
-                    Authenticate
-                  </Button>
+                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
+                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.reviewer.email}</span>
+                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.reviewer.password}</span>
                 </div>
               </div>
             </div>

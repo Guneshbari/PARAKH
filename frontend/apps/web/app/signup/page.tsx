@@ -6,6 +6,7 @@ import { useRouter } from 'next/navigation';
 import {
   Sparkles,
   User,
+  GraduationCap,
   Lock,
   Mail,
   ArrowRight,
@@ -32,6 +33,7 @@ import {
 function SignupFormContent() {
   const router = useRouter();
   const [fullName, setFullName] = useState('');
+  const [segment, setSegment] = useState<'GIG_WORKER' | 'STUDENT'>('GIG_WORKER');
   const [emailOrPhone, setEmailOrPhone] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
@@ -105,7 +107,7 @@ function SignupFormContent() {
 
       // Brief 400ms confirmation window to showcase "Registration Verified"
       setTimeout(() => {
-        router.push('/user/dashboard');
+        router.push(segment === 'STUDENT' ? '/user/student' : '/user/dashboard');
       }, 400);
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : 'Registration failed. Please try again.';
@@ -171,8 +173,40 @@ function SignupFormContent() {
                 </Badge>
               </div>
               <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-                Connect your gig platform streams and unlock fair, volatility-aware alternative credit evaluation.
+                {segment === 'STUDENT'
+                  ? 'Build your student financial identity using academic info, scholarships, stipends, family support, and savings.'
+                  : 'Connect your gig platform streams and unlock fair, volatility-aware alternative credit evaluation.'}
               </p>
+            </div>
+
+            {/* Segment Selector */}
+            <div className="grid grid-cols-2 gap-2 p-1 rounded-xl bg-surface-highlight/60 border border-border mb-4">
+              <button
+                type="button"
+                onClick={() => setSegment('GIG_WORKER')}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                  segment === 'GIG_WORKER'
+                    ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
+                    : 'text-foreground-secondary hover:text-foreground'
+                )}
+              >
+                <User className="size-3.5" />
+                Gig Worker
+              </button>
+              <button
+                type="button"
+                onClick={() => setSegment('STUDENT')}
+                className={cn(
+                  'flex items-center justify-center gap-1.5 py-2 px-3 rounded-lg text-xs font-semibold transition-all cursor-pointer',
+                  segment === 'STUDENT'
+                    ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
+                    : 'text-foreground-secondary hover:text-foreground'
+                )}
+              >
+                <GraduationCap className="size-3.5" />
+                Student
+              </button>
             </div>
 
             {/* Error / Success Feedback Alert */}

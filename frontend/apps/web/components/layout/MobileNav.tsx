@@ -3,7 +3,7 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, FileText, Plus, BarChart3, User, LucideIcon } from 'lucide-react';
+import { Home, FileText, Plus, BarChart3, User, GraduationCap, LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
 
@@ -23,7 +23,15 @@ export function MobileNav() {
   }
 
   const userRole = (user?.role || role)?.toUpperCase();
-  const isReviewer = userRole === 'REVIEWER';
+  const isReviewer = userRole === 'REVIEWER' || userRole === 'ADMIN';
+  const isStudent = !isReviewer && Boolean(user?.email?.toLowerCase().includes('student'));
+
+  const studentNavItems: NavItem[] = [
+    { href: '/user/student', label: 'Student', icon: GraduationCap },
+    { href: '/user/applications', label: 'Apps', icon: FileText },
+    { href: '/user/results', label: 'Report', icon: BarChart3 },
+    { href: '/user/profile', label: 'Profile', icon: User },
+  ];
 
   const userNavItems: NavItem[] = [
     { href: '/user/dashboard', label: 'Home', icon: Home },
@@ -36,12 +44,12 @@ export function MobileNav() {
   const adminNavItems: NavItem[] = [
     { href: '/admin/dashboard', label: 'Overview', icon: Home },
     { href: '/admin/applications', label: 'Queue', icon: FileText },
+    { href: '/admin/students', label: 'Students', icon: GraduationCap },
     { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
-    { href: '/admin/model-insights', label: 'Insights', icon: BarChart3 },
     { href: '/admin/profile', label: 'Profile', icon: User },
   ];
 
-  const navItems = isReviewer ? adminNavItems : userNavItems;
+  const navItems = isReviewer ? adminNavItems : isStudent ? studentNavItems : userNavItems;
 
   return (
     <div className="fixed bottom-4 inset-x-0 z-50 flex justify-center px-4 md:hidden pointer-events-none">
