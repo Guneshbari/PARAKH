@@ -277,13 +277,24 @@ export default function AdminApplicationDetailPage({
       const outcome = reverseAdaptReviewAction(reviewAction);
       const reviewerId = user?.id || '00000000-0000-0000-0000-000000000000';
 
+      const verificationSummary =
+        reviewAction === 'REQUEST_VERIFICATION' && requestedItems.length > 0
+          ? `Required Verification Evidence:\n${requestedItems.map((item) => `- ${item}`).join('\n')}`
+          : '';
+      const composedNotes =
+        [decisionNotes.trim(), verificationSummary].filter(Boolean).join('\n\n') ||
+        'Credit review performed in accordance with CREDORA explainability policy.';
+
       await api.createReview(id, {
         reviewer_id: reviewerId,
         outcome: outcome,
-        notes:
-          decisionNotes ||
-          'Credit review performed in accordance with CREDORA explainability policy.',
+        notes: composedNotes,
       });
+
+      if (reviewAction === 'REQUEST_VERIFICATION') {
+        setRequestedItems([]);
+        setCustomItem('');
+      }
 
       if (reviewAction === 'RECORD_OUTCOME') {
         try {

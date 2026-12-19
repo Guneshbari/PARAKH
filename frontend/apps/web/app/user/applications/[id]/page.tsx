@@ -16,6 +16,7 @@ import {
   Info,
   Layers,
   AlertCircle,
+  ShieldCheck,
   RefreshCw,
   Edit3,
   Save,
@@ -38,6 +39,7 @@ import {
   ApiError,
   type BackendApplication,
   type BackendApplicantProfile,
+  type BackendUnderwriterReview,
 } from '@parakh/api';
 import type { ApplicationStatus, CreditApplication } from '@parakh/types';
 
@@ -60,6 +62,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
   const [error, setError] = useState<string | null>(null);
   const [application, setApplication] = useState<CreditApplication | null>(null);
   const [rawAppRecord, setRawAppRecord] = useState<BackendApplication | null>(null);
+  const [latestReview, setLatestReview] = useState<BackendUnderwriterReview | null>(null);
 
   // P3-06: Application term editing state
   const [isEditingTerms, setIsEditingTerms] = useState<boolean>(false);
@@ -103,9 +106,13 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
       try {
         const reviews = await api.getReviewsByApplication(id);
         if (reviews.length > 0) {
+          setLatestReview(reviews[0]);
           reviewOutcome = adaptReviewOutcome(reviews[0]);
+        } else {
+          setLatestReview(null);
         }
       } catch {
+        setLatestReview(null);
         reviewOutcome = null;
       }
 
@@ -592,6 +599,56 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
           </div>
         </div>
       </div>
+
+      {/* 2.5 CREDIT REVIEWER FEEDBACK / REQUIRED VERIFICATION EVIDENCE */}
+      {latestReview && (
+        <Card
+          className={`p-5 sm:p-6 border space-y-3 ${
+            latestReview.outcome === 'ADDITIONAL_INFORMATION_REQUIRED'
+              ? 'border-amber-500/40 bg-amber-500/10'
+              : latestReview.outcome === 'ESCALATED'
+              ? 'border-red-500/30 bg-red-500/5'
+              : 'border-emerald-500/30 bg-emerald-500/5'
+          }`}
+        >
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              {latestReview.outcome === 'ADDITIONAL_INFORMATION_REQUIRED' ? (
+                <AlertCircle className="size-5 text-amber-600 dark:text-amber-400 shrink-0" />
+              ) : (
+                <ShieldCheck className="size-5 text-emerald-600 dark:text-emerald-400 shrink-0" />
+              )}
+              <h2 className="text-base sm:text-lg font-bold text-foreground">
+                {latestReview.outcome === 'ADDITIONAL_INFORMATION_REQUIRED'
+                  ? 'Action Required: Additional Verification Evidence Requested'
+                  : latestReview.outcome === 'ESCALATED'
+                  ? 'Application Escalated for Senior Review'
+                  : 'Credit Reviewer Feedback Recorded'}
+              </h2>
+            </div>
+            <Badge variant="outline" className="text-xs font-mono">
+              {latestReview.outcome.replace(/_/g, ' ')}
+            </Badge>
+          </div>
+          {latestReview.notes && (
+            <div className="text-sm text-foreground leading-relaxed whitespace-pre-line bg-surface/80 rounded-xl p-3.5 border border-border/70">
+              {latestReview.notes}
+            </div>
+          )}
+          <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-foreground-secondary">
+            <span>
+              Updated: {new Date(latestReview.created_at).toLocaleString()}
+            </span>
+            {latestReview.outcome === 'ADDITIONAL_INFORMATION_REQUIRED' && (
+              <Link href="/user/profile">
+                <Button size="sm" variant="outline" className="rounded-full text-xs h-8">
+                  Update Profile & Evidence
+                </Button>
+              </Link>
+            )}
+          </div>
+        </Card>
+      )}
 
       {/* 3. STEP-BY-STEP EVALUATION PIPELINE LIFECYCLE */}
       <section className="space-y-4">
