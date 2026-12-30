@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.assessment.student_engine import compute_student_financial_summary
 from app.core.audit_events import AuditAction, AuditOutcome
+from app.core.config import settings
 from app.models.applicant import ApplicantProfile, ApplicantSegment
 from app.models.student import (
     EvidenceProvenance,
@@ -197,6 +198,7 @@ class StudentService:
             VerificationStatus.PENDING_REVIEW,
         )
         record.verification_status = VerificationStatus.UNVERIFIED
+        record.reviewer_notes = None
         # Never allow an edited record to retain INDEPENDENTLY_VERIFIED provenance
         if record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED and "evidence_provenance" not in updates:
             has_ref = bool(updates.get("evidence_reference", record.evidence_reference))
@@ -217,18 +219,9 @@ class StudentService:
         previous_status = record.verification_status.value if record.verification_status else None
         record.verification_status = update.verification_status
         record.reviewer_notes = update.reviewer_notes
-
-        if update.verification_status == VerificationStatus.VERIFIED:
-            record.evidence_provenance = EvidenceProvenance.INDEPENDENTLY_VERIFIED
-        elif (
-            update.verification_status in (VerificationStatus.REJECTED, VerificationStatus.UNVERIFIED)
-            and record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED
-        ):
-            record.evidence_provenance = (
-                EvidenceProvenance.DOCUMENT_UPLOADED
-                if record.evidence_reference
-                else EvidenceProvenance.SELF_DECLARED
-            )
+        # ST-08: Preserve original evidence_provenance independently of verification_status.
+        # student_engine.py promotes VERIFIED records to INDEPENDENTLY_VERIFIED weight at scoring time
+        # without overwriting the persisted provenance/source.
 
         self.db.add(record)
         self._safe_audit(
@@ -655,7 +648,13 @@ class StudentService:
         funding = self.list_funding_records(sp.id)
         expenses = self.list_expense_records(sp.id)
         liquidity = self.list_liquidity_records(sp.id)
-        raw = compute_student_financial_summary(sp, funding, expenses, liquidity)
+        raw = compute_student_financial_summary(
+            sp,
+            funding,
+            expenses,
+            liquidity,
+            max_liquidity_age_days=settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
+        )
         raw.pop("funding_continuity_score", None)
         return StudentFinancialSummary(**raw)
 
@@ -673,7 +672,13 @@ class StudentService:
         funding = self.list_funding_records(sp.id)
         expenses = self.list_expense_records(sp.id)
         liquidity = self.list_liquidity_records(sp.id)
-        summary_raw = compute_student_financial_summary(sp, funding, expenses, liquidity)
+        summary_raw = compute_student_financial_summary(
+            sp,
+            funding,
+            expenses,
+            liquidity,
+            max_liquidity_age_days=settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
+        )
         summary_raw.pop("funding_continuity_score", None)
 
         f_resp = [StudentFundingRecordResponse.model_validate(r) for r in funding]

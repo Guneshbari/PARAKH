@@ -7,6 +7,11 @@ import jwt
 from app.core.config import settings
 
 
+ALLOWED_JWT_ALGORITHMS = ("HS256",)
+_MAX_BCRYPT_BYTES = 72
+_RESERVED_JWT_CLAIMS = frozenset({"sub", "role", "type", "iat", "nbf", "exp"})
+
+
 def hash_password(password: str) -> str:
     """Hash a plaintext password securely using bcrypt with auto-generated salt.
 
@@ -15,8 +20,15 @@ def hash_password(password: str) -> str:
 
     Returns:
         str: Bcrypt-hashed password string.
+
+    Raises:
+        ValueError: If password is empty or exceeds bcrypt's 72-byte UTF-8 limit.
     """
+    if not isinstance(password, str) or not password:
+        raise ValueError("Password must be a non-empty string.")
     pwd_bytes = password.encode("utf-8")
+    if len(pwd_bytes) > _MAX_BCRYPT_BYTES:
+        raise ValueError(f"Password must not exceed {_MAX_BCRYPT_BYTES} bytes.")
     salt = bcrypt.gensalt()
     return bcrypt.hashpw(pwd_bytes, salt).decode("utf-8")
 
@@ -31,14 +43,19 @@ def verify_password(plain_password: str, hashed_password: Optional[str]) -> bool
     Returns:
         bool: True if password matches hash, False otherwise.
     """
+    if not isinstance(plain_password, str) or not isinstance(hashed_password, str):
+        return False
     if not hashed_password or not plain_password:
         return False
     try:
+        pwd_bytes = plain_password.encode("utf-8")
+        if len(pwd_bytes) > _MAX_BCRYPT_BYTES:
+            return False
         return bcrypt.checkpw(
-            plain_password.encode("utf-8"),
+            pwd_bytes,
             hashed_password.encode("utf-8"),
         )
-    except (ValueError, TypeError):
+    except (ValueError, TypeError, UnicodeEncodeError):
         return False
 
 
@@ -59,6 +76,10 @@ def create_access_token(
     Returns:
         str: Encoded JWT access token.
     """
+    algorithm = settings.JWT_ALGORITHM
+    if algorithm not in ALLOWED_JWT_ALGORITHMS:
+        raise ValueError(f"Unsupported JWT algorithm: {algorithm}")
+
     now = datetime.now(timezone.utc)
     if expires_delta:
         expire = now + expires_delta
@@ -75,19 +96,23 @@ def create_access_token(
     }
 
     if extra_claims:
-        payload.update(extra_claims)
+        for k, v in extra_claims.items():
+            if k in _RESERVED_JWT_CLAIMS:
+                raise ValueError(f"Cannot override reserved JWT claim: {k}")
+            payload[k] = v
 
     return jwt.encode(
         payload,
         settings.SECRET_KEY,
-        algorithm=settings.JWT_ALGORITHM,
+        algorithm=algorithm,
     )
 
 
 def decode_access_token(token: str) -> Dict[str, Any]:
     """Decode and validate a JWT access token.
 
-    Verifies signature integrity, token expiration, and token type claim.
+    Verifies signature integrity, algorithm allowlist, expiration, not-before,
+    issued-at, subject, and token type claim.
 
     Args:
         token: Raw JWT access token string.
@@ -97,19 +122,33 @@ def decode_access_token(token: str) -> Dict[str, Any]:
 
     Raises:
         jwt.PyJWTError: If the token is invalid, expired, or corrupted.
-        ValueError: If token type is not 'access' or subject is missing.
+        ValueError: If token type is not 'access' or required claims are invalid.
     """
+    if not isinstance(token, str) or not token.strip():
+        raise ValueError("Token must be a non-empty string")
+
     payload = jwt.decode(
         token,
         settings.SECRET_KEY,
-        algorithms=[settings.JWT_ALGORITHM],
-        options={"require": ["exp", "sub", "iat"]},
+        algorithms=list(ALLOWED_JWT_ALGORITHMS),
+        options={
+            "require": ["exp", "sub", "iat", "nbf"],
+            "verify_signature": True,
+            "verify_exp": True,
+            "verify_nbf": True,
+            "verify_iat": True,
+        },
     )
 
     if payload.get("type") != "access":
         raise ValueError("Invalid token type: expected access token")
 
-    if not payload.get("sub"):
-        raise ValueError("Token subject claim is missing")
+    sub = payload.get("sub")
+    if not isinstance(sub, str) or not sub.strip():
+        raise ValueError("Token subject claim is missing or invalid")
+
+    role = payload.get("role")
+    if role is not None and not isinstance(role, str):
+        raise ValueError("Token role claim must be a string")
 
     return payload

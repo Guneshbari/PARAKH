@@ -1,12 +1,13 @@
 """Credit assessment workflow API routes."""
 from typing import List, Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import (
     check_application_ownership,
     get_assessment_service,
     get_current_active_user,
 )
+from app.core.config import settings
 from app.models.user import User
 from app.schemas.assessment import CreditAssessmentResponse
 from app.services.assessment import AssessmentService
@@ -49,8 +50,13 @@ def assess_application(
         current_user,
         allow_reviewers=True,
     )
-    # Default to enforcing active consent unless explicitly set to False
+    # Enforce consent by default; forbid disabling consent enforcement in production.
     check_consent = True if enforce_consent is None and require_consent is None else bool(enforce_consent or require_consent)
+    if not check_consent and settings.APP_ENV.lower().strip() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Consent enforcement cannot be disabled in production.",
+        )
     assessment = assessment_service.assess_application(
         application_id=application_id,
         model_version_id=model_version_id,

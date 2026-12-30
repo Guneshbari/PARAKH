@@ -36,19 +36,23 @@ const mockDocument = {
   },
 };
 
-(global as any).localStorage = mockLocalStorage;
-(global as any).document = mockDocument;
-(global as any).window = {};
+const testGlobal = globalThis as unknown as {
+  localStorage: typeof mockLocalStorage;
+  document: typeof mockDocument;
+  window: Record<string, unknown>;
+  fetch: (input: RequestInfo | URL, init?: RequestInit) => Promise<{ ok: boolean; status: number; json: () => Promise<unknown> }>;
+};
+testGlobal.localStorage = mockLocalStorage;
+testGlobal.document = mockDocument;
+testGlobal.window = {};
 
 import {
   AuthUser,
   AUTH_TOKEN_KEY,
   AUTH_SESSION_KEY,
-  UserRole,
 } from './components/auth/AuthContext';
 import {
   normalizeUserRole,
-  toPortalRole,
   TokenResponse,
   UserResponse,
 } from '@parakh/types';
@@ -79,7 +83,8 @@ const MOCK_BACKEND_USERS: Record<
 // Mock fetch interceptor mimicking FastAPI /api/v1 endpoints
 let lastSentHeaders: Record<string, string> = {};
 
-(global as any).fetch = async (url: string, init?: RequestInit) => {
+testGlobal.fetch = async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
   lastSentHeaders = (init?.headers as Record<string, string>) || {};
 
   const pathname = new URL(url).pathname;
@@ -127,7 +132,7 @@ let lastSentHeaders: Record<string, string> = {};
     const userResponse: UserResponse = {
       id,
       email: role === 'REVIEWER' ? 'reviewer@parakh.internal' : 'applicant@parakh.io',
-      role: role as any,
+      role: role as UserResponse['role'],
       is_active: true,
       created_at: '2026-09-01T00:00:00Z',
       updated_at: '2026-09-01T00:00:00Z',
@@ -238,8 +243,8 @@ async function runAllTests() {
       resp.access_token.startsWith('mock_jwt_APPLICANT') && resp.role === 'APPLICANT',
       'TEST 1: Valid APPLICANT credentials returns real JWT and role APPLICANT'
     );
-  } catch (err: any) {
-    assert(false, 'TEST 1: Valid APPLICANT login failed', err.message);
+  } catch (err: unknown) {
+    assert(false, 'TEST 1: Valid APPLICANT login failed', err instanceof Error ? err.message : String(err));
   }
 
   // TEST 2: Bearer token is automatically attached to subsequent authenticated requests
@@ -250,8 +255,8 @@ async function runAllTests() {
         profile.role === 'APPLICANT',
       'TEST 2: Authenticated request attaches Authorization: Bearer <JWT> header'
     );
-  } catch (err: any) {
-    assert(false, 'TEST 2: Authenticated GET /auth/me failed', err.message);
+  } catch (err: unknown) {
+    assert(false, 'TEST 2: Authenticated GET /auth/me failed', err instanceof Error ? err.message : String(err));
   }
 
   // TEST 3: Login with invalid password fails with 401
@@ -261,9 +266,9 @@ async function runAllTests() {
       password: 'WrongPassword!',
     });
     assert(false, 'TEST 3: Invalid password should throw');
-  } catch (err: any) {
+  } catch (err: unknown) {
     assert(
-      err.status === 401,
+      (err as { status?: number })?.status === 401,
       'TEST 3: Invalid password correctly rejected with HTTP 401'
     );
   }
@@ -275,9 +280,9 @@ async function runAllTests() {
       password: 'Password123!',
     });
     assert(false, 'TEST 4: Nonexistent user should throw');
-  } catch (err: any) {
+  } catch (err: unknown) {
     assert(
-      err.status === 401,
+      (err as { status?: number })?.status === 401,
       'TEST 4: Nonexistent user correctly rejected with HTTP 401'
     );
   }
@@ -294,8 +299,8 @@ async function runAllTests() {
         reviewerResp.role === 'REVIEWER',
       'TEST 5: Valid REVIEWER credentials returns real JWT and role REVIEWER'
     );
-  } catch (err: any) {
-    assert(false, 'TEST 5: Valid REVIEWER login failed', err.message);
+  } catch (err: unknown) {
+    assert(false, 'TEST 5: Valid REVIEWER login failed', err instanceof Error ? err.message : String(err));
   }
 
   // TEST 6: Session storage contains NO plaintext password
@@ -390,8 +395,8 @@ async function runAllTests() {
       regResp.email === 'new.borrower@example.com' && regResp.role === 'APPLICANT',
       'TEST 13: Self-registration creates new APPLICANT user account'
     );
-  } catch (err: any) {
-    assert(false, 'TEST 13: Registration failed', err.message);
+  } catch (err: unknown) {
+    assert(false, 'TEST 13: Registration failed', err instanceof Error ? err.message : String(err));
   }
 
   // TEST 14: Registration rejects password shorter than 8 characters
@@ -402,9 +407,9 @@ async function runAllTests() {
       role: 'APPLICANT',
     });
     assert(false, 'TEST 14: Short password should be rejected');
-  } catch (err: any) {
+  } catch (err: unknown) {
     assert(
-      err.status === 422,
+      (err as { status?: number })?.status === 422,
       'TEST 14: Password under 8 characters rejected with HTTP 422'
     );
   }
@@ -417,9 +422,9 @@ async function runAllTests() {
       role: 'APPLICANT',
     });
     assert(false, 'TEST 15: Duplicate registration should be rejected');
-  } catch (err: any) {
+  } catch (err: unknown) {
     assert(
-      err.status === 409,
+      (err as { status?: number })?.status === 409,
       'TEST 15: Duplicate registration rejected with HTTP 409'
     );
   }

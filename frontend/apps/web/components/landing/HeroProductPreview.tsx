@@ -13,7 +13,6 @@ import {
   CheckCircle2,
   ShieldCheck,
 } from 'lucide-react';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { MethodologyModal } from '@/components/shared/MethodologyModal';
 

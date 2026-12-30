@@ -120,11 +120,23 @@ export default function UserApplicationsPage() {
   }, [user]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchApplications();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
+    if (authLoading || !user) {
+      return;
     }
+    let cancelled = false;
+    const run = async () => {
+      try {
+        await fetchApplications();
+      } catch {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [authLoading, user, fetchApplications]);
 
   const evidenceRequiredApps = applications.filter((app) => Boolean(evidenceRequestsByAppId[app.id]));

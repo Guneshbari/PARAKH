@@ -459,12 +459,11 @@ class ModelVersionService:
             ) from exc
 
         # Resolve preprocessor artifact -------------------------------------------
-        # The persisted preprocessor encapsulates all feature engineering (feat_eng_*
-        # interactions, one-hot encoding) required to produce the 64-column model
-        # input matrix.  We MUST use it rather than raw dataset columns to avoid
-        # missing features like feat_eng_vol_to_baseline, gig_work_type_DELIVERY, etc.
+        # Respect settings.ML_PREPROCESSOR_PATH if configured.
         preprocessor_path = (
-            _resolve_repo_root()
+            Path(settings.ML_PREPROCESSOR_PATH)
+            if getattr(settings, "ML_PREPROCESSOR_PATH", None)
+            else _resolve_repo_root()
             / "models"
             / "artifacts"
             / "credit_risk_preprocessor.joblib"
@@ -482,12 +481,18 @@ class ModelVersionService:
                 f"Failed to load preprocessor artifact: {exc}"
             ) from exc
 
-        # Transform raw dataset through the frozen preprocessor to get all 64 features.
+        # Compute the 9 volatility-aware interaction features (feat_eng_*) BEFORE
+        # preprocessing; the synthetic parquet only holds the base columns, so
+        # skipping FeatureEngineer causes CreditRiskPreprocessor to impute all 9
+        # engineered features to constant training medians.
         try:
-            X_transformed = preprocessor.transform(df)
+            from src.ml.features.feature_engineering import FeatureEngineer
+            engineer = FeatureEngineer()
+            df_engineered = engineer.transform(df)
+            X_transformed = preprocessor.transform(df_engineered)
         except Exception as exc:
             raise ValidationError(
-                f"Preprocessor failed to transform evaluation dataset: {exc}"
+                f"Feature engineering / preprocessing failed for evaluation dataset: {exc}"
             ) from exc
 
         # Validate that the transformed output aligns with model expectations.
@@ -575,7 +580,7 @@ class ModelVersionService:
         if self.audit_service:
             try:
                 self.audit_service.record_event(
-                    action=AuditAction.MODEL_FAIRNESS_EVALUATED,
+                    action=AuditAction.MODEL_SHAP_COMPUTED,
                     entity_type="ModelVersion",
                     entity_id=getattr(mv, "id", None),
                     user_id=getattr(actor, "id", None),

@@ -242,8 +242,9 @@ async function runPhase9AnalyticsTests() {
     // -------------------------------------------------------------
     console.log('\nTest 7: Verifying ML Placeholder integrity (no fabricated numbers)...');
     // Ensure that no fake SHAP weights or fake demographic parity ratios are embedded in our adapted models
-    assert.strictEqual((adaptedPortfolio as any).shapWeights, undefined, 'No fake SHAP weights attached to portfolio');
-    assert.strictEqual((adaptedPortfolio as any).fairnessMetrics, undefined, 'No fake fairness metrics attached to portfolio');
+    const portfolioRecord = adaptedPortfolio as unknown as Record<string, unknown>;
+    assert.strictEqual(portfolioRecord.shapWeights, undefined, 'No fake SHAP weights attached to portfolio');
+    assert.strictEqual(portfolioRecord.fairnessMetrics, undefined, 'No fake fairness metrics attached to portfolio');
     console.log('✓ ML metrics remain clean placeholders awaiting production model integration.');
 
     console.log('\n=============================================================');

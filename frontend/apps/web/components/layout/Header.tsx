@@ -78,20 +78,25 @@ export function Header() {
   const { user, role, logout } = useAuth();
 
   const [notificationsOpen, setNotificationsOpen] = useState(false);
-  const [notifications, setNotifications] = useState<NotificationItem[]>([]);
+  const [applicantNotifications, setApplicantNotifications] = useState<NotificationItem[] | null>(null);
+  const [readIds, setReadIds] = useState<Set<string>>(() => new Set());
   const notifRef = useRef<HTMLDivElement>(null);
 
   const userRole = (user?.role || role)?.toUpperCase();
   const isApplicant = userRole === 'APPLICANT';
   const isReviewer = userRole === 'REVIEWER';
 
+  const baseNotifications: NotificationItem[] = isReviewer
+    ? REVIEWER_NOTIFICATIONS
+    : isApplicant && user?.id && applicantNotifications !== null
+      ? applicantNotifications
+      : APPLICANT_FALLBACK_NOTIFICATIONS;
+  const notifications: NotificationItem[] = baseNotifications.map((n) =>
+    readIds.has(n.id) ? { ...n, unread: false } : n
+  );
+
   useEffect(() => {
-    if (isReviewer) {
-      setNotifications(REVIEWER_NOTIFICATIONS);
-      return;
-    }
-    if (!isApplicant || !user?.id) {
-      setNotifications(APPLICANT_FALLBACK_NOTIFICATIONS);
+    if (isReviewer || !isApplicant || !user?.id) {
       return;
     }
 
@@ -152,10 +157,10 @@ export function Header() {
         if (cancelled) return;
         // Sort unread warning notifications first
         items.sort((a, b) => Number(b.unread) - Number(a.unread));
-        setNotifications(items.length > 0 ? items : APPLICANT_FALLBACK_NOTIFICATIONS);
+        setApplicantNotifications(items.length > 0 ? items : APPLICANT_FALLBACK_NOTIFICATIONS);
       } catch {
         if (!cancelled) {
-          setNotifications(APPLICANT_FALLBACK_NOTIFICATIONS);
+          setApplicantNotifications(APPLICANT_FALLBACK_NOTIFICATIONS);
         }
       }
     };
@@ -193,13 +198,15 @@ export function Header() {
   const unreadCount = notifications.filter((n) => n.unread).length;
 
   const markAllRead = () => {
-    setNotifications((prev) => prev.map((n) => ({ ...n, unread: false })));
+    setReadIds(new Set(notifications.map((n) => n.id)));
   };
 
   const handleNotificationClick = (item: NotificationItem) => {
-    setNotifications((prev) =>
-      prev.map((n) => (n.id === item.id ? { ...n, unread: false } : n))
-    );
+    setReadIds((prev) => {
+      const next = new Set(prev);
+      next.add(item.id);
+      return next;
+    });
     setNotificationsOpen(false);
     if (item.link) {
       router.push(item.link);

@@ -77,15 +77,21 @@ function StudentWorkspaceContent() {
       : 'summary'
   );
 
-  // Sync activeTab whenever ?tab=... query param changes during client-side navigation
-  useEffect(() => {
-    const tabParam = searchParams.get('tab') as TabKey | null;
-    if (tabParam && ['summary', 'academic', 'funding', 'expenses', 'liquidity', 'apply'].includes(tabParam)) {
-      setActiveTab(tabParam);
-    } else if (tabParam === null) {
-      setActiveTab((prev) => (prev === 'apply' ? 'summary' : prev));
+  // Derive tab from URL query param cleanly without synchronous setState in an effect
+  const tabParamRaw = searchParams.get('tab') as TabKey | null;
+  const validTabFromUrl =
+    tabParamRaw && ['summary', 'academic', 'funding', 'expenses', 'liquidity', 'apply'].includes(tabParamRaw)
+      ? tabParamRaw
+      : null;
+  const [prevUrlTab, setPrevUrlTab] = useState<TabKey | null>(validTabFromUrl);
+  if (validTabFromUrl !== prevUrlTab) {
+    setPrevUrlTab(validTabFromUrl);
+    if (validTabFromUrl) {
+      setActiveTab(validTabFromUrl);
+    } else if (activeTab === 'apply') {
+      setActiveTab('summary');
     }
-  }, [searchParams]);
+  }
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
@@ -221,7 +227,7 @@ function StudentWorkspaceContent() {
     } finally {
       setLoading(false);
     }
-  }, [user?.id, router]);
+  }, [user, router]);
 
   useEffect(() => {
     if (!user?.id) return;

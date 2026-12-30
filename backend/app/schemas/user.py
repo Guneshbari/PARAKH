@@ -38,8 +38,17 @@ class UserCreate(UserBase):
     password: str = Field(
         ...,
         min_length=8,
+        max_length=72,
         description="Plaintext password provided during registration (never stored plaintext)",
     )
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_byte_length(cls, v: str) -> str:
+        """Reject passwords exceeding bcrypt's 72-byte UTF-8 input limit."""
+        if len(v.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes.")
+        return v
 
 
 class UserUpdate(BaseModel):
@@ -48,7 +57,15 @@ class UserUpdate(BaseModel):
     email: Optional[str] = Field(None, max_length=255)
     is_active: Optional[bool] = None
     role: Optional[UserRole] = None
-    password: Optional[str] = Field(None, min_length=8)
+    password: Optional[str] = Field(None, min_length=8, max_length=72)
+
+    @field_validator("password")
+    @classmethod
+    def validate_password_byte_length(cls, v: Optional[str]) -> Optional[str]:
+        """Reject passwords exceeding bcrypt's 72-byte UTF-8 input limit."""
+        if v is not None and len(v.encode("utf-8")) > 72:
+            raise ValueError("Password must not exceed 72 UTF-8 bytes.")
+        return v
 
     @field_validator("email")
     @classmethod

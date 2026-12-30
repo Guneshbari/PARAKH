@@ -149,7 +149,7 @@ async function runPhase14DFrontendTests() {
     try {
       await client.updateConsentPreferences({ consent_benchmark: true }, 'other-user');
       assert.fail('Expected ApiError to be thrown for 403');
-    } catch (err: any) {
+    } catch (err: unknown) {
       assert.ok(err instanceof ApiError, 'Must be instance of ApiError');
       assert.strictEqual(err.status, 403);
       assert.ok(err.userMessage.includes('Access denied') || err.message.includes('Access denied'));
@@ -165,7 +165,7 @@ async function runPhase14DFrontendTests() {
     try {
       await client.getConsentPreferences();
       assert.fail('Expected ApiError to be thrown for 401');
-    } catch (err: any) {
+    } catch (err: unknown) {
       assert.ok(err instanceof ApiError);
       assert.strictEqual(err.status, 401);
     }

@@ -12,9 +12,11 @@ if TYPE_CHECKING:
     from app.models.assessment import CreditAssessment
     from app.models.audit import AuditLog
     from app.models.consent import Consent
+    from app.models.document_request import DocumentRequest
     from app.models.financial_signal import FinancialSignal
     from app.models.operational_alert import OperationalAlert
     from app.models.review import ReviewOutcome
+    from app.models.submitted_document import SubmittedDocument
 
 
 class ApplicationStatus(str, enum.Enum):
@@ -86,6 +88,16 @@ class Application(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         back_populates="application",
         cascade="all, delete-orphan",
     )
+    document_requests: Mapped[List["DocumentRequest"]] = relationship(
+        "DocumentRequest",
+        back_populates="application",
+        cascade="all, delete-orphan",
+    )
+    submitted_documents: Mapped[List["SubmittedDocument"]] = relationship(
+        "SubmittedDocument",
+        back_populates="application",
+        cascade="all, delete-orphan",
+    )
     audit_logs: Mapped[List["AuditLog"]] = relationship(
         "AuditLog",
         back_populates="application",
@@ -93,5 +105,5 @@ class Application(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     operational_alerts: Mapped[List["OperationalAlert"]] = relationship(
         "OperationalAlert",
         back_populates="application",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )

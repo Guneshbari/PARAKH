@@ -13,6 +13,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { api } from '@parakh/api';
 import {
@@ -92,11 +93,15 @@ export const AUTH_SESSION_KEY = 'parakh_auth_session';
 
 function setSessionCookie(role: PortalRole | BackendUserRole | null) {
   if (typeof document === 'undefined') return;
+  const secureFlag =
+    typeof window !== 'undefined' && window.location?.protocol === 'https:'
+      ? '; Secure'
+      : '';
   if (role) {
     const portal = typeof role === 'string' ? role.toLowerCase() : '';
-    document.cookie = `parakh_role=${portal}; path=/; max-age=86400; SameSite=Lax`;
+    document.cookie = `parakh_role=${portal}; path=/; max-age=86400; SameSite=Lax${secureFlag}`;
   } else {
-    document.cookie = 'parakh_role=; path=/; max-age=0; SameSite=Lax';
+    document.cookie = `parakh_role=; path=/; max-age=0; SameSite=Lax${secureFlag}`;
   }
 }
 
@@ -139,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Load session from FastAPI on initial mount using stored JWT
   useEffect(() => {
@@ -224,10 +230,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     initializeSession();
 
+    // Register global 401 handler so mid-session token expiry clears local state safely
+    api.setOnUnauthorized(() => {
+      if (!isMounted) return;
+      api.clearToken();
+      queryClient.clear();
+      if (typeof window !== 'undefined') {
+        localStorage.removeItem(AUTH_TOKEN_KEY);
+        localStorage.removeItem(AUTH_SESSION_KEY);
+        localStorage.removeItem('parakh_session');
+      }
+      setUser(null);
+      setSessionCookie(null);
+      if (typeof window !== 'undefined') {
+        const path = window.location.pathname;
+        if (path !== '/login' && path !== '/signup' && path !== '/') {
+          router.replace('/login');
+        }
+      }
+    });
+
     return () => {
       isMounted = false;
+      api.setOnUnauthorized(undefined);
     };
-  }, []);
+  }, [router, queryClient]);
 
   const login = useCallback(
     async (
@@ -280,10 +307,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           if (expectedBackendRole && tokenResp.role !== expectedBackendRole) {
             api.clearToken();
             setIsLoading(false);
+            const actualLabel =
+              tokenResp.role === 'ADMIN'
+                ? 'System Administrator'
+                : tokenResp.role === 'REVIEWER'
+                  ? 'Credit Reviewer'
+                  : 'Applicant';
+            const portalLabel =
+              expectedBackendRole === 'ADMIN'
+                ? 'Administration'
+                : expectedBackendRole === 'REVIEWER'
+                  ? 'Credit Reviewer'
+                  : 'Applicant';
             throw new Error(
-              portalRole.toLowerCase() === 'reviewer'
-                ? 'Access denied. These credentials belong to an Applicant account and cannot access the Credit Reviewer portal.'
-                : 'Access denied. These credentials belong to a Credit Reviewer account and cannot access the Applicant portal.'
+              `Access denied. These credentials belong to a ${actualLabel} account and cannot access the ${portalLabel} portal.`
             );
           }
         }
@@ -441,6 +478,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     api.clearToken();
+    queryClient.clear();
     setUser(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -450,7 +488,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setSessionCookie(null);
     router.push('/login');
-  }, [router]);
+  }, [router, queryClient]);
 
   return (
     <AuthContext.Provider

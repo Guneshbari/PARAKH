@@ -1,0 +1,61 @@
+# CREDORA Production Blueprint (Render)
+# Usage: Connect Guneshbari/PARAKH (branch: inti-dev or main) in Render Dashboard -> Blueprints.
+# No secrets are stored in this file; SECRET_KEY and managed PostgreSQL credentials are injected by Render.
+
+databases:
+  - name: credora-postgres
+    databaseName: credora
+    user: credora_app
+    plan: basic-256mb
+    postgresMajorVersion: "16"
+
+services:
+  - type: web
+    name: credora-backend
+    runtime: docker
+    dockerfilePath: ./backend/Dockerfile
+    dockerContext: .
+    plan: starter
+    healthCheckPath: /ready
+    preDeployCommand: alembic upgrade head
+    disk:
+      name: credora-uploads
+      mountPath: /data/documents
+      sizeGB: 1
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: DEBUG
+        value: "false"
+      - key: ASSESSMENT_ENGINE
+        value: ml
+      - key: RUN_MIGRATIONS_ON_STARTUP
+        value: "false"
+      - key: ENABLE_API_DOCS
+        value: "false"
+      - key: JWT_ALGORITHM
+        value: HS256
+      - key: ACCESS_TOKEN_EXPIRE_MINUTES
+        value: "1440"
+      - key: UPLOAD_DIR
+        value: /data/documents
+      - key: MAX_UPLOAD_SIZE_BYTES
+        value: "10485760"
+      - key: DB_POOL_SIZE
+        value: "5"
+      - key: DB_MAX_OVERFLOW
+        value: "10"
+      - key: DB_POOL_TIMEOUT
+        value: "30"
+      - key: DB_POOL_RECYCLE
+        value: "1800"
+      - key: UVICORN_WORKERS
+        value: "2"
+      - key: CORS_ORIGINS
+        value: https://credora-sable-zeta.vercel.app
+      - key: DATABASE_URL
+        fromDatabase:
+          name: credora-postgres
+          property: connectionString
+      - key: SECRET_KEY
+        generateValue: true

@@ -125,9 +125,9 @@ export default function AdminModelInsightsPage() {
       await api.activateModelVersion(id);
       setActionMessage('Model version activated successfully in PostgreSQL registry.');
       await fetchModelData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to activate model version:', err);
-      setActionMessage(err?.message || 'Failed to activate model version.');
+      setActionMessage(err instanceof Error ? err.message : 'Failed to activate model version.');
     } finally {
       setIsActivatingId(null);
     }
@@ -142,9 +142,9 @@ export default function AdminModelInsightsPage() {
         threshold: 0.5,
       });
       setFairnessResults((prev) => ({ ...prev, [subgroupField]: result }));
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to run fairness audit:', err);
-      setFairnessError(err?.message || 'Fairness audit execution failed.');
+      setFairnessError(err instanceof Error ? err.message : 'Fairness audit execution failed.');
     } finally {
       setFairnessLoading(false);
     }
@@ -164,32 +164,104 @@ export default function AdminModelInsightsPage() {
     try {
       const result = await api.getGlobalSHAP(targetId);
       setGlobalSHAP(result);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to compute global SHAP:', err);
-      setShapError(err?.message || 'Global SHAP computation failed. Ensure the offline evaluation dataset and model artifacts are available.');
+      setShapError(
+        err instanceof Error
+          ? err.message
+          : 'Global SHAP computation failed. Ensure the offline evaluation dataset and model artifacts are available.'
+      );
     } finally {
       setIsComputingShap(false);
     }
   };
 
   useEffect(() => {
-    fetchModelData();
+    let cancelled = false;
+    async function load() {
+      try {
+        const versions = await api.getModelVersions();
+        if (!cancelled) {
+          setModelVersions(versions || []);
+          setError(null);
+        }
+      } catch {
+        if (!cancelled) {
+          setError('Failed to load registered model versions from the backend.');
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
+
+  const hasFairnessForActiveCategory = Boolean(fairnessResults[activeCategory.subgroupField]);
 
   // Automatically trigger backend fairness audit when active model or category changes
   useEffect(() => {
-    if (!activeModel?.id) return;
-    if (!fairnessResults[activeCategory.subgroupField]) {
-      fetchFairnessAuditForField(activeModel.id, activeCategory.subgroupField);
+    if (!activeModel?.id || hasFairnessForActiveCategory) return;
+    let cancelled = false;
+    const modelId = activeModel.id;
+    const subgroupField = activeCategory.subgroupField;
+    async function loadFairness() {
+      try {
+        const result = await api.runFairnessAudit(modelId, {
+          subgroup_field: subgroupField,
+          threshold: 0.5,
+        });
+        if (!cancelled) {
+          setFairnessResults((prev) => ({ ...prev, [subgroupField]: result }));
+          setFairnessError(null);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.error('Failed to run fairness audit:', err);
+          setFairnessError(err instanceof Error ? err.message : 'Fairness audit execution failed.');
+        }
+      } finally {
+        if (!cancelled) setFairnessLoading(false);
+      }
     }
-  }, [activeModel?.id, activeCategory.subgroupField]);
+    void loadFairness();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeModel?.id, activeCategory.subgroupField, hasFairnessForActiveCategory]);
 
   // Automatically load global SHAP on active model identification
   useEffect(() => {
-    if (activeModel?.id && !globalSHAP && !isComputingShap) {
-      handleComputeGlobalSHAP(activeModel.id);
+    if (!activeModel?.id || globalSHAP || isComputingShap) return;
+    let cancelled = false;
+    const modelId = activeModel.id;
+    async function loadShap() {
+      try {
+        const result = await api.getGlobalSHAP(modelId);
+        if (!cancelled) {
+          setGlobalSHAP(result);
+          setShapError(null);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.error('Failed to compute global SHAP:', err);
+          setShapError(
+            err instanceof Error
+              ? err.message
+              : 'Global SHAP computation failed. Ensure the offline evaluation dataset and model artifacts are available.'
+          );
+        }
+      } finally {
+        if (!cancelled) setIsComputingShap(false);
+      }
     }
-  }, [activeModel?.id]);
+    void loadShap();
+    return () => {
+      cancelled = true;
+    };
+  }, [activeModel?.id, globalSHAP, isComputingShap]);
 
   const handleDownloadModelCard = () => {
     const cardData = {
@@ -864,7 +936,7 @@ export default function AdminModelInsightsPage() {
               <div className="p-3 rounded-xl bg-surface-highlight/20 border border-border text-xs text-foreground-secondary flex items-start gap-2">
                 <Info className="size-3.5 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature's contribution across the evaluation population.
+                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature&apos;s contribution across the evaluation population.
                   <strong className="text-foreground"> Mean SHAP</strong> (signed) indicates whether the average contribution increases (positive) or decreases (negative) default risk.
                   These are <em>global/model-level</em> aggregations; individual assessment explanations are shown separately in each application dossier.
                 </span>

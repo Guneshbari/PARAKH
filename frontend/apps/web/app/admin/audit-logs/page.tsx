@@ -6,7 +6,6 @@ import {
   History,
   ShieldCheck,
   Search,
-  SlidersHorizontal,
   RefreshCw,
   FileDown,
   ChevronLeft,
@@ -29,7 +28,7 @@ import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
 import { PageTransition } from '@/components/motion/PageTransition';
-import { api, type AuditLogEntry } from '@parakh/api';
+import { api, ApiError, type AuditLogEntry } from '@parakh/api';
 
 const PAGE_SIZE = 20;
 
@@ -86,9 +85,6 @@ export default function AdminAuditLogsPage() {
 
   const fetchAuditLogs = useCallback(async () => {
     try {
-      setIsLoading(true);
-      setError(null);
-
       const skip = (page - 1) * PAGE_SIZE;
       const params: {
         skip: number;
@@ -116,8 +112,15 @@ export default function AdminAuditLogsPage() {
         setHasMore(false);
         setLogs(results || []);
       }
-    } catch (err: any) {
-      setError(err?.userMessage || err?.message || 'Failed to retrieve audit logs from backend.');
+      setError(null);
+    } catch (err: unknown) {
+      const msg =
+        err instanceof ApiError
+          ? err.userMessage
+          : err instanceof Error
+            ? err.message
+            : 'Failed to retrieve audit logs from backend.';
+      setError(msg);
       setLogs([]);
       setHasMore(false);
     } finally {
@@ -126,8 +129,56 @@ export default function AdminAuditLogsPage() {
   }, [page, actionFilter, entityFilter, applicationIdInput, userIdInput]);
 
   useEffect(() => {
-    fetchAuditLogs();
-  }, [fetchAuditLogs]);
+    let cancelled = false;
+    async function load() {
+      const skip = (page - 1) * PAGE_SIZE;
+      const params: {
+        skip: number;
+        limit: number;
+        action?: string;
+        entity_type?: string;
+        application_id?: string;
+        user_id?: string;
+      } = {
+        skip,
+        limit: PAGE_SIZE + 1,
+      };
+      if (actionFilter) params.action = actionFilter;
+      if (entityFilter) params.entity_type = entityFilter;
+      if (applicationIdInput.trim()) params.application_id = applicationIdInput.trim();
+      if (userIdInput.trim()) params.user_id = userIdInput.trim();
+
+      try {
+        const results = await api.getAuditLogsAdapted(params);
+        if (cancelled) return;
+        if (results && results.length > PAGE_SIZE) {
+          setHasMore(true);
+          setLogs(results.slice(0, PAGE_SIZE));
+        } else {
+          setHasMore(false);
+          setLogs(results || []);
+        }
+        setError(null);
+      } catch (err: unknown) {
+        if (cancelled) return;
+        const msg =
+          err instanceof ApiError
+            ? err.userMessage
+            : err instanceof Error
+              ? err.message
+              : 'Failed to retrieve audit logs from backend.';
+        setError(msg);
+        setLogs([]);
+        setHasMore(false);
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [page, actionFilter, entityFilter, applicationIdInput, userIdInput]);
 
   const handleResetFilters = () => {
     setActionFilter('');

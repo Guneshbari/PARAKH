@@ -5,7 +5,6 @@ import {
   ApiError,
   adaptApplication,
   adaptAssessment,
-  adaptBorrowerProfile,
   type BackendApplicantProfile,
   type BackendApplication,
   type BackendConsent,

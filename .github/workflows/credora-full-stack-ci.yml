@@ -1,0 +1,693 @@
+name: CREDORA Full-Stack CI
+
+on:
+  push:
+    branches: [main, inti-dev]
+  pull_request:
+    branches: [main, inti-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-unit-security-api:
+    name: backend-unit-security-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run backend security, API, student, ML-pipeline & deployment tests
+        run: |
+          mkdir -p test-results
+          pytest \
+            tests/test_assessment_engine.py \
+            tests/test_batch_d_shap_and_history.py \
+            tests/test_consent_privacy.py \
+            tests/test_database.py \
+            tests/test_document_requests.py \
+            tests/test_migrations.py \
+            tests/test_ml_boundary.py \
+            tests/test_ml_integration.py \
+            tests/test_mock_assessment_engine.py \
+            tests/test_models.py \
+            tests/test_persistence.py \
+            tests/test_repositories.py \
+            tests/test_schemas.py \
+            tests/test_segment01_security.py \
+            tests/test_segment02_database.py \
+            tests/test_segment03_api_business_logic.py \
+            tests/test_segment04_student_engine.py \
+            tests/test_segment05_ml_pipeline.py \
+            tests/test_segment09_deployment.py \
+            tests/test_segment14a_deployment_readiness.py \
+            tests/test_segment14c_closure_remediation.py \
+            tests/test_services.py \
+            tests/test_student_workflow.py \
+            -v --tb=short --junitxml=test-results/backend-unit.xml
+      - name: Upload backend JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-junit
+          path: backend/test-results/backend-unit.xml
+          if-no-files-found: ignore
+
+  postgresql-16-integration:
+    name: postgresql-16-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: credora_ci
+          POSTGRES_USER: credora_ci
+          POSTGRES_PASSWORD: credora_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U credora_ci -d credora_ci"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      APP_ENV: development
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://credora_ci:credora_ci_password@localhost:5432/credora_ci
+      SECRET_KEY: ci-only-ephemeral-secret-key-not-for-production-use-0123456789
+      ASSESSMENT_ENGINE: ml
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run Alembic migrations and verify single head
+        id: alembic_migrate
+        run: |
+          alembic upgrade head
+          CURRENT=$(alembic current | awk '{print $1}' | tail -n 1)
+          echo "Alembic current revision: $CURRENT"
+          test "$CURRENT" = "b2c3d4e5f6a7"
+      - name: Verify live PostgreSQL check_consent_has_owner constraint
+        run: |
+          python - <<'EOF'
+          import uuid
+          import psycopg
+          conn_str = "postgresql://credora_ci:credora_ci_password@localhost:5432/credora_ci"
+          with psycopg.connect(conn_str) as conn:
+              with conn.cursor() as cur:
+                  # 1. Orphan consent row must fail SPECIFICALLY with check_consent_has_owner
+                  try:
+                      cur.execute(
+                          "INSERT INTO consents "
+                          "(id, application_id, applicant_profile_id, data_source, purpose, granted, granted_at, created_at, updated_at) "
+                          "VALUES (%s, NULL, NULL, 'PLATFORM', 'credit_assessment', true, now(), now(), now())",
+                          (uuid.uuid4(),),
+                      )
+                      raise AssertionError("Expected CheckViolation for orphaned consent row")
+                  except psycopg.errors.CheckViolation as exc:
+                      cname = getattr(exc.diag, "constraint_name", None)
+                      print(f"Caught CheckViolation constraint_name={cname}")
+                      assert cname == "check_consent_has_owner", (
+                          f"Expected check_consent_has_owner, got {cname}"
+                      )
+                      conn.rollback()
+                      print("OK: check_consent_has_owner rejected orphan consent row.")
+
+                  # 2. Valid consent row with an owner must succeed (then roll back cleanly)
+                  user_id = uuid.uuid4()
+                  profile_id = uuid.uuid4()
+                  consent_id = uuid.uuid4()
+                  cur.execute(
+                      "INSERT INTO users (id, email, password_hash, role, is_active, created_at, updated_at) "
+                      "VALUES (%s, %s, 'ci-placeholder-hash', 'APPLICANT', true, now(), now())",
+                      (user_id, f"ci-consent-{user_id}@example.test"),
+                  )
+                  cur.execute(
+                      "INSERT INTO applicant_profiles (id, user_id, applicant_segment, gig_work_type, created_at, updated_at) "
+                      "VALUES (%s, %s, 'GIG_WORKER', 'DELIVERY', now(), now())",
+                      (profile_id, user_id),
+                  )
+                  cur.execute(
+                      "INSERT INTO consents "
+                      "(id, application_id, applicant_profile_id, data_source, purpose, granted, granted_at, created_at, updated_at) "
+                      "VALUES (%s, NULL, %s, 'PLATFORM', 'credit_assessment', true, now(), now(), now())",
+                      (consent_id, profile_id),
+                  )
+                  assert cur.rowcount == 1, "Expected 1 consent row inserted"
+                  conn.rollback()
+                  print("OK: valid owned consent row inserted and rolled back cleanly.")
+          EOF
+      - name: Run live PostgreSQL integration tests
+        if: always() && steps.alembic_migrate.outcome == 'success'
+        run: |
+          mkdir -p test-results
+          pytest \
+            tests/test_database.py \
+            tests/test_repositories.py \
+            tests/test_persistence.py \
+            tests/test_services.py \
+            tests/test_consent_privacy.py \
+            tests/test_document_requests.py \
+            tests/test_segment13_postgresql_verification.py \
+            tests/test_segment14c_closure_remediation.py \
+            -v --tb=short --junitxml=test-results/postgres-integration.xml
+      - name: Upload PostgreSQL JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-integration-junit
+          path: backend/test-results/postgres-integration.xml
+          if-no-files-found: ignore
+
+  ml-regression-and-benchmarks:
+    name: ml-regression-and-benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            requirements-ml.txt
+      - name: Install backend and ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt -r requirements-ml.txt
+      - name: Verify frozen ML artifact SHA-256 hashes (before)
+        run: |
+          python - <<'EOF'
+          import hashlib, pathlib
+          expected = {
+              "models/artifacts/FINAL_MODEL.json": "e8f593bd1714bd93054fa897f343b900bf5c8c39b49d4c839a061b7cd1fb626f",
+              "models/artifacts/credit_risk_preprocessor.joblib": "bba8d91afebb8e88fe1e9e30567b60817c77a28afa055befe1cbf77ed4039eb2",
+              "models/artifacts/logistic_regression_baseline.joblib": "b92447a2f51aa246197433370152ce6ada320116d0b820e899a8049fc9136e69",
+              "models/artifacts/logistic_regression_baseline_metadata.json": "02f593414f394459bc58ae181a8896f170e7e24bb5a7fc4fa0d180196d77c2ec",
+              "models/artifacts/volatility_aware_risk_model.joblib": "88e8c4d6f75470a600b51e8f76fa442df7e43bb1766a7e759751a786e71c4060",
+              "models/artifacts/volatility_aware_risk_model_metadata.json": "eee9cbb72110164a9190321017234863db3b2e4adb37455b090f940384bc9790",
+          }
+          for path, digest in expected.items():
+              actual = hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+              assert actual == digest, f"Hash mismatch for {path}: {actual} != {digest}"
+          print("All 6 frozen ML artifact hashes verified.")
+          EOF
+      - name: Run ML, data, and benchmark test suites
+        run: |
+          mkdir -p test-results
+          pytest tests/ml tests/data tests/benchmarks -q --tb=short --junitxml=test-results/ml-regression.xml
+      - name: Verify frozen ML artifact SHA-256 hashes (after)
+        run: |
+          python - <<'EOF'
+          import hashlib, pathlib
+          expected = {
+              "models/artifacts/FINAL_MODEL.json": "e8f593bd1714bd93054fa897f343b900bf5c8c39b49d4c839a061b7cd1fb626f",
+              "models/artifacts/credit_risk_preprocessor.joblib": "bba8d91afebb8e88fe1e9e30567b60817c77a28afa055befe1cbf77ed4039eb2",
+              "models/artifacts/logistic_regression_baseline.joblib": "b92447a2f51aa246197433370152ce6ada320116d0b820e899a8049fc9136e69",
+              "models/artifacts/logistic_regression_baseline_metadata.json": "02f593414f394459bc58ae181a8896f170e7e24bb5a7fc4fa0d180196d77c2ec",
+              "models/artifacts/volatility_aware_risk_model.joblib": "88e8c4d6f75470a600b51e8f76fa442df7e43bb1766a7e759751a786e71c4060",
+              "models/artifacts/volatility_aware_risk_model_metadata.json": "eee9cbb72110164a9190321017234863db3b2e4adb37455b090f940384bc9790",
+          }
+          for path, digest in expected.items():
+              actual = hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+              assert actual == digest, f"Hash mismatch for {path}: {actual} != {digest}"
+          print("All 6 frozen ML artifact hashes verified unchanged after tests.")
+          EOF
+      - name: Upload ML JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-regression-junit
+          path: test-results/ml-regression.xml
+          if-no-files-found: ignore
+
+  frontend-lint-typecheck-build:
+    name: frontend-lint-typecheck-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+      - name: Run ESLint and save JSON report
+        run: |
+          mkdir -p test-results
+          cd apps/web && npx eslint . -f json -o ../../test-results/eslint-report.json
+      - name: Run Next.js production build
+        run: npm --workspace=web run build
+      - name: Upload ESLint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-eslint-report
+          path: frontend/test-results/eslint-report.json
+          if-no-files-found: ignore
+
+  docker-production-smoke:
+    name: docker-production-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and boot Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              echo "Backend /ready returned 200"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/ready
+          curl -fsS -I http://127.0.0.1:3000/ | head -n 1
+      - name: Verify non-root container users
+        run: |
+          BACKEND_UID=$(docker compose exec -T backend id -u)
+          FRONTEND_UID=$(docker compose exec -T frontend id -u)
+          echo "Backend UID: $BACKEND_UID | Frontend UID: $FRONTEND_UID"
+          test "$BACKEND_UID" != "0"
+          test "$FRONTEND_UID" != "0"
+      - name: Verify restart persistence across backend and PostgreSQL restarts (VERIFY-S02-06)
+        run: |
+          # 1. Seed Student & Gig Worker applications, consents, and review outcome
+          docker compose exec -T backend python - <<'EOF' > /tmp/s13_restart_ids.json
+          import json, uuid
+          from decimal import Decimal
+          from app.core.database import SessionLocal
+          from app.core.security import hash_password
+          from app.models import (
+              ApplicantProfile, ApplicantSegment, Application, ApplicationStatus,
+              Consent, ConsentDataSource, ReviewOutcome, ReviewOutcomeType, User, UserRole
+          )
+          with SessionLocal() as db:
+              s_uid, g_uid, r_uid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+              s_pid, g_pid = uuid.uuid4(), uuid.uuid4()
+              s_aid, g_aid = uuid.uuid4(), uuid.uuid4()
+              s_cid, g_cid, rev_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+              pw = hash_password("RestartPersistenceTest999!")
+              db.add_all([
+                  User(id=s_uid, email=f"s13-stu-{s_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.APPLICANT, is_active=True),
+                  User(id=g_uid, email=f"s13-gig-{g_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.APPLICANT, is_active=True),
+                  User(id=r_uid, email=f"s13-rev-{r_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.REVIEWER, is_active=True),
+                  ApplicantProfile(id=s_pid, user_id=s_uid, applicant_segment=ApplicantSegment.STUDENT),
+                  ApplicantProfile(id=g_pid, user_id=g_uid, applicant_segment=ApplicantSegment.GIG_WORKER, gig_work_type="DELIVERY"),
+                  Application(id=s_aid, applicant_profile_id=s_pid, status=ApplicationStatus.COMPLETED, requested_loan_amount=Decimal("25000.00"), preferred_repayment_period=12, loan_purpose="Restart Student"),
+                  Application(id=g_aid, applicant_profile_id=g_pid, status=ApplicationStatus.UNDER_REVIEW, requested_loan_amount=Decimal("15000.00"), preferred_repayment_period=6, loan_purpose="Restart Gig"),
+                  Consent(id=s_cid, application_id=s_aid, applicant_profile_id=s_pid, data_source=ConsentDataSource.PLATFORM, purpose="Student restart", granted=True),
+                  Consent(id=g_cid, application_id=g_aid, applicant_profile_id=g_pid, data_source=ConsentDataSource.PLATFORM, purpose="Gig restart", granted=True),
+                  ReviewOutcome(id=rev_id, application_id=s_aid, reviewer_id=r_uid, outcome=ReviewOutcomeType.REVIEWED, notes="Restart persistence check"),
+              ])
+              db.commit()
+              print(json.dumps({"s_aid": str(s_aid), "g_aid": str(g_aid), "s_cid": str(s_cid), "g_cid": str(g_cid), "rev_id": str(rev_id)}))
+          EOF
+          cat /tmp/s13_restart_ids.json
+
+          # 2. Stop and restart backend container while preserving PostgreSQL storage
+          docker compose stop backend
+          docker compose start backend
+          READY_OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              READY_OK=1
+              break
+            fi
+            sleep 2
+          done
+          test "$READY_OK" = "1"
+          curl -fsS http://127.0.0.1:8000/ready
+
+          # 3. Stop and restart both PostgreSQL and backend using the same persistent volume
+          docker compose stop backend postgres
+          docker compose start postgres
+          PG_OK=0
+          for i in $(seq 1 30); do
+            if docker compose exec -T postgres pg_isready -U parakh -d parakh >/dev/null 2>&1; then
+              PG_OK=1
+              break
+            fi
+            sleep 1
+          done
+          test "$PG_OK" = "1"
+          docker compose start backend
+          READY_OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              READY_OK=1
+              break
+            fi
+            sleep 2
+          done
+          test "$READY_OK" = "1"
+          curl -fsS http://127.0.0.1:8000/ready
+
+          # 4. Verify all records, FK relationships, workflow states, and zero duplicates
+          IDS_JSON=$(cat /tmp/s13_restart_ids.json)
+          docker compose exec -T -e IDS_JSON="$IDS_JSON" backend python - <<'EOF'
+          import json, os, uuid
+          from sqlalchemy import select
+          from app.core.database import SessionLocal
+          from app.models import Application, ApplicationStatus, Consent, ReviewOutcome
+          ids = json.loads(os.environ["IDS_JSON"])
+          with SessionLocal() as db:
+              s_apps = db.execute(select(Application).where(Application.id == uuid.UUID(ids["s_aid"]))).scalars().all()
+              g_apps = db.execute(select(Application).where(Application.id == uuid.UUID(ids["g_aid"]))).scalars().all()
+              s_cons = db.execute(select(Consent).where(Consent.id == uuid.UUID(ids["s_cid"]))).scalars().all()
+              g_cons = db.execute(select(Consent).where(Consent.id == uuid.UUID(ids["g_cid"]))).scalars().all()
+              revs = db.execute(select(ReviewOutcome).where(ReviewOutcome.id == uuid.UUID(ids["rev_id"]))).scalars().all()
+              assert len(s_apps) == 1 and s_apps[0].status == ApplicationStatus.COMPLETED
+              assert len(g_apps) == 1 and g_apps[0].status == ApplicationStatus.UNDER_REVIEW
+              assert len(s_cons) == 1 and s_cons[0].granted is True
+              assert len(g_cons) == 1 and g_cons[0].granted is True
+              assert len(revs) == 1 and str(revs[0].application_id) == ids["s_aid"]
+              print("VERIFY-S02-06 PASSED: All records, FKs, and workflow states survived backend + postgres restarts with 0 duplicates.")
+          EOF
+      - name: Verify /ready returns 503 when PostgreSQL is stopped
+        run: |
+          docker compose stop postgres
+          sleep 2
+          HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/health)
+          READY_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/ready)
+          echo "With Postgres stopped -> /health=$HEALTH_CODE, /ready=$READY_CODE"
+          test "$HEALTH_CODE" = "200"
+          test "$READY_CODE" = "503"
+      - name: Collect Docker Compose logs
+        if: always()
+        run: |
+          mkdir -p test-results
+          docker compose logs --no-color > test-results/docker-compose.log || true
+          docker compose down -v || true
+      - name: Upload Docker smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-logs
+          path: test-results/docker-compose.log
+          if-no-files-found: ignore
+
+  playwright-public-responsive-smoke:
+    name: playwright-public-responsive-smoke
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Playwright and Chromium locally in /tmp/pw
+        run: |
+          mkdir -p /tmp/pw
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
+      - name: Start isolated Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "Full stack ready"
+              break
+            fi
+            sleep 2
+          done
+      - name: Run Playwright public, responsive & auth-redirect smoke suite
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: |
+          mkdir -p test-results/playwright
+          node -e '
+            const { chromium } = require("playwright");
+            (async () => {
+              const browser = await chromium.launch();
+              const viewports = [
+                { width: 360, height: 800 },
+                { width: 390, height: 844 },
+                { width: 430, height: 932 },
+                { width: 768, height: 1024 },
+                { width: 1280, height: 800 },
+                { width: 1440, height: 900 }
+              ];
+              const errors = [];
+              const page = await browser.newPage();
+              page.on("pageerror", (e) => errors.push(e.message));
+              for (const vp of viewports) {
+                await page.setViewportSize(vp);
+                await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+                if (overflow) throw new Error(`Horizontal overflow at ${vp.width}x${vp.height}`);
+              }
+              await page.goto("http://127.0.0.1:3000/user/dashboard", { waitUntil: "networkidle" });
+              if (!page.url().includes("/login")) throw new Error("Unauth /user/dashboard did not redirect to /login");
+              await page.screenshot({ path: "test-results/playwright/login-redirect.png" });
+              await page.goto("http://127.0.0.1:3000/admin/dashboard", { waitUntil: "networkidle" });
+              if (!page.url().includes("/login")) throw new Error("Unauth /admin/dashboard did not redirect to /login");
+              await browser.close();
+              if (errors.length) throw new Error(`Page errors: ${errors.join("; ")}`);
+              console.log("Playwright smoke suite passed across all 6 viewports.");
+            })();
+          '
+      - name: Teardown and collect logs
+        if: always()
+        run: |
+          docker compose logs --no-color > test-results/playwright/stack.log || true
+          docker compose down -v || true
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: test-results/playwright/
+          if-no-files-found: ignore
+
+  authenticated-playwright-e2e:
+    name: authenticated-playwright-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_API_URL: http://127.0.0.1:8000
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Secret-leak check on workflow and E2E suite
+        run: |
+          python3 - <<'EOF'
+          import pathlib, sys
+          forbidden = ["Password123!", "AdminPassword123!"]
+          for target in [
+              pathlib.Path(".github/workflows/credora-full-stack-ci.yml"),
+              pathlib.Path("frontend/apps/web/e2e/authenticated-full-stack.mjs"),
+          ]:
+              text = target.read_text(encoding="utf-8")
+              if target.name == "credora-full-stack-ci.yml":
+                  # Only inspect lines outside this guard itself
+                  text = text.replace('forbidden = ["Password123!", "AdminPassword123!"]', "")
+              for s in forbidden:
+                  if s in text:
+                      print(f"ERROR: Forbidden literal credential found in {target}")
+                      sys.exit(1)
+          print("OK: No hardcoded E2E credentials detected.")
+          EOF
+      - name: Install Playwright and Chromium locally in /tmp/pw
+        run: |
+          mkdir -p /tmp/pw
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
+      - name: Start isolated Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "Full stack ready"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+      - name: Provision disposable masked CI-only E2E accounts
+        run: |
+          run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker compose exec -T backend python - "$run_id" <<'EOF' > /tmp/e2e_env.txt
+          import secrets, sys
+          from datetime import date
+          from decimal import Decimal
+          from app.core.database import SessionLocal
+          from app.core.security import hash_password
+          from app.models.applicant import ApplicantProfile, ApplicantSegment
+          from app.models.student import (
+              EvidenceProvenance,
+              ExpenseCategory,
+              FundingFrequency,
+              FundingSourceType,
+              LiquidityType,
+              StudentExpenseRecord,
+              StudentFundingRecord,
+              StudentLiquidityRecord,
+              StudentProfile,
+              VerificationStatus,
+          )
+          from app.models.user import User, UserRole
+
+          run_id = sys.argv[1]
+          student_email = f"e2e-student-{run_id}@ci.credora.test"
+          gig_email = f"e2e-gig-{run_id}@ci.credora.test"
+          reviewer_email = f"e2e-reviewer-{run_id}@ci.credora.test"
+          admin_email = f"e2e-admin-{run_id}@ci.credora.test"
+
+          pw_student = secrets.token_urlsafe(24)
+          pw_gig = secrets.token_urlsafe(24)
+          pw_reviewer = secrets.token_urlsafe(24)
+          pw_admin = secrets.token_urlsafe(24)
+
+          with SessionLocal() as db:
+              u_admin = User(email=admin_email, password_hash=hash_password(pw_admin), role=UserRole.ADMIN, is_active=True)
+              u_rev = User(email=reviewer_email, password_hash=hash_password(pw_reviewer), role=UserRole.REVIEWER, is_active=True)
+              u_gig = User(email=gig_email, password_hash=hash_password(pw_gig), role=UserRole.APPLICANT, is_active=True)
+              u_stu = User(email=student_email, password_hash=hash_password(pw_student), role=UserRole.APPLICANT, is_active=True)
+              db.add_all([u_admin, u_rev, u_gig, u_stu])
+              db.flush()
+
+              db.add(ApplicantProfile(
+                  user_id=u_gig.id,
+                  applicant_segment=ApplicantSegment.GIG_WORKER,
+                  gig_work_type="DELIVERY",
+                  years_working=Decimal("1.5"),
+                  average_working_days=22,
+                  business_or_loan_purpose="CI E2E Gig Worker Fixture",
+              ))
+              stu_ap = ApplicantProfile(
+                  user_id=u_stu.id,
+                  applicant_segment=ApplicantSegment.STUDENT,
+                  gig_work_type=None,
+                  business_or_loan_purpose="CI E2E Student Fixture",
+              )
+              db.add(stu_ap)
+              db.flush()
+
+              sp = StudentProfile(
+                  applicant_profile_id=stu_ap.id,
+                  institution_name="CI Verification Institute",
+                  institution_type="UNIVERSITY",
+                  course_or_programme="Computer Science",
+                  degree="B.Tech",
+                  academic_year=3,
+                  semester=6,
+                  enrolment_status="ENROLLED",
+                  expected_graduation_date=date(2027, 6, 30),
+                  city="Pune",
+                  expected_repayment_source="CI Synthetic Scholarship",
+              )
+              db.add(sp)
+              db.flush()
+
+              db.add(StudentFundingRecord(
+                  student_profile_id=sp.id,
+                  source_type=FundingSourceType.SCHOLARSHIP,
+                  provider_or_source="CI Synthetic Merit Scholarship",
+                  amount=Decimal("24000.00"),
+                  frequency=FundingFrequency.SEMESTER,
+                  payment_status="ACTIVE",
+                  expected_continuity="HIGH",
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+                  is_active=True,
+              ))
+              db.add(StudentExpenseRecord(
+                  student_profile_id=sp.id,
+                  category=ExpenseCategory.LIVING,
+                  description="CI Synthetic Hostel Charges",
+                  amount=Decimal("6000.00"),
+                  frequency=FundingFrequency.MONTHLY,
+                  is_debt_obligation=False,
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+              ))
+              db.add(StudentLiquidityRecord(
+                  student_profile_id=sp.id,
+                  reserve_type=LiquidityType.SAVINGS,
+                  description="CI Synthetic Reserve",
+                  balance=Decimal("20000.00"),
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+              ))
+              db.commit()
+
+          print(f"E2E_STUDENT_EMAIL={student_email}")
+          print(f"E2E_STUDENT_PASSWORD={pw_student}")
+          print(f"E2E_GIG_EMAIL={gig_email}")
+          print(f"E2E_GIG_PASSWORD={pw_gig}")
+          print(f"E2E_REVIEWER_EMAIL={reviewer_email}")
+          print(f"E2E_REVIEWER_PASSWORD={pw_reviewer}")
+          print(f"E2E_ADMIN_EMAIL={admin_email}")
+          print(f"E2E_ADMIN_PASSWORD={pw_admin}")
+          EOF
+          while IFS='=' read -r k v; do
+            case "$k" in
+              E2E_*_PASSWORD)
+                echo "::add-mask::$v"
+                echo "$k=$v" >> "$GITHUB_ENV"
+                ;;
+              E2E_*_EMAIL)
+                echo "$k=$v" >> "$GITHUB_ENV"
+                ;;
+            esac
+          done < /tmp/e2e_env.txt
+          rm -f /tmp/e2e_env.txt
+          echo "Provisioned 4 disposable masked CI-only E2E accounts."
+      - name: Run authenticated full-role Playwright E2E suite
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node frontend/apps/web/e2e/authenticated-full-stack.mjs
+      - name: Collect stack logs and tear down
+        if: always()
+        run: |
+          mkdir -p test-results/authenticated-e2e
+          docker compose logs --no-color > test-results/authenticated-e2e/stack.log || true
+          docker compose down -v || true
+      - name: Upload authenticated E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authenticated-playwright-e2e-artifacts
+          path: test-results/authenticated-e2e/
+          if-no-files-found: ignore

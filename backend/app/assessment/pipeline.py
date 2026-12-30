@@ -7,6 +7,7 @@ from abc import ABC, abstractmethod
 from datetime import date, datetime, timezone
 from decimal import Decimal
 import logging
+import math
 from typing import Any, Dict, List, Optional, Sequence, Tuple, Union
 
 from app.assessment.schemas import _check_for_prohibited_keys
@@ -70,21 +71,35 @@ def _parse_datetime(val: Any) -> Optional[datetime]:
 
 
 def _parse_date(val: Any) -> Optional[date]:
-    """Parse string/date/datetime into calendar date."""
+    """Parse string/date/datetime into UTC calendar date."""
     if val is None:
         return None
     if isinstance(val, datetime):
+        if val.tzinfo is not None:
+            return val.astimezone(timezone.utc).date()
         return val.date()
     if isinstance(val, date):
         return val
     if isinstance(val, str):
         try:
-            return datetime.fromisoformat(val.replace("Z", "+00:00")).date()
+            dt = datetime.fromisoformat(val.replace("Z", "+00:00"))
+            if dt.tzinfo is not None:
+                return dt.astimezone(timezone.utc).date()
+            return dt.date()
         except ValueError:
             try:
                 return date.fromisoformat(val)
             except ValueError:
                 return None
+    return None
+
+
+def _first_not_none(*values: Any) -> Any:
+    """Return the first argument that is not None (preserving legitimate 0 / 0.0 values)."""
+    for v in values:
+        if v is not None:
+            return v
+    return None
 
 def calculate_application_recovery_cycles(
     valid_payouts: List[Dict[str, Any]],
@@ -298,22 +313,41 @@ class TelemetryFeaturePipeline(FeaturePipeline):
 
         cutoff_date = cutoff_dt.date()
 
-        # 4. Filter events strictly before cutoff
-        valid_payouts: List[Dict[str, Any]] = []
-        payout_dates: List[date] = []
+        # 4. Filter, validate, deduplicate, and chronologically sort events before cutoff
+        valid_payout_pairs: List[Tuple[datetime, Dict[str, Any], float]] = []
+        seen_payout_keys = set()
         for p in weekly_payouts_raw:
             p_dict = p if isinstance(p, dict) else (vars(p) if hasattr(p, "__dict__") else {})
             ts_raw = p_dict.get("payout_timestamp")
             ts_dt = _parse_datetime(ts_raw)
             if ts_dt is None:
                 continue
+            ts_utc = ts_dt.astimezone(timezone.utc)
             # Temporal guard: exclude events at or after cutoff
-            if ts_dt < cutoff_dt:
-                valid_payouts.append(p_dict)
-                payout_dates.append(ts_dt.date())
+            if ts_utc >= cutoff_dt:
+                continue
+            # Numeric guard: reject None, NaN, Inf, and negative payout amounts
+            raw_amt = p_dict.get("net_amount")
+            if raw_amt is None:
+                continue
+            try:
+                amt = float(raw_amt)
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(amt) or amt < 0.0:
+                continue
+            dedup_key = (p_dict.get("event_id") or ts_utc.isoformat(), round(amt, 2))
+            if dedup_key in seen_payout_keys:
+                continue
+            seen_payout_keys.add(dedup_key)
+            valid_payout_pairs.append((ts_utc, p_dict, amt))
 
-        valid_shifts: List[Dict[str, Any]] = []
-        shift_dates: List[date] = []
+        valid_payout_pairs.sort(key=lambda item: item[0])
+        valid_payouts: List[Dict[str, Any]] = [item[1] for item in valid_payout_pairs]
+        payout_dates: List[date] = [item[0].date() for item in valid_payout_pairs]
+
+        valid_shift_pairs: List[Tuple[date, Dict[str, Any]]] = []
+        seen_shift_dates = set()
         for s in daily_activity_raw:
             s_dict = s if isinstance(s, dict) else (vars(s) if hasattr(s, "__dict__") else {})
             d_raw = s_dict.get("date")
@@ -321,13 +355,20 @@ class TelemetryFeaturePipeline(FeaturePipeline):
             if s_date is None:
                 continue
             # Temporal guard: exclude shifts at or after cutoff
-            if s_date < cutoff_date:
-                valid_shifts.append(s_dict)
-                shift_dates.append(s_date)
+            if s_date >= cutoff_date:
+                continue
+            if s_date in seen_shift_dates:
+                continue
+            seen_shift_dates.add(s_date)
+            valid_shift_pairs.append((s_date, s_dict))
+
+        valid_shift_pairs.sort(key=lambda item: item[0])
+        valid_shifts: List[Dict[str, Any]] = [item[1] for item in valid_shift_pairs]
+        shift_dates: List[date] = [item[0] for item in valid_shift_pairs]
 
         # 5. Determine temporal depth (observed_days)
         if explicit_observed_days is not None:
-            observed_days = int(explicit_observed_days)
+            observed_days = max(0, min(90, int(explicit_observed_days)))
         else:
             all_dates = payout_dates + shift_dates
             if all_dates:
@@ -338,10 +379,8 @@ class TelemetryFeaturePipeline(FeaturePipeline):
 
         payout_count = len(valid_payouts)
 
-        # 6. Extract raw payout amounts & construct activity events
-        payout_amounts: List[float] = [
-            float(p.get("net_amount", 0.0)) for p in valid_payouts
-        ]
+        # 6. Extract validated, chronologically sorted payout amounts
+        payout_amounts: List[float] = [item[2] for item in valid_payout_pairs]
 
         app_id_str = str(
             getattr(application, "id", None)
@@ -382,20 +421,26 @@ class TelemetryFeaturePipeline(FeaturePipeline):
             _get_field(application, "requested_loan_amount"), default=25000.0
         )
         tenure_months = _to_float(
-            _get_field(application, "preferred_repayment_period")
-            or _get_field(application, "loan_tenure_months"),
+            _first_not_none(
+                _get_field(application, "preferred_repayment_period"),
+                _get_field(application, "loan_tenure_months"),
+            ),
             default=12.0,
         )
         contractual_emi = req_loan_amount / max(1.0, tenure_months)
 
         existing_debt = _to_float(
-            _get_field(latest, "existing_obligation")
-            or _get_field(applicant_profile, "existing_monthly_debt"),
+            _first_not_none(
+                _get_field(latest, "existing_obligation"),
+                _get_field(applicant_profile, "existing_monthly_debt"),
+            ),
             default=0.0,
         )
         cashflow_buffer = _to_float(
-            _get_field(latest, "cashflow_buffer")
-            or _get_field(applicant_profile, "starting_cashflow_buffer"),
+            _first_not_none(
+                _get_field(latest, "cashflow_buffer"),
+                _get_field(applicant_profile, "starting_cashflow_buffer"),
+            ),
             default=0.0,
         )
         living_cost = _to_float(
@@ -407,8 +452,10 @@ class TelemetryFeaturePipeline(FeaturePipeline):
             default=0.0,
         )
         platform_rating = _to_float(
-            _get_field(latest, "platform_rating")
-            or _get_field(applicant_profile, "platform_rating"),
+            _first_not_none(
+                _get_field(latest, "platform_rating"),
+                _get_field(applicant_profile, "platform_rating"),
+            ),
             default=None,
         )
         cancellation_rate = _to_float(
@@ -416,8 +463,10 @@ class TelemetryFeaturePipeline(FeaturePipeline):
             default=None,
         )
         payment_reliability = _to_float(
-            _get_field(latest, "repayment_reliability")
-            or _get_field(applicant_profile, "payment_reliability"),
+            _first_not_none(
+                _get_field(latest, "repayment_reliability"),
+                _get_field(applicant_profile, "payment_reliability"),
+            ),
             default=None,
         )
         payment_regularity = _to_float(
@@ -508,7 +557,7 @@ class TelemetryFeaturePipeline(FeaturePipeline):
         if payment_regularity is not None:
             feat_pay_utility_on_time = payment_regularity
             feat_pay_max_bill_delay = float(int(round((1.0 - payment_regularity) * 30.0)))
-            feat_pay_repay_reliability = payment_reliability or payment_regularity
+            feat_pay_repay_reliability = _first_not_none(payment_reliability, payment_regularity)
         elif payment_reliability is not None:
             feat_pay_utility_on_time = payment_reliability
             feat_pay_max_bill_delay = float(int(round((1.0 - payment_reliability) * 30.0)))
@@ -552,6 +601,7 @@ class TelemetryFeaturePipeline(FeaturePipeline):
             feat_pay_max_bill_delay,
             feat_pay_repay_reliability,
             feat_bur_loan_to_income,
+            _get_field(application, "loan_purpose"),
         ]
         feat_suf_missing_ratio = calculate_missing_ratio(optional_candidates)
 

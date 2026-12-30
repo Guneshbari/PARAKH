@@ -389,10 +389,11 @@ class AssessmentService:
         setattr(assessment, "_transient_explanation", result.explanation)
 
         # Trigger operational alert if assessment lacks sufficient evidence and requires manual review
-        if (
-            assessment.risk_level == RiskLevel.INSUFFICIENT
-            or (hasattr(result, "is_insufficient_evidence") and result.is_insufficient_evidence)
-        ):
+        explanation_insufficient = (
+            isinstance(result.explanation, dict)
+            and bool(result.explanation.get("is_insufficient_evidence"))
+        )
+        if assessment.risk_level == RiskLevel.INSUFFICIENT or explanation_insufficient:
             if self.alert_service:
                 missing_signals = []
                 if isinstance(result.explanation, dict) and "missing_signals" in result.explanation:

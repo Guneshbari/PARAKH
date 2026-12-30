@@ -26,14 +26,17 @@ def create_user(
     user_service: UserService = Depends(get_user_service),
 ) -> UserResponse:
     """Create a new user account."""
-    # Self-registration only permits APPLICANT role unless performed by an authenticated ADMIN
+    # Self-registration only permits APPLICANT role unless performed by an active DB-verified ADMIN
     if user_in.role in (UserRole.REVIEWER, UserRole.ADMIN):
         is_admin = False
         if token:
             try:
                 payload = decode_access_token(token)
-                if payload.get("role") == UserRole.ADMIN.value:
-                    is_admin = True
+                sub = payload.get("sub")
+                if sub:
+                    caller = user_service.user_repo.get_by_id(sub, db=user_service.db)
+                    if caller and caller.is_active and caller.role == UserRole.ADMIN:
+                        is_admin = True
             except Exception:
                 pass
         if not is_admin:
@@ -112,11 +115,16 @@ def update_user(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: cannot modify another user's account.",
         )
-    # Non-admins cannot alter account role
+    # Non-admins cannot alter account role or activation state
     if current_user.role != UserRole.ADMIN and user_update.role is not None:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: only administrators can change user roles.",
+        )
+    if current_user.role != UserRole.ADMIN and user_update.is_active is not None:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Access denied: only administrators can change account activation status.",
         )
 
     updated = user_service.update_user(user_id, user_update)

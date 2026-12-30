@@ -27,15 +27,25 @@ print("Timed out waiting for PostgreSQL database.")
 sys.exit(1)
 EOF
 
-echo "Executing Alembic schema migrations..."
-alembic upgrade head
+RUN_MIGRATIONS="${RUN_MIGRATIONS_ON_STARTUP:-true}"
+if [ "$RUN_MIGRATIONS" = "true" ]; then
+    echo "Executing Alembic schema migrations..."
+    alembic upgrade head
+else
+    echo "Skipping startup Alembic migrations (RUN_MIGRATIONS_ON_STARTUP=$RUN_MIGRATIONS)."
+fi
 
-echo "Verifying default active model version and admin..."
+echo "Verifying default active model version..."
 python - << 'EOF'
+import os
 from app.core.database import SessionLocal
 from app.models.user import User, UserRole
 from app.models.model_version import ModelVersion
 from app.core.security import hash_password
+
+app_env = os.environ.get("APP_ENV", "development").lower().strip()
+is_production = app_env == "production"
+reset_demo_passwords = os.environ.get("RESET_DEMO_PASSWORDS", "false").lower().strip() == "true"
 
 with SessionLocal() as db:
     if not db.query(ModelVersion).first():
@@ -48,6 +58,11 @@ with SessionLocal() as db:
         )
         db.add(mv)
         print("Seeded default active ModelVersion.")
+
+    if is_production:
+        db.commit()
+        print("Skipping demo user seeding in production environment.")
+        raise SystemExit(0)
 
     admin_email = "admin@parakh.com"
     if not db.query(User).filter(User.email == admin_email).first():
@@ -77,9 +92,10 @@ with SessionLocal() as db:
         db.flush()
         print(f"Seeded demo applicant user ({applicant_email}).")
     else:
-        app_user.password_hash = hash_password("Password123!")
-        app_user.is_active = True
-        db.flush()
+        if reset_demo_passwords:
+            app_user.password_hash = hash_password("Password123!")
+            app_user.is_active = True
+            db.flush()
 
     if not db.query(ApplicantProfile).filter(ApplicantProfile.user_id == app_user.id).first():
         profile = ApplicantProfile(
@@ -105,9 +121,10 @@ with SessionLocal() as db:
         db.add(rev_user)
         print(f"Seeded demo reviewer user ({reviewer_email}).")
     else:
-        rev_user.password_hash = hash_password("Password123!")
-        rev_user.is_active = True
-        rev_user.role = UserRole.REVIEWER
+        if reset_demo_passwords:
+            rev_user.password_hash = hash_password("Password123!")
+            rev_user.is_active = True
+            rev_user.role = UserRole.REVIEWER
 
     # Seed Demo Student Applicant: student.demo@credora.example
     from datetime import date
@@ -236,5 +253,11 @@ with SessionLocal() as db:
     db.commit()
 EOF
 
-echo "Starting CREDORA FastAPI Application..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+APP_PORT="${PORT:-8000}"
+WORKERS="${UVICORN_WORKERS:-1}"
+echo "Starting CREDORA FastAPI Application on port $APP_PORT (workers=$WORKERS)..."
+if [ "${APP_ENV:-development}" = "production" ]; then
+    exec uvicorn app.main:app --host 0.0.0.0 --port "$APP_PORT" --workers "$WORKERS" --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+else
+    exec uvicorn app.main:app --host 0.0.0.0 --port "$APP_PORT"
+fi

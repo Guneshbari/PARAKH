@@ -2,7 +2,6 @@
 import assert from 'node:assert';
 import {
   api,
-  ApiError,
   adaptApplication,
   adaptAssessment,
   adaptReviewOutcome,
@@ -280,7 +279,7 @@ async function runReviewerIntegrationTests() {
       if (url.includes('/api/v1/applications/') && url.includes('/status') && method === 'PATCH') {
         const appId = url.split('/applications/')[1].split('/status')[0];
         const parsedUrl = new URL(url, 'http://localhost');
-        const nextStatus = parsedUrl.searchParams.get('status') as any;
+        const nextStatus = parsedUrl.searchParams.get('status') as BackendApplication['status'];
 
         const app = db.applications.find(a => a.id === appId);
         if (!app) {
@@ -467,8 +466,8 @@ async function runReviewerIntegrationTests() {
     try {
       await api.getApplications();
       assert.fail('Should have been rejected with 403');
-    } catch (err: any) {
-      assert.strictEqual(err.status, 403);
+    } catch (err: unknown) {
+      assert.strictEqual((err as { status?: number })?.status, 403);
       console.log('  ✓ APPLICANT forbidden from listing all applications (403)');
     }
 
@@ -480,8 +479,8 @@ async function runReviewerIntegrationTests() {
         notes: 'Illegal review attempt',
       });
       assert.fail('Should have been rejected with 403');
-    } catch (err: any) {
-      assert.strictEqual(err.status, 403);
+    } catch (err: unknown) {
+      assert.strictEqual((err as { status?: number })?.status, 403);
       console.log('  ✓ APPLICANT forbidden from submitting reviews (403)');
     }
 
@@ -489,8 +488,8 @@ async function runReviewerIntegrationTests() {
     try {
       await api.getReviewsByReviewer('usr-reviewer-202');
       assert.fail('Should have been rejected with 403');
-    } catch (err: any) {
-      assert.strictEqual(err.status, 403);
+    } catch (err: unknown) {
+      assert.strictEqual((err as { status?: number })?.status, 403);
       console.log('  ✓ APPLICANT forbidden from inspecting reviewer audit log (403)');
     }
 

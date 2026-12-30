@@ -2,7 +2,6 @@
 import assert from 'node:assert';
 import {
   api,
-  adaptPortfolioAnalytics,
   type BackendPortfolioAnalytics,
   ApiError,
 } from '@parakh/api';
@@ -83,11 +82,11 @@ async function runPhase14CAnalyticsFilterTests() {
 
   function setupMockFetch(responder: (url: string) => Response) {
     interceptedUrls = [];
-    globalThis.fetch = (async (input: RequestInfo | URL) => {
+    globalThis.fetch = async (input: RequestInfo | URL) => {
       const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       interceptedUrls.push(url);
       return responder(url);
-    }) as any;
+    };
   }
 
   try {
@@ -199,7 +198,7 @@ async function runPhase14CAnalyticsFilterTests() {
     try {
       await api.getPortfolioAnalytics({ start_date: '2026-05-20', end_date: '2026-05-10' });
       assert.fail('Expected ApiError to be thrown for 422 response');
-    } catch (err: any) {
+    } catch (err: unknown) {
       assert.ok(err instanceof ApiError, 'Thrown error must be instance of ApiError');
       assert.strictEqual(err.status, 422);
       assert.ok(err.message.includes('start_date must not be after end_date') || JSON.stringify(err.details).includes('start_date must not be after end_date'));

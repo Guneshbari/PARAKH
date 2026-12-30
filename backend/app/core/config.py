@@ -75,11 +75,20 @@ class Settings(BaseSettings):
     DATABASE_URL: str = (
         "postgresql+psycopg://parakh:parakh_password@localhost:5432/parakh"
     )
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
 
     # Security & JWT
     SECRET_KEY: str = "parakh-super-secret-key-change-in-production-0987654321"
     JWT_ALGORITHM: str = "HS256"
     ACCESS_TOKEN_EXPIRE_MINUTES: int = 1440  # 24 hours
+    CORS_ORIGINS: str = (
+        "http://localhost:3000,http://127.0.0.1:3000,"
+        "http://localhost:3001,http://127.0.0.1:3001"
+    )
+    ENABLE_API_DOCS: Optional[bool] = None
     # Assessment Engine Selection ("mock" or "ml")
     ASSESSMENT_ENGINE: str = "mock"
 
@@ -87,13 +96,24 @@ class Settings(BaseSettings):
     MAX_LIQUIDITY_EVIDENCE_AGE_DAYS: int = 90
 
     # ML Inference Pipeline Configuration
+    ML_MODEL_PATH: Optional[str] = None
     ML_MANIFEST_PATH: Optional[str] = None
     ML_DATASET_PATH: Optional[str] = None
     ML_PREPROCESSOR_PATH: Optional[str] = None
 
+    def get_cors_origins(self) -> list[str]:
+        """Parse comma-separated CORS_ORIGINS into a clean list."""
+        return [o.strip() for o in self.CORS_ORIGINS.split(",") if o.strip()]
+
     @model_validator(mode="after")
     def validate_production_secrets(self) -> "Settings":
+        if self.JWT_ALGORITHM != "HS256":
+            raise ValueError("JWT_ALGORITHM must be 'HS256'.")
+
         if self.APP_ENV.lower().strip() == "production":
+            if self.DEBUG:
+                raise ValueError("In production (APP_ENV=production), DEBUG must be False.")
+
             key = (self.SECRET_KEY or "").strip()
             if _is_weak_secret(key):
                 raise ValueError(
@@ -106,12 +126,30 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must be explicitly configured."
                 )
+            if db_url.lower().startswith("sqlite"):
+                raise ValueError(
+                    "In production (APP_ENV=production), DATABASE_URL must not use SQLite."
+                )
+            if db_url.startswith("postgres://"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgres://") :]
+            elif db_url.startswith("postgresql://"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
+            self.DATABASE_URL = db_url
             if any(marker in db_url for marker in _INSECURE_PROD_DB_MARKERS):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must not use "
                     "development/default database credentials or localhost defaults."
                 )
+
+            if "*" in self.get_cors_origins():
+                raise ValueError(
+                    "In production (APP_ENV=production), CORS_ORIGINS must not contain '*'."
+                )
         return self
+
+    # Storage & Uploads
+    UPLOAD_DIR: str = "/data/documents"
+    MAX_UPLOAD_SIZE_BYTES: int = 10 * 1024 * 1024  # 10 MB
 
 
 settings = Settings()
