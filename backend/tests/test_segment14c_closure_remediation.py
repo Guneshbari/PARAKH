@@ -163,8 +163,8 @@ def test_st07_student_access_denied_persists_audit_log_in_postgres() -> None:
                 id=sp_id,
                 applicant_profile_id=ap_id,
                 institution_name="ST-07 Verification Institute",
-                course="Computer Science",
-                year_of_study=3,
+                course_or_programme="Computer Science",
+                academic_year=3,
             )
             db.add_all([owner, intruder, reviewer, ap, sp])
             db.commit()
