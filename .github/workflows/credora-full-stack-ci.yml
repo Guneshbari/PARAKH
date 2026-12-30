@@ -53,6 +53,7 @@ jobs:
             tests/test_segment05_ml_pipeline.py \
             tests/test_segment09_deployment.py \
             tests/test_segment14a_deployment_readiness.py \
+            tests/test_segment14c_closure_remediation.py \
             tests/test_services.py \
             tests/test_student_workflow.py \
             -v --tb=short --junitxml=test-results/backend-unit.xml
@@ -171,6 +172,7 @@ jobs:
             tests/test_consent_privacy.py \
             tests/test_document_requests.py \
             tests/test_segment13_postgresql_verification.py \
+            tests/test_segment14c_closure_remediation.py \
             -v --tb=short --junitxml=test-results/postgres-integration.xml
       - name: Upload PostgreSQL JUnit results
         if: always()

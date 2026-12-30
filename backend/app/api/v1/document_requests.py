@@ -24,6 +24,21 @@ from app.services.document_request import DocumentRequestService
 
 router = APIRouter(tags=["document-requests"])
 
+from pathlib import PurePosixPath
+from urllib.parse import quote
+
+
+def _sanitize_content_disposition_filename(raw_filename: Optional[str]) -> tuple[str, Optional[str]]:
+    """Return (ascii_fallback, rfc5987_utf8_encoded_or_none) safe against CRLF/path traversal."""
+    normalized = (raw_filename or "document").replace("\\", "/")
+    leaf = PurePosixPath(normalized).name
+    cleaned = re.sub(r'[\r\n"\\/:*?<>|\x00-\x1f\x7f]', "_", leaf).strip().strip(".")
+    if not cleaned:
+        cleaned = "document"
+    ascii_fallback = cleaned.encode("ascii", "ignore").decode("ascii").strip().strip(".") or "document"
+    utf8_encoded = quote(cleaned, safe="") if cleaned != ascii_fallback else None
+    return ascii_fallback, utf8_encoded
+
 
 @router.post(
     "/applications/{application_id}/document-requests",
@@ -216,11 +231,11 @@ def get_submitted_document_file(
     )
     media_type = submitted_doc.mime_type or "application/octet-stream"
     disposition = "attachment" if (download or submitted_doc.file_type in ("XLS", "XLSX")) else "inline"
-    raw_filename = submitted_doc.original_filename or "document"
-    safe_filename = re.sub(r'[\r\n"\\/:*?<>|\x00-\x1f\x7f]', "_", raw_filename).strip() or "document"
-    headers = {
-        "Content-Disposition": f'{disposition}; filename="{safe_filename}"'
-    }
+    safe_filename, utf8_filename = _sanitize_content_disposition_filename(submitted_doc.original_filename)
+    cd_value = f'{disposition}; filename="{safe_filename}"'
+    if utf8_filename:
+        cd_value += f"; filename*=UTF-8''{utf8_filename}"
+    headers = {"Content-Disposition": cd_value}
     return FileResponse(
         path=file_path,
         media_type=media_type,

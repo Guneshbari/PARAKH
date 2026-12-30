@@ -96,6 +96,7 @@ class Settings(BaseSettings):
     MAX_LIQUIDITY_EVIDENCE_AGE_DAYS: int = 90
 
     # ML Inference Pipeline Configuration
+    ML_MODEL_PATH: Optional[str] = None
     ML_MANIFEST_PATH: Optional[str] = None
     ML_DATASET_PATH: Optional[str] = None
     ML_PREPROCESSOR_PATH: Optional[str] = None

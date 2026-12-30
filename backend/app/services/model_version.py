@@ -580,7 +580,7 @@ class ModelVersionService:
         if self.audit_service:
             try:
                 self.audit_service.record_event(
-                    action=AuditAction.MODEL_FAIRNESS_EVALUATED,
+                    action=AuditAction.MODEL_SHAP_COMPUTED,
                     entity_type="ModelVersion",
                     entity_id=getattr(mv, "id", None),
                     user_id=getattr(actor, "id", None),
