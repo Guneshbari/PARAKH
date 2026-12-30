@@ -69,6 +69,29 @@ def get_application_document_requests(
 
 
 @router.get(
+    "/applications/{application_id}/document-requests/pending-check",
+    response_model=dict,
+    status_code=status.HTTP_200_OK,
+    summary="Check Unresolved Document Requests",
+    description="Check whether an application has unresolved document verification requests.",
+)
+def check_pending_document_requests(
+    application_id: UUID,
+    current_user: User = Depends(get_current_active_user),
+    doc_service: DocumentRequestService = Depends(get_document_request_service),
+) -> dict:
+    """Check if application has unresolved document requests."""
+    check_application_ownership(
+        doc_service.db,
+        application_id,
+        current_user,
+        allow_reviewers=True,
+    )
+    has_pending = doc_service.has_pending_document_requests(application_id)
+    return {"has_pending": has_pending}
+
+
+@router.get(
     "/applications/{application_id}/document-requests/{request_id}",
     response_model=DocumentRequestResponse,
     status_code=status.HTTP_200_OK,
@@ -254,28 +277,5 @@ def create_replacement_document_request(
         notes=notes,
     )
     return DocumentRequestResponse.model_validate(new_doc_req)
-
-
-@router.get(
-    "/applications/{application_id}/document-requests/pending-check",
-    response_model=dict,
-    status_code=status.HTTP_200_OK,
-    summary="Check Unresolved Document Requests",
-    description="Check whether an application has unresolved document verification requests.",
-)
-def check_pending_document_requests(
-    application_id: UUID,
-    current_user: User = Depends(get_current_active_user),
-    doc_service: DocumentRequestService = Depends(get_document_request_service),
-) -> dict:
-    """Check if application has unresolved document requests."""
-    check_application_ownership(
-        doc_service.db,
-        application_id,
-        current_user,
-        app_repo=doc_service.app_repo,
-    )
-    has_pending = doc_service.has_pending_document_requests(application_id)
-    return {"has_pending": has_pending}
 
 

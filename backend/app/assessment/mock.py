@@ -197,6 +197,7 @@ class MockAssessmentEngine(AssessmentEngine):
             ],
             explanation={
                 "insufficient_evidence": True,
+                "is_insufficient_evidence": True,
                 "reason": "At least two independent financial/platform signal categories are required.",
                 "engine_note": "Cold-start or sparse profile evaluation.",
             },

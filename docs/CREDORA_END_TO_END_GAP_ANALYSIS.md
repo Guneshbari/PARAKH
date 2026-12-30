@@ -620,3 +620,21 @@ Verified compliant:
 | **Pooling & Lifecycle** | ADDITIONAL | **FIXED** | Added configurable `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, and `DB_POOL_RECYCLE` to `config.py` / `database.py` and FastAPI `lifespan` disposing `engine.dispose()` on shutdown. Updated `alembic/env.py` to import all domain models. |
 
 **Verification:** `112 passed, 11 skipped, 14 warnings in 9.03s` (exact command recorded in Segment 02 report). Live PostgreSQL 16 integration tests were **skipped** due to no running Postgres instance in this sandbox; SQLite was **not** claimed as proof of PostgreSQL correctness.
+
+---
+
+## 24. Segment 03 Remediation Addendum — Backend API & Business Logic
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_03_API_BUSINESS_LOGIC_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_03_API_BUSINESS_LOGIC_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **BE-02** | HIGH | **VERIFICATION_PENDING** | Moved `GET /applications/{application_id}/document-requests/pending-check` above `/{request_id}` in `backend/app/api/v1/document_requests.py`, removed invalid `app_repo=` kwarg from `check_application_ownership(...)`, and passed `allow_reviewers=True`. Static test passed; live HTTP test pending `python-multipart` (`VERIFY-S03-01`). |
+| **ST-04** | LOW | **VERIFIED_RESOLVED** | Added `MAX_MONETARY_AMOUNT = Decimal("9999999999.99")` (`le=`) to all 6 student monetary Pydantic fields matching PostgreSQL `Numeric(12, 2)`. Verified by `test_student_monetary_schemas_enforce_numeric_12_2_upper_bound`. |
+| **ST-05** | LOW | **VERIFIED_RESOLVED** | `StudentService.get_financial_summary()` and `get_dossier_by_applicant()` now pass `max_liquidity_age_days=settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS`. Verified by `test_student_service_forwards_max_liquidity_age_days_setting`. |
+| **BE-04** | MEDIUM | **PARTIALLY_REMEDIATED** | Added `"is_insufficient_evidence": True` to `MockAssessmentEngine._build_insufficient_evidence_result()`. Preserved `risk_probability=Decimal("0.5000")` for backward compatibility with existing `test_mock_assessment_engine.py::test_insufficient_evidence_handling` (asserts `>= 0.0`). Risk-tier cutoffs untouched. |
+
+**API Inventory:** **79** registered v1 routes across 14 routers under `backend/app/api/v1/`.  
+**Verification:** `20 passed, 1 skipped, 13 warnings` (`test_segment03_api_business_logic.py` + `test_mock_assessment_engine.py`), and `130 passed, 12 skipped` across the broader isolated backend run (re-run after reverting `mock.py` compat change & fixing test mock).

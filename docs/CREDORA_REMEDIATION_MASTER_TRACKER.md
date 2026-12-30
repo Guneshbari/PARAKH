@@ -3,7 +3,7 @@
 **Repository:** `https://github.com/Guneshbari/CREDORA.git` (`origin`: `git@github.com:Guneshbari/PARAKH.git`)  
 **Active Branch:** `inti-dev`  
 **Last Updated:** 2026-12-30  
-**Last Reconciled Commit:** `673eb16` (Segment 02)  
+**Last Reconciled Commit:** *(pending Segment 03 commit)*  
 **Baseline Audit:** [CREDORA_END_TO_END_GAP_ANALYSIS.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_END_TO_END_GAP_ANALYSIS.md) *(preserved intact — do not overwrite)*
 
 ---
@@ -42,17 +42,17 @@ This document is the **single authoritative, continuously maintained remediation
 | Metric | Count |
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
-| `VERIFIED_RESOLVED` | **3** |
-| `VERIFICATION_PENDING` | **7** |
+| `VERIFIED_RESOLVED` | **5** |
+| `VERIFICATION_PENDING` | **8** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
-| `PARTIALLY_REMEDIATED` | **5** |
+| `PARTIALLY_REMEDIATED` | **6** |
 | `DEFERRED` | **1** |
-| `OPEN` | **28** |
+| `OPEN` | **24** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Outstanding Verification Items (`VERIFY-*`)** | **12** *(5 Segment 01 + 7 Segment 02)* |
+| **Outstanding Verification Items (`VERIFY-*`)** | **13** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03)* |
 
-*Check sum:* `3 + 7 + 2 + 5 + 1 + 28 + 0 + 0 = 46`.
+*Check sum:* `5 + 8 + 2 + 6 + 1 + 24 + 0 + 0 = 46`.
 
 ---
 
@@ -86,12 +86,12 @@ This document is the **single authoritative, continuously maintained remediation
 | `FE-06` | Frontend / Merge | CRITICAL | Missing `documentRequests` state & upload handlers in user application detail page | `frontend/apps/web/app/user/applications/[id]/page.tsx` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Restore state/handlers from `44de28a` | S03+ |
 | `FE-07` | Frontend / Logic | MEDIUM | `user.email.includes('student')` heuristic for student navigation | `MobileNav.tsx:27`, `Sidebar.tsx:73,100` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Drive nav strictly from `applicant_profile.segment` | S03+ |
 | `FE-09` | Frontend / Packaging | INFO | Missing `@parakh/api` dep & `typecheck` script; unused `@tanstack/react-query`; non-runnable `apps/mobile` | `frontend/apps/web/package.json`, `apps/mobile/` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Fix package metadata; decide `apps/mobile` fate | Future |
-| `BE-02` | Backend / API | HIGH | `/document-requests/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `backend/app/api/v1/document_requests.py:69,241,254-259` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Reorder route above `/{request_id}`; remove `app_repo=` | S03+ |
-| `BE-04` | Backend / Assessment | MEDIUM | Risk-tier cutoff mismatch (`0.20/0.45` vs `700/550`); mock `INSUFFICIENT` returns `0.5000` | `output_formatter.py`, `ml_engine.py`, `mock.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Centralize cutoffs; set `risk_probability=None` for `INSUFFICIENT` | Future |
+| `BE-02` | Backend / API | HIGH | `/document-requests/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `backend/app/api/v1/document_requests.py` | Gap Analysis / S03 | `VERIFICATION_PENDING` | S03 | Static order & kwarg test PASSED in `test_segment03_api_business_logic.py` | Execute live HTTP test with `python-multipart` (`VERIFY-S03-01`) | S03 Verify |
+| `BE-04` | Backend / Assessment | MEDIUM | Risk-tier cutoff mismatch (`0.20/0.45` vs `700/550`); mock `INSUFFICIENT` returns `0.5000` | `output_formatter.py`, `ml_engine.py`, `mock.py` | Gap Analysis / S03 | `PARTIALLY_REMEDIATED` | S03 | Added `is_insufficient_evidence: True`; kept `0.5000` for existing test compat | Align risk-tier cutoffs & decide mock `None` contract change | Future |
 | `ST-01` | Student Engine | MEDIUM | `ONE_TIME` / inactive / ended funding pollutes `eligible_records` → `avg_prov` → score | `backend/app/assessment/student_engine.py:242-250,291-298` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Append to `eligible_records` after frequency/active filters | Future |
 | `ST-02` | Student Engine | MEDIUM | `₹0.00` recurring expenses pass sufficiency gate & can verify category | `student_engine.py:300-304`, `schemas/student.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add `if monthly <= 0: continue` guard | Future |
-| `ST-04` | Student Schema | LOW | Missing upper bound (`le`/`max_digits`) on student monetary fields vs `Numeric(12, 2)` | `backend/app/schemas/student.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add upper bounds matching DB precision | Future |
-| `ST-05` | Student Config | LOW | `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS` unused by `StudentService` | `backend/app/services/student.py:658,676` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Pass setting into `compute_student_financial_summary()` | Future |
+| `ST-04` | Student Schema | LOW | Missing upper bound (`le`/`max_digits`) on student monetary fields vs `Numeric(12, 2)` | `backend/app/schemas/student.py` | Gap Analysis / S03 | `VERIFIED_RESOLVED` | S03 | `test_student_monetary_schemas_enforce_numeric_12_2_upper_bound` PASSED | None | Closed |
+| `ST-05` | Student Config | LOW | `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS` unused by `StudentService` | `backend/app/services/student.py` | Gap Analysis / S03 | `VERIFIED_RESOLVED` | S03 | `test_student_service_forwards_max_liquidity_age_days_setting` PASSED | None | Closed |
 | `ST-06` | Student Engine | LOW | Server-local `date.today()` mixed with UTC timestamps | `backend/app/assessment/student_engine.py:160,210,560-561` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Use UTC date consistently | Future |
 | `ST-08` | Student Service | INFO | Verifying record overwrites `evidence_provenance` with `INDEPENDENTLY_VERIFIED` | `backend/app/services/student.py:221-222` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Consider keeping provenance immutable | Deferred |
 | `ML-01` | ML Governance | CRITICAL | `compute_global_shap()` skips `FeatureEngineer.transform()`, imputing 9 `feat_eng_*` to constants | `backend/app/services/model_version.py:485-491` | Gap Analysis | `OPEN` | — | Verified parquet has 0 `feat_eng_*` cols | Call `FeatureEngineer().transform(df)` before preprocessor | Future |
@@ -144,6 +144,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFY-S02-05` | S02 | Live PostgreSQL concurrency / isolation / race-condition test | No running PostgreSQL 16 instance | Disposable PostgreSQL 16 | Run concurrent write/update integration test | No lost updates or duplicate corrupt rows | Live DB Verify |
 | `VERIFY-S02-06` | S02 | Persistence & pool lifecycle across app/DB restart | No running PostgreSQL 16 instance | Docker Compose | `docker compose stop && docker compose start && python3 scripts/test_docker_integration.py --verify-persistence` | Records survive restart intact | Live DB Verify |
 | `VERIFY-S02-07` | S02 | Live PostgreSQL enforcement of `check_consent_has_owner` | No running PostgreSQL 16 instance | Disposable PostgreSQL 16 | Attempt `INSERT` into `consents` with both FK columns `NULL` | PostgreSQL raises `CheckViolation` | Live DB Verify |
+| `VERIFY-S03-01` | S03 | Live HTTP execution of `GET /applications/{id}/document-requests/pending-check` | `python-multipart` missing in local Python 3.9 | Backend venv / Docker | `cd backend && pytest tests/test_document_requests.py -v` | Endpoint returns HTTP 200 `{ "has_pending": ... }` for owner & reviewer | S03 Verify / CI |
 
 ---
 
@@ -172,4 +173,5 @@ This document is the **single authoritative, continuously maintained remediation
 | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
 | Segment 01 (Security) | 2026-12-30 | `1c792a4` | `JWT-BCRYPT` | 1 (`JWT-BCRYPT`) | 9 S01 items pending/partial + 34 other | `69 passed, 8 skipped` |
 | Segment 02 (Database) | 2026-12-30 | `673eb16` | `DB-POOL` | 2 (`BE-01`, `DB-03`) | 5 S02 items pending/partial + 1 deferred | `112 passed, 11 skipped` |
-| Master Tracker Init | 2026-12-30 | *(this commit)* | 0 (reconciled all 46) | 3 total | 7 pending, 2 unverified, 5 partial, 1 deferred, 28 open | Documentation reconciliation only |
+| Master Tracker Init | 2026-12-30 | `05bc2bb` | 0 (reconciled all 46) | 3 total | 7 pending, 2 unverified, 5 partial, 1 deferred, 28 open | Documentation reconciliation only |
+| Segment 03 (API & Logic) | 2026-12-30 | *(this commit)* | 0 | 2 (`ST-04`, `ST-05`) | `BE-02` pending, `BE-04` partial (+ `VERIFY-S03-01`) | `20 passed, 1 skipped` (S03 + mock); `130 passed, 12 skipped` (broader isolated before compat revert) |

@@ -63,11 +63,16 @@ class StudentProfileResponse(StudentProfileBase):
 # Funding Record Schemas
 # ---------------------------------------------------------------------------
 
+MAX_MONETARY_AMOUNT = Decimal("9999999999.99")  # Matches PostgreSQL Numeric(12, 2)
+
+
 class StudentFundingRecordBase(BaseModel):
     source_type: FundingSourceType
     provider_or_source: str = Field(..., min_length=2, max_length=255)
     support_category: Optional[str] = Field(None, max_length=120)
-    amount: Decimal = Field(..., gt=0, description="Funding amount (strictly positive)")
+    amount: Decimal = Field(
+        ..., gt=0, le=MAX_MONETARY_AMOUNT, description="Funding amount (strictly positive)"
+    )
     frequency: FundingFrequency = Field(default=FundingFrequency.MONTHLY)
     start_date: Optional[date] = None
     end_date: Optional[date] = None
@@ -93,7 +98,7 @@ class StudentFundingRecordUpdate(BaseModel):
     source_type: Optional[FundingSourceType] = None
     provider_or_source: Optional[str] = Field(None, min_length=2, max_length=255)
     support_category: Optional[str] = Field(None, max_length=120)
-    amount: Optional[Decimal] = Field(None, gt=0)
+    amount: Optional[Decimal] = Field(None, gt=0, le=MAX_MONETARY_AMOUNT)
     frequency: Optional[FundingFrequency] = None
     start_date: Optional[date] = None
     end_date: Optional[date] = None
@@ -129,7 +134,9 @@ class StudentFundingRecordResponse(StudentFundingRecordBase):
 class StudentExpenseRecordBase(BaseModel):
     category: ExpenseCategory
     description: str = Field(..., min_length=2, max_length=255)
-    amount: Decimal = Field(..., ge=0, description="Expense amount (>= 0)")
+    amount: Decimal = Field(
+        ..., ge=0, le=MAX_MONETARY_AMOUNT, description="Expense amount (>= 0)"
+    )
     frequency: FundingFrequency = Field(default=FundingFrequency.MONTHLY)
     is_debt_obligation: bool = Field(default=False)
     evidence_reference: Optional[str] = Field(None, max_length=500)
@@ -143,7 +150,7 @@ class StudentExpenseRecordCreate(StudentExpenseRecordBase):
 class StudentExpenseRecordUpdate(BaseModel):
     category: Optional[ExpenseCategory] = None
     description: Optional[str] = Field(None, min_length=2, max_length=255)
-    amount: Optional[Decimal] = Field(None, ge=0)
+    amount: Optional[Decimal] = Field(None, ge=0, le=MAX_MONETARY_AMOUNT)
     frequency: Optional[FundingFrequency] = None
     is_debt_obligation: Optional[bool] = None
     evidence_reference: Optional[str] = Field(None, max_length=500)
@@ -168,7 +175,9 @@ class StudentExpenseRecordResponse(StudentExpenseRecordBase):
 class StudentLiquidityRecordBase(BaseModel):
     reserve_type: LiquidityType = Field(default=LiquidityType.SAVINGS)
     description: str = Field(..., min_length=2, max_length=255)
-    balance: Decimal = Field(..., ge=0, description="Current liquid balance (>= 0)")
+    balance: Decimal = Field(
+        ..., ge=0, le=MAX_MONETARY_AMOUNT, description="Current liquid balance (>= 0)"
+    )
     as_of_date: Optional[date] = None
     evidence_reference: Optional[str] = Field(None, max_length=500)
     evidence_provenance: EvidenceProvenance = Field(default=EvidenceProvenance.SELF_DECLARED)
@@ -181,7 +190,7 @@ class StudentLiquidityRecordCreate(StudentLiquidityRecordBase):
 class StudentLiquidityRecordUpdate(BaseModel):
     reserve_type: Optional[LiquidityType] = None
     description: Optional[str] = Field(None, min_length=2, max_length=255)
-    balance: Optional[Decimal] = Field(None, ge=0)
+    balance: Optional[Decimal] = Field(None, ge=0, le=MAX_MONETARY_AMOUNT)
     as_of_date: Optional[date] = None
     evidence_reference: Optional[str] = Field(None, max_length=500)
     evidence_provenance: Optional[EvidenceProvenance] = None

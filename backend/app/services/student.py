@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.assessment.student_engine import compute_student_financial_summary
 from app.core.audit_events import AuditAction, AuditOutcome
+from app.core.config import settings
 from app.models.applicant import ApplicantProfile, ApplicantSegment
 from app.models.student import (
     EvidenceProvenance,
@@ -656,7 +657,13 @@ class StudentService:
         funding = self.list_funding_records(sp.id)
         expenses = self.list_expense_records(sp.id)
         liquidity = self.list_liquidity_records(sp.id)
-        raw = compute_student_financial_summary(sp, funding, expenses, liquidity)
+        raw = compute_student_financial_summary(
+            sp,
+            funding,
+            expenses,
+            liquidity,
+            max_liquidity_age_days=settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
+        )
         raw.pop("funding_continuity_score", None)
         return StudentFinancialSummary(**raw)
 
@@ -674,7 +681,13 @@ class StudentService:
         funding = self.list_funding_records(sp.id)
         expenses = self.list_expense_records(sp.id)
         liquidity = self.list_liquidity_records(sp.id)
-        summary_raw = compute_student_financial_summary(sp, funding, expenses, liquidity)
+        summary_raw = compute_student_financial_summary(
+            sp,
+            funding,
+            expenses,
+            liquidity,
+            max_liquidity_age_days=settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
+        )
         summary_raw.pop("funding_continuity_score", None)
 
         f_resp = [StudentFundingRecordResponse.model_validate(r) for r in funding]
