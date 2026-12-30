@@ -27,8 +27,13 @@ print("Timed out waiting for PostgreSQL database.")
 sys.exit(1)
 EOF
 
-echo "Executing Alembic schema migrations..."
-alembic upgrade head
+RUN_MIGRATIONS="${RUN_MIGRATIONS_ON_STARTUP:-true}"
+if [ "$RUN_MIGRATIONS" = "true" ]; then
+    echo "Executing Alembic schema migrations..."
+    alembic upgrade head
+else
+    echo "Skipping startup Alembic migrations (RUN_MIGRATIONS_ON_STARTUP=$RUN_MIGRATIONS)."
+fi
 
 echo "Verifying default active model version..."
 python - << 'EOF'
@@ -248,5 +253,11 @@ with SessionLocal() as db:
     db.commit()
 EOF
 
-echo "Starting CREDORA FastAPI Application..."
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+APP_PORT="${PORT:-8000}"
+WORKERS="${UVICORN_WORKERS:-1}"
+echo "Starting CREDORA FastAPI Application on port $APP_PORT (workers=$WORKERS)..."
+if [ "${APP_ENV:-development}" = "production" ]; then
+    exec uvicorn app.main:app --host 0.0.0.0 --port "$APP_PORT" --workers "$WORKERS" --proxy-headers --forwarded-allow-ips="${FORWARDED_ALLOW_IPS:-127.0.0.1}"
+else
+    exec uvicorn app.main:app --host 0.0.0.0 --port "$APP_PORT"
+fi

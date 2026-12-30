@@ -129,6 +129,11 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must not use SQLite."
                 )
+            if db_url.startswith("postgres://"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgres://") :]
+            elif db_url.startswith("postgresql://"):
+                db_url = "postgresql+psycopg://" + db_url[len("postgresql://") :]
+            self.DATABASE_URL = db_url
             if any(marker in db_url for marker in _INSECURE_PROD_DB_MARKERS):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must not use "

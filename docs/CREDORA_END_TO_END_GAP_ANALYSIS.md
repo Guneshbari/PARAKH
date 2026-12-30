@@ -851,3 +851,11 @@ All 7 jobs in `CREDORA Full-Stack CI` passed on commit `6ad1c08`, including `aut
 - **Report:** [CREDORA_SEGMENT_13_DATABASE_INTEGRITY_VERIFICATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_SEGMENT_13_DATABASE_INTEGRITY_VERIFICATION_REPORT.md)
 
 Closed `VERIFY-S02-04` (live Alembic upgrades from `e7f5b0c34d16` and `f1a2b3c4d5e6` to `b2c3d4e5f6a7` with data preservation), `VERIFY-S02-05` (multi-connection PostgreSQL 16 concurrency with `threading.Barrier`, `SELECT ... FOR UPDATE`, and `IntegrityError` rollback), and `VERIFY-S02-06` (Docker Compose `backend` + `postgres` restart persistence on persistent volume `postgres_data`), promoting `DB-POOL` to `VERIFIED_RESOLVED`. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain preserved.
+
+---
+
+## 39. Segment 14A Addendum — Production Backend Deployment Readiness & Blueprint
+
+**Report:** [CREDORA_SEGMENT_14A_BACKEND_DEPLOYMENT_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_SEGMENT_14A_BACKEND_DEPLOYMENT_REPORT.md)
+
+Hardened `backend/app/core/config.py` (normalizing `postgres://` and `postgresql://` to `postgresql+psycopg://` for managed PG providers) and `backend/docker-entrypoint.sh` (`RUN_MIGRATIONS_ON_STARTUP` toggle for controlled pre-deploy migrations + dynamic `$PORT` and `--proxy-headers` in production). Added [render.yaml](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/render.yaml), [backend/.env.production.example](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/backend/.env.production.example), and `backend/tests/test_segment14a_deployment_readiness.py`. Actual cloud deployment was not executed because no hosting provider credentials are present in this environment; `OPS-03` (`PARTIALLY_REMEDIATED`) and `VERIFY-S09-02` (`EXTERNALLY_BLOCKED`) remain unchanged pending Segment 14B.
