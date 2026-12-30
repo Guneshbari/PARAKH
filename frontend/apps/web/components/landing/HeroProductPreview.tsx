@@ -183,7 +183,7 @@ export function HeroProductPreview() {
                     <Sparkles className="size-3" />
                   </div>
                   <span className="text-[11px] font-extrabold tracking-tight font-mono text-[#0F172A] dark:text-foreground">
-                    PARAKH
+                    CREDORA
                   </span>
                 </div>
                 <button

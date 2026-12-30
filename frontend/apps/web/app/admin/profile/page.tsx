@@ -19,7 +19,6 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageTransition } from '@/components/motion/PageTransition';
-import { canonicalDemoData } from '@/lib/demo/canonicalDemoData';
 import { useAuth } from '@/components/auth/AuthContext';
 import { api } from '@parakh/api';
 
@@ -28,7 +27,7 @@ export default function AdminProfilePage() {
   const [alertQueue, setAlertQueue] = useState(true);
   const [alertMonsoon, setAlertMonsoon] = useState(true);
   const [alertFairness, setAlertFairness] = useState(true);
-  const [completedReviewsCount, setCompletedReviewsCount] = useState<number>(218);
+  const [completedReviewsCount, setCompletedReviewsCount] = useState<number>(0);
 
   useEffect(() => {
     let isMounted = true;
@@ -67,8 +66,8 @@ export default function AdminProfilePage() {
         name: officerName,
         role: `${officerRole} — Alternative Credit Officer`,
         desk: 'Station 04 — Informal & Gig Economy Credit Desk',
-        institution: 'PARAKH Partner Lending Consortium',
-        certification: 'RBI Fair Practice Code & Statutory Algorithmic Audit Certified',
+        institution: 'CREDORA Partner Lending Consortium',
+        auditFramework: 'RBI Fair Practice Code & Algorithmic Audit Guidelines',
       },
       authorityLimits: {
         singleApplicationCap: 200000,
@@ -89,7 +88,7 @@ export default function AdminProfilePage() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `PARAKH_Reviewer_Audit_Ledger_${officerId}.json`;
+    a.download = `CREDORA_Reviewer_Audit_Ledger_${officerId}.json`;
     a.click();
     URL.revokeObjectURL(url);
   };
@@ -159,7 +158,7 @@ export default function AdminProfilePage() {
             <div className="flex flex-wrap items-center gap-3 text-xs sm:text-sm text-foreground-secondary pt-0.5">
               <span className="flex items-center gap-1">
                 <Building2 className="size-3.5 opacity-70" />
-                PARAKH Partner Lending Consortium
+                CREDORA Partner Lending Consortium
               </span>
               <span>•</span>
               <span className="flex items-center gap-1">
@@ -224,11 +223,11 @@ export default function AdminProfilePage() {
           </div>
 
           <div className="p-4 rounded-2xl bg-surface-highlight/30 border border-border space-y-1.5">
-            <span className="text-xs sm:text-sm text-foreground-secondary block">Fair Lending Certification</span>
+            <span className="text-xs sm:text-sm text-foreground-secondary block">Fair Lending Protocol</span>
             <span className="text-sm sm:text-base font-semibold text-foreground flex items-center gap-1.5">
               <CheckCircle2 className="size-3.5 text-foreground" /> Validated
             </span>
-            <span className="text-xs text-foreground-secondary block">Annual Audit Certified</span>
+            <span className="text-xs text-foreground-secondary block">Annual Review Protocol</span>
           </div>
         </div>
       </Card>
@@ -251,10 +250,10 @@ export default function AdminProfilePage() {
           <div className="flex items-start justify-between gap-4 p-3.5 rounded-2xl bg-surface-highlight/30 border border-border">
             <div className="space-y-0.5">
               <span className="text-sm font-semibold text-foreground block">
-                {canonicalDemoData.alerts.operational[0].title}
+                High Volatility Surge Queue
               </span>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                {canonicalDemoData.alerts.operational[0].description}
+                Triggered when an application exhibits an income coefficient of variation above 0.35 requiring discretionary risk evaluation.
               </p>
             </div>
             <button
@@ -275,10 +274,10 @@ export default function AdminProfilePage() {
           <div className="flex items-start justify-between gap-4 p-3.5 rounded-2xl bg-surface-highlight/30 border border-border">
             <div className="space-y-0.5">
               <span className="text-sm font-semibold text-foreground block">
-                {canonicalDemoData.alerts.operational[1].title}
+                Monsoon Disruption Escrow Triggers
               </span>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                {canonicalDemoData.alerts.operational[1].description}
+                Special alerts during regional seasonal downturns to verify cashflow rebound against historical norms.
               </p>
             </div>
             <button
@@ -299,10 +298,10 @@ export default function AdminProfilePage() {
           <div className="flex items-start justify-between gap-4 p-3.5 rounded-2xl bg-surface-highlight/30 border border-border">
             <div className="space-y-0.5">
               <span className="text-sm font-semibold text-foreground block">
-                {canonicalDemoData.alerts.operational[2].title}
+                Algorithmic Demographic Parity Drift Alerts
               </span>
               <p className="text-xs sm:text-sm text-foreground-secondary">
-                {canonicalDemoData.alerts.operational[2].description}
+                Automatic escalation if Fairlearn demographic parity ratio falls below 0.80 across any gig cohort.
               </p>
             </div>
             <button
@@ -372,7 +371,7 @@ export default function AdminProfilePage() {
             Human Credit Reviewer Accountability Declaration
           </span>
           <p>
-            Credit Reviewers certified on the PARAKH platform operate under mandatory human-in-the-loop governance. Algorithmic outputs serve as alternative evidence aids and do not substitute for certified fiduciary underwriting reviews.
+            Credit Reviewers certified on the CREDORA platform operate under mandatory human-in-the-loop governance. Algorithmic outputs serve as alternative evidence aids and do not substitute for certified fiduciary underwriting reviews.
           </p>
         </div>
       </div>

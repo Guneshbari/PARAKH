@@ -1,25 +1,32 @@
 """Assessment service for credit evaluation outcomes and provenance."""
+import logging
 import uuid
 from decimal import Decimal
 from typing import Any, Dict, List, Optional, Union
 from sqlalchemy.orm import Session
 from app.assessment.base import AssessmentEngine
 from app.assessment.exceptions import AssessmentEngineError, AssessmentOutputError
-from app.assessment.pipeline import FeaturePipeline, PassthroughFeaturePipeline
+from app.assessment.pipeline import (
+    FeaturePipeline,
+    TelemetryFeaturePipeline,
+)
 from app.assessment.schemas import AssessmentInput, AssessmentResult
 from app.core.audit_events import AuditAction, AuditOutcome
-from app.models.assessment import CreditAssessment
+from app.models.assessment import CreditAssessment, RiskLevel
 from app.repositories.application import ApplicationRepository
 from app.repositories.assessment import AssessmentRepository
 from app.repositories.financial_signal import FinancialSignalRepository
 from app.repositories.model_version import ModelVersionRepository
 from app.schemas.assessment import CreditAssessmentCreate
 from app.services.audit import AuditService
+from app.services.operational_alert import OperationalAlertService
 from app.services.exceptions import (
     ConsentRequiredError,
     EntityNotFoundError,
     ValidationError,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _extract_dict(obj: Union[Any, Dict[str, Any]]) -> Dict[str, Any]:
@@ -45,6 +52,7 @@ class AssessmentService:
         audit_service: Optional[AuditService] = None,
         consent_service: Optional[Any] = None,
         feature_pipeline: Optional[FeaturePipeline] = None,
+        alert_service: Optional[OperationalAlertService] = None,
     ) -> None:
         """Initialize AssessmentService with required repositories, optional engine, audit service, and feature pipeline."""
         self.db = db
@@ -55,7 +63,8 @@ class AssessmentService:
         self.engine = engine
         self.audit_service = audit_service or AuditService(db=db)
         self.consent_service = consent_service
-        self.feature_pipeline = feature_pipeline or PassthroughFeaturePipeline()
+        self.feature_pipeline = feature_pipeline or TelemetryFeaturePipeline()
+        self.alert_service = alert_service or OperationalAlertService(db=db)
 
     def create_assessment(
         self,
@@ -242,6 +251,14 @@ class AssessmentService:
                 applicant_profile_id=app.applicant_profile_id,
             )
             if not active_consents:
+                if self.alert_service:
+                    try:
+                        self.alert_service.create_consent_blocked_alert(
+                            application_id=app.id,
+                            auto_commit=True,
+                        )
+                    except Exception as err:
+                        logger.warning("Failed to record consent blocked alert: %s", err)
                 raise ConsentRequiredError(
                     f"Active applicant consent is required to execute credit assessment for application '{app.id}'."
                 )
@@ -261,39 +278,99 @@ class AssessmentService:
                         "No active or registered ModelVersion found to associate with assessment."
                     )
 
-        # Build AssessmentInput via adapter and feature pipeline
+        # Segment-aware routing: STUDENT applicants MUST NEVER enter the gig-worker telemetry pipeline
         profile = getattr(app, "applicant_profile", None)
-        latest_signal = self.signal_repo.get_latest(app.id, db=self.db) if self.signal_repo else None
-        if latest_signal is None:
-            signals = getattr(app, "financial_signals", None)
-            latest_signal = signals[-1] if signals else None
+        from app.models.applicant import ApplicantSegment
 
-        active_pipeline = feature_pipeline or self.feature_pipeline
-        signals_seq = []
-        if self.signal_repo:
-            signals_seq = self.signal_repo.get_by_application(app.id, db=self.db)
-        if not signals_seq and latest_signal is not None:
-            signals_seq = [latest_signal]
+        if profile is not None and getattr(profile, "applicant_segment", None) == ApplicantSegment.STUDENT:
+            from app.assessment.student_engine import assess_student_profile
+            from app.models.student import (
+                StudentExpenseRecord,
+                StudentFundingRecord,
+                StudentLiquidityRecord,
+                StudentProfile,
+            )
 
-        derived_features = (
-            active_pipeline.extract_features(
-                signals=signals_seq,
+            sp = (
+                self.db.query(StudentProfile)
+                .filter(StudentProfile.applicant_profile_id == profile.id)
+                .first()
+            )
+            funding_recs = (
+                self.db.query(StudentFundingRecord)
+                .filter(StudentFundingRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            expense_recs = (
+                self.db.query(StudentExpenseRecord)
+                .filter(StudentExpenseRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            liquidity_recs = (
+                self.db.query(StudentLiquidityRecord)
+                .filter(StudentLiquidityRecord.student_profile_id == sp.id)
+                .all()
+                if sp
+                else []
+            )
+            result = assess_student_profile(
+                student_profile=sp,
+                funding_records=funding_recs,
+                expense_records=expense_recs,
+                liquidity_records=liquidity_recs,
+                requested_loan_amount=app.requested_loan_amount,
+                preferred_repayment_period=app.preferred_repayment_period,
+            )
+        else:
+            # Existing Gig-Worker flow (unchanged)
+            latest_signal = self.signal_repo.get_latest(app.id, db=self.db) if self.signal_repo else None
+            if latest_signal is None:
+                signals = getattr(app, "financial_signals", None)
+                latest_signal = signals[-1] if signals else None
+
+            active_pipeline = feature_pipeline or self.feature_pipeline
+            signals_seq = []
+            if self.signal_repo:
+                signals_seq = self.signal_repo.get_by_application(app.id, db=self.db)
+            if not signals_seq and latest_signal is not None:
+                signals_seq = [latest_signal]
+
+            derived_features = (
+                active_pipeline.extract_features(
+                    signals=signals_seq,
+                    application=app,
+                    applicant_profile=profile,
+                )
+                if active_pipeline
+                else {}
+            )
+
+            input_data = AssessmentInput.from_domain_objects(
                 application=app,
                 applicant_profile=profile,
+                financial_signal=latest_signal,
+                derived_features=derived_features,
             )
-            if active_pipeline
-            else {}
-        )
 
-        input_data = AssessmentInput.from_domain_objects(
-            application=app,
-            applicant_profile=profile,
-            financial_signal=latest_signal,
-            derived_features=derived_features,
-        )
+            # Invoke engine
+            try:
+                result = active_engine.assess(input_data)
+            except Exception as e:
+                if self.alert_service:
+                    try:
+                        self.alert_service.create_assessment_failure_alert(
+                            application_id=app.id,
+                            error_message=str(e),
+                            auto_commit=True,
+                        )
+                    except Exception as alert_err:
+                        logger.warning("Failed to record assessment failure alert: %s", alert_err)
+                raise
 
-        # Invoke engine
-        result = active_engine.assess(input_data)
         if not isinstance(result, AssessmentResult):
             raise AssessmentOutputError(
                 f"Assessment engine returned {type(result).__name__}, expected AssessmentResult."
@@ -310,5 +387,25 @@ class AssessmentService:
         setattr(assessment, "_transient_model_version", result.model_version)
         setattr(assessment, "_transient_key_factors", result.key_factors)
         setattr(assessment, "_transient_explanation", result.explanation)
+
+        # Trigger operational alert if assessment lacks sufficient evidence and requires manual review
+        if (
+            assessment.risk_level == RiskLevel.INSUFFICIENT
+            or (hasattr(result, "is_insufficient_evidence") and result.is_insufficient_evidence)
+        ):
+            if self.alert_service:
+                missing_signals = []
+                if isinstance(result.explanation, dict) and "missing_signals" in result.explanation:
+                    missing_signals = result.explanation["missing_signals"]
+                try:
+                    self.alert_service.create_insufficient_data_alert(
+                        application_id=app.id,
+                        assessment_id=assessment.id,
+                        missing_reasons=missing_signals,
+                        auto_commit=auto_commit,
+                    )
+                except Exception as alert_err:
+                    logger.warning("Failed to record insufficient data alert: %s", alert_err)
+
         return assessment
 

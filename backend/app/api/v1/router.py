@@ -10,8 +10,10 @@ from app.api.v1.document_requests import router as document_requests_router
 from app.api.v1.financial_signals import router as signals_router
 from app.api.v1.model_versions import router as model_versions_router
 from app.api.v1.reviews import router as reviews_router
+from app.api.v1.students import router as students_router
 from app.api.v1.users import router as users_router
 from app.api.v1.analytics import router as analytics_router
+from app.api.v1.operational_alerts import router as operational_alerts_router
 
 v1_router = APIRouter()
 
@@ -21,6 +23,7 @@ v1_router.include_router(auth_router, prefix="/auth")
 # Domain routes
 v1_router.include_router(users_router)
 v1_router.include_router(applicants_router)
+v1_router.include_router(students_router)
 v1_router.include_router(applications_router)
 v1_router.include_router(consents_router)
 v1_router.include_router(signals_router)
@@ -29,4 +32,5 @@ v1_router.include_router(model_versions_router)
 v1_router.include_router(reviews_router)
 v1_router.include_router(document_requests_router)
 v1_router.include_router(audit_router)
+v1_router.include_router(operational_alerts_router)
 v1_router.include_router(analytics_router, prefix="/analytics")

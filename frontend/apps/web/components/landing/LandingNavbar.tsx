@@ -31,7 +31,7 @@ export function LandingNavbar() {
           </div>
           <div className="flex flex-col">
             <span className="text-base sm:text-lg font-black tracking-tight text-[#101828] dark:text-foreground flex items-center gap-1">
-              PARAKH
+              CREDORA
             </span>
             <span className="text-xs text-[#334155] dark:text-foreground-secondary -mt-0.5 font-medium tracking-wide">
               Credit for the invisible.

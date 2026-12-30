@@ -10,6 +10,7 @@ import {
   DollarSign,
   UserCheck,
   AlertCircle,
+  AlertTriangle,
   TrendingUp,
   Layers,
   Info,
@@ -18,12 +19,16 @@ import {
   FileText,
   Clock,
   Loader2,
-  Eye,
-  Download,
+  History,
+  Edit3,
+  Save,
+  X,
+  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
+import { Input } from '@/components/ui/input';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
@@ -39,15 +44,15 @@ import {
   adaptReviewOutcome,
   adaptDocumentRequest,
   ApiError,
+  type BackendApplication,
+  type BackendAssessment,
 } from '@parakh/api';
 import { formatCurrency } from '@/lib/utils';
 import type {
   ReviewActionType,
   UnderwriterReviewOutcome,
   RiskLevel,
-  DocumentRequest,
-  DocumentType,
-  AllowedFileType,
+  FactorSummary,
 } from '@parakh/types';
 
 const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
@@ -69,6 +74,7 @@ export default function AdminApplicationDetailPage({
   const { user } = useAuth();
 
   const [application, setApplication] = useState<any | null>(null);
+  const [isStudentApplication, setIsStudentApplication] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -81,6 +87,17 @@ export default function AdminApplicationDetailPage({
   ]);
   const [customItem, setCustomItem] = useState('');
   const [recordSuccess, setRecordSuccess] = useState(false);
+  // P2-11: Historical assessment state
+  const [assessmentHistory, setAssessmentHistory] = useState<BackendAssessment[]>([]);
+  // P3-06: Application term editing state
+  const [rawAppRecord, setRawAppRecord] = useState<BackendApplication | null>(null);
+  const [isEditingTerms, setIsEditingTerms] = useState<boolean>(false);
+  const [editRequestedAmount, setEditRequestedAmount] = useState<string>('');
+  const [editLoanPurpose, setEditLoanPurpose] = useState<string>('');
+  const [editRepaymentPeriod, setEditRepaymentPeriod] = useState<string>('');
+  const [isSavingTerms, setIsSavingTerms] = useState<boolean>(false);
+  const [termsError, setTermsError] = useState<string | null>(null);
+  const [termsSuccess, setTermsSuccess] = useState<string | null>(null);
 
   // Structured Document Request Form State (Phase 1)
   const [documentRequests, setDocumentRequests] = useState<DocumentRequest[]>([]);
@@ -205,6 +222,7 @@ export default function AdminApplicationDetailPage({
       setIsLoading(true);
       setError(null);
       const rawApp = await api.getApplicationById(id);
+      setRawAppRecord(rawApp);
       let profile = null;
       if (rawApp.applicant_profile_id) {
         try {
@@ -231,6 +249,15 @@ export default function AdminApplicationDetailPage({
         reviews = await api.getReviewsByApplication(id);
       } catch {}
 
+      // P2-11: Fetch full assessment history for historical audit section
+      try {
+        const history = await api.getAssessmentsByApplication(id);
+        setAssessmentHistory(history || []);
+      } catch {
+        // Silently ignore — application may have no assessments yet
+        setAssessmentHistory([]);
+      }
+
       const latestReview = reviews && reviews.length > 0 ? reviews[reviews.length - 1] : null;
 
       const adapted = adaptApplication(
@@ -238,6 +265,11 @@ export default function AdminApplicationDetailPage({
         profile,
         assessment ? adaptAssessment(assessment) : null,
         latestReview ? adaptReviewOutcome(latestReview) : null
+      );
+
+      const expSeg = ((assessment?.explanation || {}) as Record<string, unknown>).applicant_segment;
+      setIsStudentApplication(
+        profile?.applicant_segment === 'STUDENT' || expSeg === 'STUDENT'
       );
 
       const appData = {
@@ -249,7 +281,9 @@ export default function AdminApplicationDetailPage({
             ? 'Inflow signals currently under aggregation'
             : 'Standard credit risk evaluation',
         sectorTag:
-          profile?.work_type === 'GIG_WORKER'
+          profile?.applicant_segment === 'STUDENT' || expSeg === 'STUDENT'
+            ? 'Student Segment'
+            : profile?.work_type === 'GIG_WORKER'
             ? 'Urban Gig Delivery'
             : profile?.work_type === 'INFORMAL_VENDOR'
             ? 'Informal Commerce'
@@ -300,6 +334,73 @@ export default function AdminApplicationDetailPage({
 
   const assessment = application?.assessment;
 
+  const handleStartEditTerms = () => {
+    if (!rawAppRecord && !application) return;
+    setEditRequestedAmount(
+      String(rawAppRecord?.requested_loan_amount ?? application?.requestedAmount ?? '')
+    );
+    setEditLoanPurpose(rawAppRecord?.loan_purpose ?? application?.purpose ?? '');
+    setEditRepaymentPeriod(
+      rawAppRecord?.preferred_repayment_period !== undefined && rawAppRecord?.preferred_repayment_period !== null
+        ? String(rawAppRecord.preferred_repayment_period)
+        : '12'
+    );
+    setTermsError(null);
+    setTermsSuccess(null);
+    setIsEditingTerms(true);
+  };
+
+  const handleCancelEditTerms = () => {
+    setIsEditingTerms(false);
+    setTermsError(null);
+  };
+
+  const handleSaveTerms = async (e?: React.FormEvent) => {
+    if (e) e.preventDefault();
+    setTermsError(null);
+    setTermsSuccess(null);
+
+    const amountNum = parseFloat(editRequestedAmount);
+    if (isNaN(amountNum) || amountNum <= 0) {
+      setTermsError('Requested loan amount must be a positive number greater than 0.');
+      return;
+    }
+
+    const trimmedPurpose = editLoanPurpose.trim();
+    if (!trimmedPurpose) {
+      setTermsError('Loan purpose is required.');
+      return;
+    }
+    if (trimmedPurpose.length > 255) {
+      setTermsError('Loan purpose cannot exceed 255 characters.');
+      return;
+    }
+
+    const periodNum = parseInt(editRepaymentPeriod, 10);
+    if (isNaN(periodNum) || periodNum <= 0 || periodNum > 120) {
+      setTermsError('Preferred repayment period must be between 1 and 120 months.');
+      return;
+    }
+
+    setIsSavingTerms(true);
+    try {
+      await api.updateApplication(id, {
+        requested_loan_amount: amountNum,
+        loan_purpose: trimmedPurpose,
+        preferred_repayment_period: periodNum,
+      });
+      setIsEditingTerms(false);
+      setTermsSuccess('Application loan terms updated successfully.');
+      setTimeout(() => setTermsSuccess(null), 4000);
+      await loadApplicationData();
+    } catch (err: unknown) {
+      const msg = err instanceof ApiError ? err.userMessage : 'Failed to update application terms.';
+      setTermsError(msg);
+    } finally {
+      setIsSavingTerms(false);
+    }
+  };
+
   const handleToggleItem = (item: string) => {
     setRequestedItems((prev) =>
       prev.includes(item) ? prev.filter((i) => i !== item) : [...prev, item]
@@ -321,16 +422,33 @@ export default function AdminApplicationDetailPage({
       setReviewError(null);
       const outcome = reverseAdaptReviewAction(reviewAction);
 
-      const reviewPayload: any = {
+      const verificationSummary =
+        reviewAction === 'REQUEST_VERIFICATION' && requestedItems.length > 0
+          ? `Required Verification Evidence:\n${requestedItems.map((item) => `- ${item}`).join('\n')}`
+          : '';
+      const composedNotes =
+        [decisionNotes.trim(), verificationSummary].filter(Boolean).join('\n\n') ||
+        'Credit review performed in accordance with CREDORA explainability policy.';
+
+      await api.createReview(id, {
+        reviewer_id: reviewerId,
         outcome: outcome,
-        notes:
-          decisionNotes ||
-          (reviewAction === 'REQUEST_VERIFICATION'
-            ? `Verification evidence requested: ${DOCUMENT_TYPE_LABELS[docType]} - ${docDescription.trim()}`
-            : 'Credit review performed in accordance with PARAKH explainability policy.'),
-      };
-      if (user?.id) {
-        reviewPayload.reviewer_id = user.id;
+        notes: composedNotes,
+      });
+
+      if (reviewAction === 'REQUEST_VERIFICATION') {
+        setRequestedItems([]);
+        setCustomItem('');
+      }
+
+      if (reviewAction === 'RECORD_OUTCOME') {
+        try {
+          await api.updateApplicationStatus(id, 'COMPLETED');
+        } catch {}
+      } else if (reviewAction === 'REQUEST_VERIFICATION') {
+        try {
+          await api.updateApplicationStatus(id, 'UNDER_REVIEW');
+        } catch {}
       }
 
       if (reviewAction === 'REQUEST_VERIFICATION') {
@@ -467,6 +585,16 @@ export default function AdminApplicationDetailPage({
                 className="text-xs py-0.5 px-2.5"
               />
             )}
+            {application.status !== 'COMPLETED' && !isEditingTerms && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={handleStartEditTerms}
+                className="rounded-full text-xs h-7 px-2.5 gap-1 text-foreground-secondary hover:text-foreground cursor-pointer"
+              >
+                <Edit3 className="size-3" /> Edit Terms
+              </Button>
+            )}
           </div>
 
           <div className="flex flex-wrap items-center gap-2 text-sm text-foreground-secondary">
@@ -483,6 +611,11 @@ export default function AdminApplicationDetailPage({
             <span className="flex items-center gap-1.5">
               <DollarSign className="size-3.5 opacity-70" />
               Requested {formatCurrency(application.requestedAmount)}
+            </span>
+            <span>•</span>
+            <span className="flex items-center gap-1.5">
+              <Clock className="size-3.5 opacity-70" />
+              Tenure: {rawAppRecord?.preferred_repayment_period ? `${rawAppRecord.preferred_repayment_period} Mo.` : '12 Mo.'}
             </span>
             <span>•</span>
             <span className="flex items-center gap-1.5">
@@ -540,9 +673,9 @@ export default function AdminApplicationDetailPage({
             )}
             <div className="flex items-center gap-2 text-xs">
               <span className="text-foreground-secondary font-mono font-medium">
-                {assessment.modelConfidence !== null && assessment.modelConfidence > 0
+                {assessment.modelConfidence !== null && assessment.modelConfidence !== undefined && assessment.modelConfidence > 0
                   ? `${assessment.modelConfidence}% Confidence`
-                  : '0% Confidence'}
+                  : 'N/A (Confidence)'}
               </span>
               <span className="text-foreground-secondary">•</span>
               <span className="text-foreground-secondary">
@@ -554,6 +687,127 @@ export default function AdminApplicationDetailPage({
           </div>
         )}
       </div>
+
+      {/* INLINE APPLICATION TERM EDITING FORM */}
+      {isEditingTerms && (
+        <Card className="p-6 bg-surface border-primary/30 dark:border-border space-y-4">
+          <div className="flex items-center justify-between pb-2 border-b border-border">
+            <div className="space-y-0.5">
+              <h3 className="text-sm sm:text-base font-bold text-foreground flex items-center gap-2">
+                <Edit3 className="size-4 text-primary" />
+                Edit Application Loan Terms
+              </h3>
+              <p className="text-xs text-foreground-secondary">
+                Update requested capital amount, specific loan purpose, or repayment duration.
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon"
+              onClick={handleCancelEditTerms}
+              className="rounded-full size-7 cursor-pointer"
+              aria-label="Cancel editing"
+            >
+              <X className="size-4" />
+            </Button>
+          </div>
+
+          {termsError && (
+            <div className="p-3 rounded-xl bg-rose-500/10 border border-rose-500/20 text-xs text-rose-600 dark:text-rose-400 flex items-center gap-2">
+              <AlertCircle className="size-4 shrink-0" />
+              <span>{termsError}</span>
+            </div>
+          )}
+
+          <form onSubmit={handleSaveTerms} className="space-y-4">
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1">
+                  <DollarSign className="size-3 text-foreground-secondary" />
+                  Requested Loan Amount (₹)
+                </label>
+                <Input
+                  type="number"
+                  min="1000"
+                  step="500"
+                  value={editRequestedAmount}
+                  onChange={(e) => setEditRequestedAmount(e.target.value)}
+                  placeholder="e.g. 50000"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5 sm:col-span-2">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1">
+                  Loan Purpose
+                </label>
+                <Input
+                  type="text"
+                  maxLength={255}
+                  value={editLoanPurpose}
+                  onChange={(e) => setEditLoanPurpose(e.target.value)}
+                  placeholder="e.g. EV battery upgrade and delivery gear"
+                  required
+                />
+              </div>
+
+              <div className="space-y-1.5">
+                <label className="text-xs font-semibold text-foreground flex items-center gap-1">
+                  <Calendar className="size-3 text-foreground-secondary" />
+                  Repayment Period (Months)
+                </label>
+                <Input
+                  type="number"
+                  min="1"
+                  max="120"
+                  value={editRepaymentPeriod}
+                  onChange={(e) => setEditRepaymentPeriod(e.target.value)}
+                  placeholder="e.g. 12"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-border">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={handleCancelEditTerms}
+                disabled={isSavingTerms}
+                className="rounded-full text-xs cursor-pointer"
+              >
+                Cancel
+              </Button>
+              <Button
+                type="submit"
+                variant="default"
+                size="sm"
+                disabled={isSavingTerms}
+                className="rounded-full text-xs font-semibold gap-1.5 cursor-pointer"
+              >
+                {isSavingTerms ? (
+                  <>
+                    <Loader2 className="size-3.5 animate-spin" />
+                    <span>Saving Terms...</span>
+                  </>
+                ) : (
+                  <>
+                    <Save className="size-3.5" />
+                    <span>Save Changes</span>
+                  </>
+                )}
+              </Button>
+            </div>
+          </form>
+        </Card>
+      )}
+
+      {termsSuccess && (
+        <div className="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-500/20 text-xs sm:text-sm text-emerald-600 dark:text-emerald-400 flex items-center gap-2">
+          <CheckCircle2 className="size-4 shrink-0" />
+          <span>{termsSuccess}</span>
+        </div>
+      )}
 
       {/* 2.5 INSUFFICIENT EVIDENCE WARNING FOR REVIEWER */}
       {assessment && (assessment.isInsufficientEvidence || (assessment.missingSignals && assessment.missingSignals.length > 0)) && (
@@ -586,7 +840,7 @@ export default function AdminApplicationDetailPage({
         }
         detail={
           assessment?.isInsufficientEvidence
-            ? "Under DPDP Act 2023 and PARAKH model governance, scores are never fabricated or estimated when core cashflow telemetry is missing. Reviewer may request additional verification or record an informed credit outcome."
+            ? "Under DPDP Act 2023 and CREDORA model governance, scores are never fabricated or estimated when core cashflow telemetry is missing. Reviewer may request additional verification or record an informed credit outcome."
             : "Tenure across Swiggy (18 months) and Urban Company (8 months) provides multi-channel diversification. Fixed debt commitments represent less than 10% of median weekly cashflow."
         }
         dismissible={false}
@@ -595,7 +849,11 @@ export default function AdminApplicationDetailPage({
       {/* 4. VOLATILITY CASHFLOW CURVE & RESILIENCE ANALYSIS */}
       <CashflowVolatilityChart
         title="12-Week Verified Inflow Rhythm & Rebound Curve"
-        recoveryRate={assessment ? assessment.volatilityProfile.recoveryRateAfterLowIncome * 100 : 94}
+        recoveryRate={
+          assessment?.volatilityProfile?.recoveryRateAfterLowIncome != null
+            ? assessment.volatilityProfile.recoveryRateAfterLowIncome * 100
+            : null
+        }
       />
 
       {/* 5. VOLATILITY ENGINE METRICS & PLATFORM TELEMETRY */}
@@ -610,7 +868,11 @@ export default function AdminApplicationDetailPage({
           <div className="space-y-3 text-xs sm:text-sm divide-y divide-border">
             <div className="flex justify-between items-center py-2">
               <span className="text-foreground-secondary">Income Volatility Index</span>
-              <span className="font-mono font-semibold text-foreground">0.28 (Controlled)</span>
+              <span className="font-mono font-semibold text-foreground">
+                {assessment?.volatilityProfile?.incomeVolatilityIndex != null
+                  ? `${assessment.volatilityProfile.incomeVolatilityIndex} (Controlled)`
+                  : 'N/A'}
+              </span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-foreground-secondary">Shock Rebound Velocity</span>
@@ -618,11 +880,24 @@ export default function AdminApplicationDetailPage({
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-foreground-secondary">Cyclical Dips Observed / Recovered</span>
-              <span className="font-mono text-foreground-secondary">3 Dips / 3 Recovered (100%)</span>
+              <span className="font-mono text-foreground-secondary">
+                {assessment?.volatilityProfile?.lowIncomePeriodsEncountered != null &&
+                assessment.volatilityProfile.lowIncomePeriodsEncountered > 0
+                  ? `${assessment.volatilityProfile.lowIncomePeriodsEncountered} Dips / ${assessment.volatilityProfile.successfulRecoveryCycles} Recovered (${
+                      assessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                        ? Math.round(assessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+                        : 0
+                    }%)`
+                  : '0 Dips Observed (N/A)'}
+              </span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-foreground-secondary">Micro-Obligation Settlement Rate</span>
-              <span className="font-mono text-foreground font-semibold">98% Punctual (24 cycles)</span>
+              <span className="font-mono text-foreground font-semibold">
+                {assessment?.volatilityProfile?.repaymentHistoryRate != null
+                  ? `${assessment.volatilityProfile.repaymentHistoryRate}% Punctual`
+                  : '98% Punctual'}
+              </span>
             </div>
             <div className="flex justify-between items-center py-2">
               <span className="text-foreground-secondary">Fixed Commitment Ratio</span>
@@ -684,9 +959,75 @@ export default function AdminApplicationDetailPage({
 
       {/* 6. ML EXPLAINABILITY & SHAP FEATURE CONTRIBUTIONS */}
       {assessment && (
-        <FeatureContributionCard
-          contributions={assessment.featureContributions}
-        />
+        <div className="space-y-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Positive Factors */}
+            <Card className="space-y-4 p-6 bg-surface border border-border">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <CheckCircle2 className="size-4.5 text-foreground" />
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground uppercase tracking-wider">
+                    Key Positive Factors (Strengths)
+                  </h3>
+                </div>
+                <Badge variant="riskLower" className="text-xs">High Impact</Badge>
+              </div>
+
+              <ul className="space-y-3.5 text-sm text-foreground-secondary">
+                {assessment.keyPositiveFactors && assessment.keyPositiveFactors.length > 0 ? (
+                  assessment.keyPositiveFactors.map((f: FactorSummary) => (
+                    <li key={f.id} className="space-y-1">
+                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-foreground" />
+                        <span>{f.title}</span>
+                      </div>
+                      <p className="text-foreground-secondary leading-relaxed pl-3 text-xs sm:text-sm">
+                        {f.description}
+                      </p>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-foreground-secondary italic text-sm">No positive factors flagged.</li>
+                )}
+              </ul>
+            </Card>
+
+            {/* Attention Factors */}
+            <Card className="space-y-4 p-6 bg-surface border border-border">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <AlertTriangle className="size-4.5 text-foreground" />
+                  <h3 className="text-sm sm:text-base font-semibold text-foreground uppercase tracking-wider">
+                    Attention Areas (To Improve)
+                  </h3>
+                </div>
+                <Badge variant="outline" className="text-xs">Monitored</Badge>
+              </div>
+
+              <ul className="space-y-3.5 text-sm text-foreground-secondary">
+                {assessment.keyAttentionFactors && assessment.keyAttentionFactors.length > 0 ? (
+                  assessment.keyAttentionFactors.map((f: FactorSummary) => (
+                    <li key={f.id} className="space-y-1">
+                      <div className="font-semibold text-foreground flex items-center gap-1.5">
+                        <span className="size-1.5 rounded-full bg-foreground-secondary" />
+                        <span>{f.title}</span>
+                      </div>
+                      <p className="text-foreground-secondary leading-relaxed pl-3 text-xs sm:text-sm">
+                        {f.description}
+                      </p>
+                    </li>
+                  ))
+                ) : (
+                  <li className="text-foreground-secondary italic text-sm">No critical attention factors identified.</li>
+                )}
+              </ul>
+            </Card>
+          </div>
+
+          <FeatureContributionCard
+            contributions={assessment.featureContributions}
+          />
+        </div>
       )}
 
       {/* 7. HUMAN-IN-THE-LOOP UNDERWRITER CONTROL CONSOLE */}
@@ -779,12 +1120,55 @@ export default function AdminApplicationDetailPage({
 
           {/* Structured Document Request Form (shown for REQUEST_VERIFICATION) */}
           {reviewAction === 'REQUEST_VERIFICATION' && (
-            <div className="space-y-4 p-5 rounded-2xl bg-surface-highlight/40 border border-border">
-              <div className="flex items-center gap-2">
-                <FileText className="size-4 text-[#472393] dark:text-foreground" />
-                <h4 className="text-xs sm:text-sm font-semibold text-foreground">
-                  Request Additional Information
-                </h4>
+            <div className="space-y-3 p-4 rounded-2xl bg-surface-highlight border border-border">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <label className="text-xs sm:text-sm font-semibold text-foreground block">
+                  Select or Specify Required Verification Evidence
+                </label>
+                {isStudentApplication && (
+                  <Link href="/admin/students">
+                    <Badge variant="outline" className="text-xs cursor-pointer hover:bg-surface">
+                      Open Student Dossier →
+                    </Badge>
+                  </Link>
+                )}
+              </div>
+
+              <div className="flex flex-wrap gap-2">
+                {(isStudentApplication
+                  ? [
+                      'Scholarship or grant award letter',
+                      'College enrolment / bonafide certificate',
+                      'Internship stipend or part-time payslip',
+                      'Family support bank transfer proof',
+                      'Hostel or tuition fee receipt',
+                      'Updated savings balance statement (within 90 days)',
+                    ]
+                  : [
+                      'Latest 30-day UPI QR settlement report',
+                      'Urban Company partner rating certificate',
+                      'DigiLocker Re-attestation',
+                      'Bank Account Aggregator live consent refresh',
+                      'Manual passbook scan of cash deposits',
+                    ]
+                ).map((item) => {
+                  const isChecked = requestedItems.includes(item);
+                  return (
+                    <button
+                      key={item}
+                      type="button"
+                      onClick={() => handleToggleItem(item)}
+                      className={`px-3 py-1.5 rounded-full text-xs sm:text-sm font-medium border transition-all cursor-pointer ${
+                        isChecked
+                          ? 'bg-[#472393] text-white border-[#472393] font-semibold shadow-xs dark:bg-foreground dark:text-background dark:border-foreground'
+                          : 'bg-surface text-foreground-secondary border-border hover:text-[#472393] hover:border-[rgba(71,35,147,0.3)] dark:hover:text-foreground dark:hover:border-border'
+                      }`}
+                    >
+                      {isChecked ? '✓ ' : '+ '}
+                      {item}
+                    </button>
+                  );
+                })}
               </div>
 
               {/* Document Required Dropdown */}
@@ -1254,7 +1638,144 @@ export default function AdminApplicationDetailPage({
         </Card>
       )}
 
-      {/* 9. LEGAL & GOVERNANCE SEPARATION NOTICE */}
+      {/* 9. P2-11 ASSESSMENT HISTORY — All Historical Credit Evaluations */}
+      {assessmentHistory.length > 0 && (
+        <Card className="p-6 bg-surface border-border space-y-4">
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-border">
+            <h3 className="text-sm font-bold text-foreground flex items-center gap-2">
+              <History className="size-4 text-foreground-secondary" />
+              Assessment History — All Credit Evaluations
+            </h3>
+            <span className="font-mono text-xs text-foreground-secondary">
+              {assessmentHistory.length} evaluation{assessmentHistory.length === 1 ? '' : 's'} on record
+            </span>
+          </div>
+
+          <div className="space-y-3">
+            {assessmentHistory.map((a, index) => {
+              const isCurrent = index === 0;
+              const score = a.score ?? a.credit_score ?? null;
+              const riskLevel = a.risk_level ?? null;
+              const confidence = a.confidence !== null && a.confidence !== undefined
+                ? Math.round(parseFloat(String(a.confidence)) * 100)
+                : null;
+              const assessedAt = a.assessed_at || a.created_at;
+              const keyFactors: string[] = Array.isArray(a.key_factors)
+                ? a.key_factors
+                : (a.explanation && Array.isArray((a.explanation as any)?.key_factors)
+                  ? (a.explanation as any).key_factors
+                  : []);
+              const modelVersion = a.model_version ?? 'unknown';
+              const modelName = a.model_name ?? a.model_version ?? 'volatility-aware-risk-model';
+
+              const riskColors: Record<string, string> = {
+                LOWER: 'text-emerald-600 dark:text-emerald-400',
+                MODERATE: 'text-amber-600 dark:text-amber-400',
+                HIGHER: 'text-rose-600 dark:text-rose-400',
+                INSUFFICIENT: 'text-foreground-secondary',
+              };
+              const riskColor = riskColors[riskLevel ?? ''] ?? 'text-foreground-secondary';
+
+              return (
+                <div
+                  key={a.id}
+                  className={`p-4 rounded-xl border space-y-2.5 text-xs sm:text-sm ${
+                    isCurrent
+                      ? 'bg-surface-highlight border-[#472393]/30 dark:border-border'
+                      : 'bg-surface-highlight/40 border-border'
+                  }`}
+                >
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      {isCurrent && (
+                        <Badge variant="mint" className="text-[10px] px-1.5 py-0 font-semibold">
+                          Current
+                        </Badge>
+                      )}
+                      <span className="font-mono text-foreground-secondary text-[10px] sm:text-xs">
+                        {assessedAt
+                          ? new Date(assessedAt).toLocaleDateString('en-IN', {
+                              month: 'short',
+                              day: 'numeric',
+                              year: 'numeric',
+                              hour: '2-digit',
+                              minute: '2-digit',
+                            })
+                          : 'Unknown time'}
+                      </span>
+                      <span className="text-foreground-secondary font-mono text-[10px] sm:text-xs">
+                        • {modelName} v{modelVersion}
+                      </span>
+                    </div>
+                    <span className="font-mono text-[10px] text-foreground-secondary truncate max-w-[140px]" title={a.id}>
+                      ID: {a.id.split('-')[0]}...
+                    </span>
+                  </div>
+
+                  <div className="flex flex-wrap gap-4">
+                    {/* Score */}
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-foreground-secondary">Score:</span>
+                      {score !== null ? (
+                        <span className="font-mono font-semibold text-foreground">{score}<span className="text-foreground-secondary text-[10px]">/850</span></span>
+                      ) : (
+                        <span className="font-mono text-foreground-secondary">UNRATED</span>
+                      )}
+                    </div>
+
+                    {/* Risk Level */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-foreground-secondary">Risk:</span>
+                      <span className={`font-mono font-semibold ${riskColor}`}>
+                        {riskLevel ? riskLevel.replace(/_/g, ' ') : 'N/A'}
+                      </span>
+                    </div>
+
+                    {/* Confidence */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-foreground-secondary">Confidence:</span>
+                      <span className="font-mono text-foreground">
+                        {confidence !== null ? `${confidence}%` : '—'}
+                      </span>
+                    </div>
+
+                    {/* Status */}
+                    <div className="flex items-center gap-1">
+                      <span className="text-foreground-secondary">Status:</span>
+                      <span className="font-mono text-foreground">{a.assessment_status ?? 'COMPLETED'}</span>
+                    </div>
+                  </div>
+
+                  {/* Key Factors */}
+                  {keyFactors.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-foreground-secondary text-xs">Key factors:</span>
+                      {keyFactors.slice(0, 4).map((factor, fi) => (
+                        <span
+                          key={fi}
+                          className="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] text-foreground-secondary font-mono truncate max-w-[160px]"
+                          title={factor}
+                        >
+                          {factor}
+                        </span>
+                      ))}
+                      {keyFactors.length > 4 && (
+                        <span className="text-[10px] text-foreground-secondary">+{keyFactors.length - 4} more</span>
+                      )}
+                    </div>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+
+          <p className="text-[10px] text-foreground-secondary text-right italic">
+            Assessments shown in reverse-chronological order. All entries are read-only audit records.
+          </p>
+        </Card>
+      )}
+
+      {/* 10. LEGAL & GOVERNANCE SEPARATION NOTICE */}
       <div className="p-4 rounded-2xl bg-surface-highlight/30 border border-border text-xs sm:text-sm text-foreground-secondary flex items-start gap-3">
         <Info className="size-4 text-foreground-secondary shrink-0 mt-0.5" />
         <div className="space-y-0.5">
@@ -1262,7 +1783,7 @@ export default function AdminApplicationDetailPage({
             Algorithmic Scoring vs. Certified Underwriting Legal Distinction
           </span>
           <p>
-            PARAKH provides explainable alternative credit intelligence to quantify income volatility and shock rebound velocity. Underwriting decisions are made solely by authorized institutional officers in compliance with applicable credit policy. Automated lending decisions are prohibited.
+            CREDORA provides explainable alternative credit intelligence to quantify income volatility and shock rebound velocity. Underwriting decisions are made solely by authorized institutional officers in compliance with applicable credit policy. Automated lending decisions are prohibited.
           </p>
         </div>
       </div>

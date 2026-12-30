@@ -66,8 +66,11 @@ export interface BackendUserResponse {
 
 // --- Applicant Profile Transport Models ---
 
+export type BackendApplicantSegment = 'GIG_WORKER' | 'STUDENT';
+
 export interface BackendApplicantProfileCreate {
   user_id?: string;
+  applicant_segment?: BackendApplicantSegment;
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -84,6 +87,7 @@ export interface BackendApplicantProfileCreate {
 }
 
 export interface BackendApplicantProfileUpdate {
+  applicant_segment?: BackendApplicantSegment;
   gig_work_type?: string;
   years_working?: number;
   average_working_days?: number;
@@ -102,7 +106,8 @@ export interface BackendApplicantProfileUpdate {
 export interface BackendApplicantProfileResponse {
   id: string;
   user_id: string;
-  gig_work_type?: string;
+  applicant_segment?: BackendApplicantSegment;
+  gig_work_type?: string | null;
   years_working?: number | null;
   average_working_days?: number | null;
   business_or_loan_purpose?: string | null;
@@ -170,6 +175,7 @@ export interface BackendCreditAssessmentResponse {
   model_version?: string | null;
   key_factors?: string[];
   explanation?: Record<string, any>;
+  volatility_profile?: Record<string, any> | null;
   assessed_at: string;
   created_at: string;
 }
@@ -189,6 +195,9 @@ export interface BackendFinancialSignalCreate {
   platform_rating?: number | string;
   repayment_reliability?: number | string;
   signal_metadata?: Record<string, any>;
+  telemetry_series?: Record<string, any>;
+  measurement_period_start?: string;
+  measurement_period_end?: string;
   application_id?: string;
   applicant_profile_id?: string;
 
@@ -218,6 +227,9 @@ export interface BackendFinancialSignalResponse {
   platform_rating?: number | string | null;
   repayment_reliability?: number | string | null;
   signal_metadata?: Record<string, any>;
+  telemetry_series?: Record<string, any> | null;
+  measurement_period_start?: string | null;
+  measurement_period_end?: string | null;
   created_at: string;
 
   // Legacy/alias fields for compatibility
@@ -254,81 +266,30 @@ export interface BackendConsentResponse {
   updated_at: string;
 }
 
-// --- Document Request Transport Models (Phase 1) ---
-
-export type BackendDocumentType =
-  | 'BANK_STATEMENT'
-  | 'INCOME_PROOF'
-  | 'TRANSACTION_STATEMENT'
-  | 'BUSINESS_RECORD'
-  | 'OTHER';
-
-export type BackendAllowedFileType = 'PDF' | 'XLS' | 'XLSX';
-
-export type BackendDocumentRequestStatus =
-  | 'PENDING'
-  | 'SUBMITTED'
-  | 'REJECTED'
-  | 'ACCEPTED';
-
-export interface BackendDocumentRequestNestedCreate {
-  document_type: BackendDocumentType;
-  description: string;
-  allowed_file_types: BackendAllowedFileType[];
+export interface BackendConsentPreferenceItem {
+  key: string;
+  granted: boolean;
+  consented_at?: string | null;
+  revoked_at?: string | null;
+  updated_at?: string | null;
 }
 
-export interface BackendDocumentRequestCreate {
-  application_id?: string;
-  review_id?: string | null;
-  document_type: BackendDocumentType;
-  description: string;
-  allowed_file_types: BackendAllowedFileType[];
+export interface BackendConsentPreferences {
+  user_id: string;
+  consent_benchmark: boolean;
+  consent_realtime: boolean;
+  consent_alerts: boolean;
+  preferences?: BackendConsentPreferenceItem[];
+  updated_at?: string | null;
 }
 
-export interface BackendSubmittedDocumentResponse {
-  id: string;
-  application_id: string;
-  document_request_id: string;
-  original_filename: string;
-  stored_filename: string;
-  file_type: string;
-  mime_type: string;
-  file_size: number;
-  uploaded_by: string;
-  status?: string;
-  created_at: string;
-}
-
-export interface BackendDocumentSubmissionResponse {
-  status: string;
-  request_id: string;
-  document_id: string;
-  document_type: BackendDocumentType;
-  filename: string;
-  file_size: number;
-  submitted_at: string;
-}
-
-export interface BackendDocumentRequestResponse {
-  id: string;
-  application_id: string;
-  review_id?: string | null;
-  requested_by: string;
-  document_type: BackendDocumentType;
-  description: string;
-  allowed_file_types: BackendAllowedFileType[];
-  status: BackendDocumentRequestStatus;
-  reviewer_notes?: string | null;
-  created_at: string;
-  updated_at: string;
-  submitted_document?: BackendSubmittedDocumentResponse | null;
-}
-
-export type BackendDocumentReviewDecision = 'ACCEPT' | 'REJECT';
-
-export interface BackendDocumentReviewRequest {
-  decision: BackendDocumentReviewDecision;
-  notes?: string | null;
+export interface BackendConsentPreferencesUpdate {
+  consent_benchmark?: boolean;
+  consent_realtime?: boolean;
+  consent_alerts?: boolean;
+  consentBenchmark?: boolean;
+  consentRealtime?: boolean;
+  consentAlerts?: boolean;
 }
 
 // --- Review Transport Models ---
@@ -373,19 +334,59 @@ export interface BackendModelVersionResponse {
   updated_at: string;
 }
 
+export interface BackendFairnessAuditRecord {
+  y_true: number;
+  y_prob: number;
+  subgroup: string;
+}
+
+export interface BackendFairnessAuditRequest {
+  subgroup_field?: string;
+  threshold?: number;
+  records?: BackendFairnessAuditRecord[];
+}
+
+export interface BackendSubgroupFairnessMetrics {
+  subgroup_name: string;
+  sample_count: number;
+  positive_actual_count: number;
+  negative_actual_count: number;
+  empirical_default_rate: number;
+  favorable_prediction_rate: number;
+  true_positive_rate?: number | null;
+  false_positive_rate?: number | null;
+  precision?: number | null;
+}
+
+export interface BackendFairnessAuditResponse {
+  model_version_id: string;
+  model_name: string;
+  version: string;
+  evaluation_timestamp: string;
+  subgroup_field: string;
+  threshold: number;
+  sample_count: number;
+  subgroups: Record<string, BackendSubgroupFairnessMetrics>;
+  demographic_parity_ratio?: number | null;
+  equal_opportunity_difference?: number | null;
+  limitations_disclaimer: string;
+  audit_notes: string[];
+}
+
 // --- Audit Log Transport Models ---
 
 export interface BackendAuditLogResponse {
   id: string;
-  timestamp: string;
+  created_at?: string;
+  timestamp?: string;
   action: string;
   entity_type: string;
   entity_id?: string | null;
   user_id?: string | null;
   application_id?: string | null;
   actor_role?: string | null;
-  outcome: string;
-  metadata?: Record<string, any>;
+  outcome?: string | null;
+  metadata?: Record<string, any> | null;
 }
 
 // Convenience Type Aliases
@@ -443,3 +444,229 @@ export interface BackendPortfolioAnalytics {
   sector_risk: BackendSectorRiskItem[];
 }
 
+export interface PortfolioAnalyticsQueryParams {
+  start_date?: string;
+  end_date?: string;
+}
+
+// --- Operational Alert Transport Models ---
+
+export type BackendOperationalAlertStatus = 'OPEN' | 'ACKNOWLEDGED' | 'RESOLVED';
+export type BackendOperationalAlertSeverity = 'INFO' | 'WARNING' | 'CRITICAL';
+export type BackendOperationalAlertType =
+  | 'INSUFFICIENT_DATA_REVIEW'
+  | 'ASSESSMENT_FAILURE'
+  | 'CONSENT_BLOCKED'
+  | 'SYSTEM_HEALTH';
+
+export interface BackendOperationalAlertResponse {
+  id: string;
+  alert_type: BackendOperationalAlertType;
+  severity: BackendOperationalAlertSeverity;
+  title: string;
+  message: string;
+  status: BackendOperationalAlertStatus;
+  application_id?: string | null;
+  assessment_id?: string | null;
+  alert_metadata?: Record<string, any> | null;
+  created_at: string;
+  resolved_at?: string | null;
+}
+
+export type BackendOperationalAlert = BackendOperationalAlertResponse;
+
+// --- P2-10: Global SHAP Feature Importance Transport Models ---
+
+export interface BackendGlobalSHAPFeatureItem {
+  feature_name: string;
+  mean_abs_shap: number;
+  mean_shap: number;
+  rank: number;
+}
+
+export interface BackendGlobalSHAPResponse {
+  model_version_id: string;
+  model_version: string;
+  model_name: string;
+  evaluated_at: string;
+  sample_count: number;
+  dataset_source: string;
+  features: BackendGlobalSHAPFeatureItem[];
+}
+
+// =========================================================================
+// Student Segment Transport Types
+// =========================================================================
+
+export type BackendFundingSourceType =
+  | 'SCHOLARSHIP'
+  | 'GRANT'
+  | 'INTERNSHIP_STIPEND'
+  | 'PART_TIME_INCOME'
+  | 'FAMILY_SUPPORT'
+  | 'OTHER_RECURRING_SUPPORT';
+
+export type BackendFundingFrequency =
+  | 'ONE_TIME'
+  | 'WEEKLY'
+  | 'MONTHLY'
+  | 'QUARTERLY'
+  | 'SEMESTER'
+  | 'ANNUAL';
+
+export type BackendExpenseCategory =
+  | 'LIVING'
+  | 'EDUCATION'
+  | 'LOAN_REPAYMENT'
+  | 'OTHER_OBLIGATION';
+
+export type BackendLiquidityType =
+  | 'SAVINGS'
+  | 'LIQUID_RESERVE'
+  | 'FIXED_DEPOSIT_ACCESSIBLE'
+  | 'OTHER_RESERVE';
+
+export type BackendEvidenceProvenance =
+  | 'SELF_DECLARED'
+  | 'DOCUMENT_UPLOADED'
+  | 'INDEPENDENTLY_VERIFIED'
+  | 'SYNTHETIC_TEST_DATA';
+
+export type BackendVerificationStatus =
+  | 'UNVERIFIED'
+  | 'PENDING_REVIEW'
+  | 'VERIFIED'
+  | 'REJECTED';
+
+export interface BackendStudentProfileCreate {
+  applicant_profile_id?: string;
+  institution_name: string;
+  institution_type?: string | null;
+  course_or_programme: string;
+  degree?: string | null;
+  academic_year?: number | null;
+  semester?: number | null;
+  enrolment_status?: string;
+  expected_graduation_date?: string | null;
+  city?: string | null;
+  expected_repayment_source?: string | null;
+}
+
+export interface BackendStudentProfileResponse extends BackendStudentProfileCreate {
+  id: string;
+  applicant_profile_id: string;
+  enrolment_status: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentFundingRecordCreate {
+  source_type: BackendFundingSourceType;
+  provider_or_source: string;
+  support_category?: string | null;
+  amount: number | string;
+  frequency: BackendFundingFrequency;
+  start_date?: string | null;
+  end_date?: string | null;
+  payment_status?: string | null;
+  payment_regularity?: string | null;
+  expected_continuity?: string | null;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+  is_active?: boolean;
+}
+
+export interface BackendStudentFundingRecordResponse extends BackendStudentFundingRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentExpenseRecordCreate {
+  category: BackendExpenseCategory;
+  description: string;
+  amount: number | string;
+  frequency: BackendFundingFrequency;
+  is_debt_obligation?: boolean;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendStudentExpenseRecordResponse extends BackendStudentExpenseRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentLiquidityRecordCreate {
+  reserve_type: BackendLiquidityType;
+  description: string;
+  balance: number | string;
+  as_of_date?: string | null;
+  evidence_reference?: string | null;
+  evidence_provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendStudentLiquidityRecordResponse extends BackendStudentLiquidityRecordCreate {
+  id: string;
+  student_profile_id: string;
+  verification_status: BackendVerificationStatus;
+  reviewer_notes?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendStudentFinancialSummary {
+  student_profile_id: string;
+  total_monthly_recurring_support: string | number;
+  earned_monthly_income: string | number;
+  scholarship_and_grant_monthly: string | number;
+  recurring_family_support: string | number;
+  other_recurring_support: string | number;
+  one_time_funding_total: string | number;
+  total_monthly_expenses: string | number;
+  monthly_living_expenses: string | number;
+  monthly_education_expenses: string | number;
+  monthly_debt_obligations: string | number;
+  monthly_disposable_funds: string | number;
+  total_liquid_reserves: string | number;
+  expense_coverage_ratio?: string | number | null;
+  obligation_ratio?: string | number | null;
+  liquidity_buffer_months?: string | number | null;
+  funding_source_concentration?: string | number | null;
+  active_funding_source_count: number;
+  evidence_completeness_score: string | number;
+  evidence_sufficiency?: 'INSUFFICIENT_EVIDENCE' | 'LIMITED_EVIDENCE' | 'SUFFICIENT_EVIDENCE';
+  has_eligible_expenses?: boolean;
+  has_eligible_recurring_expenses?: boolean;
+  has_eligible_liquidity?: boolean;
+  eligible_expense_count?: number;
+  eligible_recurring_expense_count?: number;
+  one_time_expense_total?: string | number;
+  stale_liquidity_count?: number;
+  missing_date_liquidity_count?: number;
+  future_dated_liquidity_count?: number;
+  category_verification?: Record<string, { eligible_count: number; verified_count: number; is_verified: boolean }>;
+  provenance_breakdown: Record<string, number>;
+  verification_breakdown?: Record<string, number>;
+  excluded_rejected_counts?: Record<string, number>;
+  missing_information: string[];
+  profile_completion_percent: number;
+}
+
+export interface BackendStudentDossierResponse {
+  applicant_profile_id: string;
+  user_id: string;
+  applicant_segment: BackendApplicantSegment;
+  student_profile: BackendStudentProfileResponse;
+  funding_records: BackendStudentFundingRecordResponse[];
+  expense_records: BackendStudentExpenseRecordResponse[];
+  liquidity_records: BackendStudentLiquidityRecordResponse[];
+  financial_summary: BackendStudentFinancialSummary;
+}

@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import { useAuth } from '@/components/auth/AuthContext';
+import { api } from '@parakh/api';
 import { cn } from '@/lib/utils';
 
 interface NotificationItem {
@@ -17,30 +18,27 @@ interface NotificationItem {
   time: string;
   unread: boolean;
   link: string;
+  tone?: 'warning' | 'default';
 }
 
-const APPLICANT_NOTIFICATIONS: NotificationItem[] = [
+function formatRelativeTime(isoDate?: string | null): string {
+  if (!isoDate) return 'Just now';
+  const diffMs = Date.now() - new Date(isoDate).getTime();
+  const mins = Math.max(0, Math.floor(diffMs / 60000));
+  if (mins < 1) return 'Just now';
+  if (mins < 60) return `${mins}m ago`;
+  const hrs = Math.floor(mins / 60);
+  if (hrs < 24) return `${hrs}h ago`;
+  const days = Math.floor(hrs / 24);
+  return `${days}d ago`;
+}
+
+const APPLICANT_FALLBACK_NOTIFICATIONS: NotificationItem[] = [
   {
-    id: 'notif-app-1',
-    title: 'PARAKH Assessment Ready',
-    message: 'Your volatility-weighted credit score of 742 has been calculated.',
-    time: '10m ago',
-    unread: true,
-    link: '/user/results/demo',
-  },
-  {
-    id: 'notif-app-2',
-    title: 'Cashflow Data Synced',
-    message: 'Swiggy and Urban Company partner cashflows verified successfully.',
-    time: '2h ago',
-    unread: true,
-    link: '/user/profile',
-  },
-  {
-    id: 'notif-app-3',
-    title: 'Application Active',
-    message: 'Application APP-2024-001 is awaiting discretionary institutional review.',
-    time: '1d ago',
+    id: 'notif-app-fallback',
+    title: 'Application Workspace Active',
+    message: 'Submit an application to track assessment status and reviewer evidence requests here.',
+    time: 'Today',
     unread: false,
     link: '/user/applications',
   },
@@ -50,7 +48,7 @@ const REVIEWER_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-rev-1',
     title: 'New Application in Queue',
-    message: 'Arjun Verma (Score 742, Lower Est. Risk) requires review.',
+    message: 'New application registered for underwriter review.',
     time: '5m ago',
     unread: true,
     link: '/admin/applications',
@@ -58,7 +56,7 @@ const REVIEWER_NOTIFICATIONS: NotificationItem[] = [
   {
     id: 'notif-rev-2',
     title: 'Model Governance Audit',
-    message: 'Model version 2.4-vol-tree passed Fairlearn demographic parity.',
+    message: 'Model version 1.0.0 active with Fairlearn diagnostic parity.',
     time: '1h ago',
     unread: true,
     link: '/admin/model-insights',
@@ -88,8 +86,85 @@ export function Header() {
   const isReviewer = userRole === 'REVIEWER';
 
   useEffect(() => {
-    setNotifications(isReviewer ? REVIEWER_NOTIFICATIONS : APPLICANT_NOTIFICATIONS);
-  }, [isReviewer]);
+    if (isReviewer) {
+      setNotifications(REVIEWER_NOTIFICATIONS);
+      return;
+    }
+    if (!isApplicant || !user?.id) {
+      setNotifications(APPLICANT_FALLBACK_NOTIFICATIONS);
+      return;
+    }
+
+    let cancelled = false;
+    const loadApplicantNotifications = async () => {
+      try {
+        const profile = await api.getApplicantByUserId(user.id);
+        if (!profile || cancelled) return;
+        const apps = await api.getApplicationsByApplicant(profile.id);
+        if (cancelled) return;
+
+        const items: NotificationItem[] = [];
+        await Promise.all(
+          (apps || []).map(async (app) => {
+            const purpose = app.loan_purpose || 'Credit Application';
+            const shortId = app.id.substring(0, 8);
+            try {
+              const reviews = await api.getReviewsByApplication(app.id);
+              if (reviews.length > 0) {
+                const latest = reviews[0];
+                if (latest.outcome === 'ADDITIONAL_INFORMATION_REQUIRED') {
+                  items.push({
+                    id: `rev-${latest.id}`,
+                    title: `Evidence Required: ${purpose}`,
+                    message: `[#${shortId}] ${(latest.notes || 'Reviewer requested additional verification evidence.').replace(/\n+/g, ' ')}`,
+                    time: formatRelativeTime(latest.created_at),
+                    unread: true,
+                    link: `/user/applications/${app.id}`,
+                    tone: 'warning',
+                  });
+                } else if (latest.outcome === 'REVIEWED') {
+                  items.push({
+                    id: `rev-${latest.id}`,
+                    title: `Review Recorded: ${purpose}`,
+                    message: `[#${shortId}] ${(latest.notes || 'A reviewer has recorded a decision readout for this application.').replace(/\n+/g, ' ')}`,
+                    time: formatRelativeTime(latest.created_at),
+                    unread: false,
+                    link: `/user/applications/${app.id}`,
+                  });
+                } else if (latest.outcome === 'ESCALATED') {
+                  items.push({
+                    id: `rev-${latest.id}`,
+                    title: `Manual Review: ${purpose}`,
+                    message: `[#${shortId}] ${(latest.notes || 'Application escalated for further manual underwriting review.').replace(/\n+/g, ' ')}`,
+                    time: formatRelativeTime(latest.created_at),
+                    unread: true,
+                    link: `/user/applications/${app.id}`,
+                    tone: 'warning',
+                  });
+                }
+              }
+            } catch {
+              // Non-blocking per application
+            }
+          })
+        );
+
+        if (cancelled) return;
+        // Sort unread warning notifications first
+        items.sort((a, b) => Number(b.unread) - Number(a.unread));
+        setNotifications(items.length > 0 ? items : APPLICANT_FALLBACK_NOTIFICATIONS);
+      } catch {
+        if (!cancelled) {
+          setNotifications(APPLICANT_FALLBACK_NOTIFICATIONS);
+        }
+      }
+    };
+
+    void loadApplicantNotifications();
+    return () => {
+      cancelled = true;
+    };
+  }, [isReviewer, isApplicant, user?.id, pathname]);
 
   useEffect(() => {
     function handleClickOutside(e: MouseEvent) {
@@ -146,7 +221,7 @@ export function Header() {
             </div>
             <div className="flex flex-col">
               <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                PARAKH
+                CREDORA
                 <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
                   AI
                 </span>
@@ -232,7 +307,7 @@ export function Header() {
               <div
                 role="dialog"
                 aria-label="Notifications Panel"
-                className="absolute right-0 top-full mt-2 w-80 sm:w-96 rounded-2xl border border-border bg-surface dark:bg-surface-elevated shadow-card-elevated z-50 overflow-hidden text-foreground"
+                className="absolute right-0 top-full mt-2 w-[calc(100vw-2rem)] max-w-sm sm:w-96 rounded-2xl border border-border bg-surface dark:bg-surface-elevated shadow-card-elevated z-50 overflow-hidden text-foreground"
               >
                 <div className="flex items-center justify-between px-4 py-3 border-b border-border bg-surface-highlight/30">
                   <div className="flex items-center gap-2">
@@ -268,7 +343,9 @@ export function Header() {
                         className={cn(
                           'size-2 rounded-full mt-1.5 shrink-0',
                           n.unread
-                            ? 'bg-[#472393] dark:bg-foreground'
+                            ? n.tone === 'warning'
+                              ? 'bg-amber-500'
+                              : 'bg-[#472393] dark:bg-foreground'
                             : 'bg-transparent'
                         )}
                       />

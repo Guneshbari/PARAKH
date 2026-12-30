@@ -16,9 +16,9 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: 'PARAKH | Volatility-Aware Credit Assessment for the Invisible',
+  title: 'CREDORA | Alternative Credit Assessment Platform for Students and Gig Workers',
   description:
-    'Explainable alternative credit intelligence evaluating cashflow patterns, gig platform resilience, and recovery dynamics.',
+    'Explainable alternative credit assessment platform for students and gig workers using academic funding, cashflow patterns, and financial resilience.',
 };
 
 export const viewport: Viewport = {
@@ -31,7 +31,7 @@ export const viewport: Viewport = {
 const antiFlashScript = `
 (function() {
   try {
-    var stored = localStorage.getItem('parakh-theme');
+    var stored = localStorage.getItem('credora-theme');
     var theme = stored === 'light' ? 'light' : 'dark';
     if (theme === 'light') {
       document.documentElement.classList.add('light');

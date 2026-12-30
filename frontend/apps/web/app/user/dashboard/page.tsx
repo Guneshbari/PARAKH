@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import {
   Sparkles,
   PlusCircle,
@@ -44,6 +45,7 @@ import type {
 
 export default function UserDashboardPage() {
   const { user, isLoading: authLoading } = useAuth();
+  const router = useRouter();
 
   const [isLoading, setIsLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -51,6 +53,9 @@ export default function UserDashboardPage() {
   const [applications, setApplications] = useState<CreditApplication[]>([]);
   const [latestAssessment, setLatestAssessment] = useState<CreditAssessmentResult | null>(null);
   const [rawProfileData, setRawProfileData] = useState<BackendApplicantProfile | null>(null);
+  const [evidenceRequests, setEvidenceRequests] = useState<
+    Array<{ applicationId: string; loanPurpose: string; notes: string; createdAt: string }>
+  >([]);
 
   const fetchDashboardData = useCallback(async () => {
     if (!user) return;
@@ -71,6 +76,12 @@ export default function UserDashboardPage() {
       }
 
       setRawProfileData(rawProfile);
+
+      // Segment isolation: route STUDENT applicants directly to their dedicated Student Workspace
+      if (rawProfile?.applicant_segment === 'STUDENT') {
+        router.replace('/user/student');
+        return;
+      }
 
       if (!rawProfile) {
         // No applicant profile yet
@@ -127,6 +138,32 @@ export default function UserDashboardPage() {
         adaptApplication(a, rawProfile, idx === 0 ? assessmentResult : null)
       );
 
+      // Fetch any reviewer evidence requests for each application
+      const pendingRequests: Array<{
+        applicationId: string;
+        loanPurpose: string;
+        notes: string;
+        createdAt: string;
+      }> = [];
+      await Promise.all(
+        rawApps.map(async (rawApp) => {
+          try {
+            const reviews = await api.getReviewsByApplication(rawApp.id);
+            if (reviews.length > 0 && reviews[0].outcome === 'ADDITIONAL_INFORMATION_REQUIRED') {
+              pendingRequests.push({
+                applicationId: rawApp.id,
+                loanPurpose: rawApp.loan_purpose || 'Credit Application',
+                notes: reviews[0].notes || 'Reviewer requested additional verification evidence.',
+                createdAt: reviews[0].created_at,
+              });
+            }
+          } catch {
+            // Non-blocking
+          }
+        })
+      );
+
+      setEvidenceRequests(pendingRequests);
       setApplications(adaptedApps);
       setLatestAssessment(assessmentResult);
     } catch (err: unknown) {
@@ -151,7 +188,7 @@ export default function UserDashboardPage() {
       <div className="py-24 text-center space-y-4 max-w-md mx-auto">
         <div className="size-10 rounded-full border-2 border-primary border-t-transparent animate-spin mx-auto" />
         <h2 className="text-base font-semibold text-foreground">Loading your dashboard...</h2>
-        <p className="text-xs text-foreground-muted">Fetching verified application records from PARAKH.</p>
+        <p className="text-xs text-foreground-muted">Fetching verified application records from CREDORA.</p>
       </div>
     );
   }
@@ -212,7 +249,7 @@ export default function UserDashboardPage() {
             </Button>
           </Link>
           {latestAssessment && (
-            <Link href={`/user/results/${latestAssessment.id}`}>
+            <Link href={`/user/results/${applications[0]?.id || latestAssessment.applicantId || latestAssessment.id}`}>
               <Button variant="secondary" className="gap-1.5 text-xs sm:text-sm rounded-full cursor-pointer">
                 <span>Full Report</span>
                 <ArrowRight className="size-3.5" />
@@ -221,6 +258,44 @@ export default function UserDashboardPage() {
           )}
         </div>
       </section>
+
+      {/* PER-APPLICATION REVIEWER EVIDENCE REQUESTS BANNER */}
+      {evidenceRequests.length > 0 && (
+        <section className="space-y-3">
+          {evidenceRequests.map((req) => (
+            <Card key={req.applicationId} className="p-4 sm:p-5 border-amber-500/40 bg-amber-500/10 space-y-2">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h2 className="text-sm font-semibold text-foreground flex items-center gap-2">
+                  <AlertCircle className="size-4 text-amber-600 dark:text-amber-400 shrink-0" />
+                  <span>Action Required: Reviewer Requested Verification Evidence</span>
+                </h2>
+                <div className="flex items-center gap-2">
+                  <Badge variant="outline" className="text-xs font-medium">{req.loanPurpose}</Badge>
+                  <Badge variant="outline" className="font-mono text-[10px]">
+                    #{req.applicationId.substring(0, 8)}
+                  </Badge>
+                </div>
+              </div>
+              <p className="text-xs text-foreground-secondary whitespace-pre-line">{req.notes}</p>
+              <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                <span className="text-[11px] text-foreground-muted">
+                  Requested: {new Date(req.createdAt).toLocaleString()}
+                </span>
+                <Link href={`/user/applications/${req.applicationId}`}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    className="rounded-full text-xs border-amber-500/40 text-amber-700 dark:text-amber-300 hover:bg-amber-500/10 cursor-pointer"
+                  >
+                    View Application &amp; Respond
+                    <ArrowRight className="size-3 ml-1" />
+                  </Button>
+                </Link>
+              </div>
+            </Card>
+          ))}
+        </section>
+      )}
 
       {/* 2. HERO ASSESSMENT SCORE & CONTEXTUAL AI CARD OR EMPTY STATE */}
       {latestAssessment ? (
@@ -233,7 +308,7 @@ export default function UserDashboardPage() {
             <div className="lg:col-span-5 flex flex-col justify-between gap-4">
               <AIInsightCard
                 insight="Your verified cashflow telemetry confirms continuous earning cycles with low debt obligations, qualifying you for alternative credit evaluation."
-                detail="Traditional bureaus heavily penalize off-peak weekly swings. PARAKH evaluates your verified recovery velocity and timely utility settlements."
+                detail="Traditional bureaus heavily penalize off-peak weekly swings. CREDORA evaluates your verified recovery velocity and timely utility settlements."
                 actionLabel="View Methodology"
               />
 
@@ -291,7 +366,11 @@ export default function UserDashboardPage() {
                     title="Shock Rebound Speed"
                     value={10}
                     suffix=" Days"
-                    pillLabel={`${Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)}% Recovery`}
+                    pillLabel={
+                      latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                        ? `${Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)}% Recovery`
+                        : 'Uncalculated'
+                    }
                     pillVariant="secondary"
                     subtext="Average days to baseline earnings"
                     icon={Zap}
@@ -323,7 +402,11 @@ export default function UserDashboardPage() {
               </div>
 
               <CashflowVolatilityChart
-                recoveryRate={Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)}
+                recoveryRate={
+                  latestAssessment.volatilityProfile.recoveryRateAfterLowIncome != null
+                    ? Math.round(latestAssessment.volatilityProfile.recoveryRateAfterLowIncome * 100)
+                    : null
+                }
                 title="Verified UPI & Platform Cashflow Consistency"
               />
             </section>

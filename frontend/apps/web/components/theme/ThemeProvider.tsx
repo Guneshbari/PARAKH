@@ -18,8 +18,8 @@ const ThemeContext = createContext<ThemeContextValue>({
   setTheme: () => {},
 });
 
-const STORAGE_KEY = 'parakh-theme';
-const THEME_CHANGE_EVENT = 'parakh-theme-change';
+const STORAGE_KEY = 'credora-theme';
+const THEME_CHANGE_EVENT = 'credora-theme-change';
 
 function subscribeToTheme(callback: () => void) {
   if (typeof window === 'undefined') {
