@@ -769,3 +769,25 @@ Verified compliant:
 - **Tracker Totals:** **46** findings (`VERIFIED_RESOLVED`: 12, `VERIFICATION_PENDING`: 17, `IMPLEMENTED_UNVERIFIED`: 2, `PARTIALLY_REMEDIATED`: 10, `DEFERRED`: 1, `OPEN`: 4) and **19** preserved `VERIFY-*` items.
 - **Frozen ML Artifacts & Student Policy:** All 6 SHA-256 digests under `models/artifacts/` verified unchanged before and after testing; `credora-student-deterministic v1.2.0` untouched.
 - **Secret Hygiene:** 0 tracked `.env`/`.pem`/`.key`/`.p12` files (excluding `.env.example`); 0 private-key markers.
+
+---
+
+## 32. Final Issue Resolution, Full-Stack Verification & Playwright Browser E2E Addendum
+
+**Branch:** `inti-dev`  
+**Baseline Commit:** `1fa2ff7`  
+**Date:** 2026-12-30  
+**Final Verdict:** **`IMPLEMENTATION ACCEPTED — PARTIAL VERIFICATION`**
+
+### Key Resolutions & Verified Results
+- **`ML-04` (`VERIFIED_RESOLVED`):** Pinned `scikit-learn==1.9.1` in `backend/requirements.txt` and `requirements-ml.txt`. Full Python 3.11 ML/data/benchmark suite passed **`312 passed, 0 failed, 22 warnings`** (including `test_predicted_probabilities_bounded` and `test_impact_benchmark.py`, 0 `InconsistentVersionWarning`s).
+- **`ST-08` (`VERIFIED_RESOLVED`):** Updated `StudentService._apply_verification()` in `backend/app/services/student.py` to preserve original `evidence_provenance` independently of `verification_status`. Regression test `test_st08_verification_preserves_original_evidence_provenance` passed. Section 6 tracker inconsistency reconciled.
+- **`ML-05` (`OPEN` — Model Governance Decision):** Quantified all 17 adapter defaults vs `CreditRiskPreprocessor.fitted_medians_`. Because defaults are mixed (some optimistic, some conservative), silently replacing them shifts scores materially; left open pending explicit ML governance approval.
+- **`OPS-03` (`PARTIALLY_REMEDIATED`):** Live Vercel frontend (`https://credora-sable-zeta.vercel.app/`) verified reachable (`HTTP/2 200`, HSTS + security headers present, 0 console errors/warnings, proper unauthenticated redirects on `/user/dashboard` and `/admin/dashboard`, 0 horizontal overflow across `360x800`, `768x1024`, `1280x720`, and `1440x900`). Live backend URL/CORS/auth parity pending (`VERIFY-S09-02`).
+- **Frontend Build & Typecheck Fixes (`VERIFY-S01-03`, `VERIFY-S01-04` PASSED):** Fixed 5 real `tsc --noEmit` errors across `frontend/apps/web/app/admin/applications/[id]/page.tsx` (missing `Eye`/`Download`, typed `BackendReviewOutcomeCreate`) and `frontend/packages/api/index.ts` (swapped `ApiError` constructor argument order). `npm ci`, `npm run typecheck` (0 errors), and `npm --workspace=web run build` (`20/20` static pages, 3 dynamic routes) all passed. `npm run lint` reported 127 pre-existing problems (81 errors, 46 warnings — mostly `@typescript-eslint/no-explicit-any`).
+- **Previously Skipped Python 3.11 Router & SHAP Suites:** `VERIFY-S01-01` (all 6 security router tests after fixing missing `gig_work_type` in test fixture), `VERIFY-S03-01` (`test_document_requests.py`), `VERIFY-S05-01` (`test_batch_d_shap_and_history.py`), and `test_live_readiness_endpoint_returns_200_and_503` all passed. Fixed 2 missing `typing.Any` imports in `test_phase13a2_sufficiency_gate.py` and `test_phase13a3_telemetry_pipeline.py`.
+
+See full reports:
+- [CREDORA_FINAL_ISSUE_RESOLUTION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_FINAL_ISSUE_RESOLUTION_REPORT.md)
+- [CREDORA_PLAYWRIGHT_FULL_WEBSITE_E2E_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_PLAYWRIGHT_FULL_WEBSITE_E2E_REPORT.md)
+- [CREDORA_FINAL_VERIFICATION_EVIDENCE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_FINAL_VERIFICATION_EVIDENCE.md)
