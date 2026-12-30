@@ -52,9 +52,9 @@ for (const [role, c] of Object.entries(CREDS)) {
 }
 
 const results = [];
-function record(id, name, status, detail = '') {
-  results.push({ id, name, status, detail });
-  console.log(`[${status}] ${id} — ${name}${detail ? ` (${detail})` : ''}`);
+function record(id, name, status, layer = 'UI', detail = '') {
+  results.push({ id, name, layer, status, detail });
+  console.log(`[${status}] [${layer}] ${id} — ${name}${detail ? ` (${detail})` : ''}`);
 }
 
 async function apiJson(endpoint, { method = 'GET', token = null, body = undefined } = {}) {
@@ -125,7 +125,7 @@ async function main() {
           `Expected unauthenticated ${route} to redirect to /login, got ${page.url()}`
         );
       }
-      record('E2E-AUTH-01', 'Unauthenticated protected routes redirect to /login', 'PASS');
+      record('E2E-AUTH-01', 'Unauthenticated protected routes redirect to /login', 'PASS', 'UI');
 
       // Invalid credentials rejected by backend
       const badLogin = await apiJson('/api/v1/auth/login', {
@@ -133,12 +133,12 @@ async function main() {
         body: { email: CREDS.student.email, password: 'WrongPassword-Invalid-999!' },
       });
       assert.equal(badLogin.status, 401, `Expected 401 on invalid password, got ${badLogin.status}`);
-      record('E2E-AUTH-03', 'Invalid credentials rejected with HTTP 401', 'PASS');
+      record('E2E-AUTH-03', 'Invalid credentials rejected with HTTP 401', 'PASS', 'API');
 
       // Tampered JWT rejected by backend
       const badJwt = await apiJson('/api/v1/auth/me', { token: 'invalid.jwt.token' });
       assert.equal(badJwt.status, 401, `Expected 401 on invalid JWT, got ${badJwt.status}`);
-      record('E2E-AUTH-05', 'Invalid/tampered JWT rejected with HTTP 401', 'PASS');
+      record('E2E-AUTH-05', 'Invalid/tampered JWT rejected with HTTP 401', 'PASS', 'API');
 
       await ctx.close();
     }
@@ -160,6 +160,9 @@ async function main() {
 
       await loginViaUI(page, 'applicant', CREDS.student.email, CREDS.student.password, '/user/');
       await page.goto(`${BASE_URL}/user/student`, { waitUntil: 'networkidle' });
+      const stuBody = await page.locator('body').innerText();
+      assert.ok(stuBody.includes('CI Verification Institute'), 'Student UI must render PostgreSQL-backed institution name');
+      await page.goto(`${BASE_URL}/user/student?tab=apply`, { waitUntil: 'networkidle' });
       await page.screenshot({ path: path.join(OUT_DIR, 'student-dashboard.png') });
 
       const studentProfileRes = await apiJson(`/api/v1/applicants/user/${studentAuth.user_id}`, {
@@ -215,6 +218,7 @@ async function main() {
         'E2E-STUDENT',
         'Student UI login, segment isolation, consent, deterministic assessment & reload persistence',
         'PASS',
+        'UI+API/DB',
         `app=${studentAppId}`
       );
       await ctx.close();
@@ -233,6 +237,7 @@ async function main() {
 
       await loginViaUI(page, 'applicant', CREDS.gig.email, CREDS.gig.password, '/user/');
       await page.goto(`${BASE_URL}/user/dashboard`, { waitUntil: 'networkidle' });
+      await page.goto(`${BASE_URL}/user/applications/new`, { waitUntil: 'networkidle' });
       await page.screenshot({ path: path.join(OUT_DIR, 'gig-worker-dashboard.png') });
 
       const gigProfileRes = await apiJson(`/api/v1/applicants/user/${gigAuth.user_id}`, {
@@ -296,6 +301,7 @@ async function main() {
         'E2E-GIG-WORKER',
         'Gig Worker UI login, segment isolation, insufficient telemetry gate (null score) & persistence',
         'PASS',
+        'UI+API/DB',
         `app=${gigAppId}`
       );
       await ctx.close();
@@ -310,7 +316,7 @@ async function main() {
       assert.equal(sReadG.status, 403, `Student must not read Gig Worker app, got ${sReadG.status}`);
       const gReadS = await apiJson(`/api/v1/applications/${studentAppId}`, { token: gigAuth.access_token });
       assert.equal(gReadS.status, 403, `Gig Worker must not read Student app, got ${gReadS.status}`);
-      record('E2E-AUTH-06', 'Cross-applicant ownership isolation enforced (HTTP 403)', 'PASS');
+      record('E2E-AUTH-06', 'Cross-applicant ownership isolation enforced (HTTP 403)', 'PASS', 'API');
 
       // Applicant blocked from Reviewer/Admin endpoints
       const sAudit = await apiJson('/api/v1/audit-logs', { token: studentAuth.access_token });
@@ -329,7 +335,7 @@ async function main() {
         },
       });
       assert.equal(rCreateAdmin.status, 403, `Reviewer must not create ADMIN user, got ${rCreateAdmin.status}`);
-      record('E2E-AUTH-04', 'Server-side RBAC boundaries enforced across APPLICANT/REVIEWER/ADMIN', 'PASS');
+      record('E2E-AUTH-04', 'Server-side RBAC boundaries enforced across APPLICANT/REVIEWER/ADMIN', 'PASS', 'API');
     }
 
     // ------------------------------------------------------------------
@@ -389,7 +395,7 @@ async function main() {
       const escApp = await apiJson(`/api/v1/applications/${gigEscAppId}`, { token: reviewerAuth.access_token });
       assert.equal(escApp.data.status, 'MANUAL_REVIEW');
 
-      record('E2E-REVIEWER', 'Reviewer UI queue + 3 independent review outcomes + negative 422 check', 'PASS');
+      record('E2E-REVIEWER', 'Reviewer UI queue + 3 independent review outcomes + negative 422 check', 'PASS', 'UI+API/DB');
       await ctx.close();
     }
 
@@ -408,7 +414,7 @@ async function main() {
       await page.locator('button[type="submit"]').first().click();
       await page.waitForTimeout(800);
       assert.ok(page.url().includes('/login'), 'ADMIN must be rejected on Reviewer portal');
-      record('E2E-AUTH-PORTAL-ADMIN-ON-REV', 'ADMIN rejected on Reviewer portal (UI RBAC)', 'PASS');
+      record('E2E-AUTH-PORTAL-ADMIN-ON-REV', 'ADMIN rejected on Reviewer portal (UI RBAC)', 'PASS', 'UI');
 
       await page.goto(`${BASE_URL}/login?role=admin`, { waitUntil: 'networkidle' });
       await page.getByTestId('login-email-input').fill(CREDS.reviewer.email);
@@ -416,12 +422,14 @@ async function main() {
       await page.locator('button[type="submit"]').first().click();
       await page.waitForTimeout(800);
       assert.ok(page.url().includes('/login'), 'REVIEWER must be rejected on Admin portal');
-      record('E2E-AUTH-PORTAL-REV-ON-ADMIN', 'REVIEWER rejected on Admin portal (UI RBAC)', 'PASS');
+      record('E2E-AUTH-PORTAL-REV-ON-ADMIN', 'REVIEWER rejected on Admin portal (UI RBAC)', 'PASS', 'UI');
 
       // Genuine Admin portal login
       await loginViaUI(page, 'admin', CREDS.admin.email, CREDS.admin.password, '/admin/');
       for (const route of ['/admin/dashboard', '/admin/analytics', '/admin/audit-logs', '/admin/model-insights']) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
+        const textLen = (await page.locator('body').innerText()).trim().length;
+        assert.ok(textLen > 50, `Admin route ${route} rendered empty content`);
       }
       await page.screenshot({ path: path.join(OUT_DIR, 'admin-dashboard.png') });
 
@@ -429,7 +437,7 @@ async function main() {
       assert.equal(auditRes.status, 200, `Admin audit logs failed: ${auditRes.status}`);
       assert.ok(Array.isArray(auditRes.data) && auditRes.data.length > 0, 'Expected non-empty audit logs');
 
-      record('E2E-ADMIN', 'Admin UI pages + backend-persisted audit logs verified', 'PASS');
+      record('E2E-ADMIN', 'Admin UI pages + backend-persisted audit logs verified', 'PASS', 'UI+API/DB');
       await ctx.close();
     }
 

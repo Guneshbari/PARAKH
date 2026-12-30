@@ -813,3 +813,12 @@ Resolved **all 79 ESLint errors and 46 warnings** across 28 frontend files (`63`
 **Report:** [CREDORA_AUTHENTICATED_E2E_VERIFICATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_AUTHENTICATED_E2E_VERIFICATION_REPORT.md)
 
 All 6 baseline CI jobs (`backend-unit-security-api`, `postgresql-16-integration`, `ml-regression-and-benchmarks`, `frontend-lint-typecheck-build`, `docker-production-smoke`, `playwright-public-responsive-smoke`) passed on commit `72b5d2e`. Added the mandatory 7th job **`authenticated-playwright-e2e`** exercising real UI login, Student, Gig Worker, Reviewer, Admin, RBAC, cross-applicant isolation, negative security, and PostgreSQL persistence. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain preserved.
+
+---
+
+## 35. Segment 11C Addendum — 7/7 Green Full-Stack CI (`6ad1c08`) & Layer-Attributed E2E
+
+**7/7 Green Full-Stack CI (`6ad1c08`):** https://github.com/Guneshbari/PARAKH/actions/runs/52804581326  
+**Backend Regression CI (`6ad1c08`):** https://github.com/Guneshbari/PARAKH/actions/runs/52804581329 (`success`)  
+
+All 7 jobs in `CREDORA Full-Stack CI` passed on commit `6ad1c08`, including `authenticated-playwright-e2e` with masked disposable CI-only accounts, genuine Admin portal login, and UI RBAC mismatch rejection. `authenticated-full-stack.mjs` now tags every check by execution layer (`UI`, `API`, `DB`) and asserts PostgreSQL-backed content across Student, Gig Worker, Reviewer, and Admin pages. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain honestly preserved.

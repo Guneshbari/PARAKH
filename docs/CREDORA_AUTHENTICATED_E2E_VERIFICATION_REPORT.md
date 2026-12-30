@@ -73,3 +73,36 @@
   - Added genuine **`Admin`** portal tab (`data-testid="portal-tab-admin"`, `?role=admin`, restricted copy/badge) in `frontend/apps/web/app/login/page.tsx`, ensuring `activeRole === 'admin'` is never overridden by auto-detection and leaving `AuthContext.login()` RBAC completely intact.
   - Updated `frontend/apps/web/e2e/authenticated-full-stack.mjs` to log Admin in via `/login?role=admin` and added explicit negative UI RBAC assertions (`E2E-AUTH-PORTAL-ADMIN-ON-REV` and `E2E-AUTH-PORTAL-REV-ON-ADMIN`).
 - **Local Checks:** `node --check`, `eslint app/login/page.tsx --max-warnings=0`, and `npm run typecheck` all exited **`0`**.
+
+---
+
+## 7. Segment 11C — 7/7 Green CI Run (`6ad1c08`) & Explicit Layer Attribution
+
+### Confirmed 7/7 Green Remote CI (`run 52804581326`, commit `6ad1c08`)
+- **`CREDORA Full-Stack CI`:** https://github.com/Guneshbari/PARAKH/actions/runs/52804581326 — **`completed | success` (ALL 7 JOBS)**
+  - `backend-unit-security-api`: **`success`**
+  - `postgresql-16-integration`: **`success`**
+  - `ml-regression-and-benchmarks`: **`success`**
+  - `frontend-lint-typecheck-build`: **`success`**
+  - `docker-production-smoke`: **`success`**
+  - `playwright-public-responsive-smoke`: **`success`**
+  - `authenticated-playwright-e2e`: **`success`** *(with masked disposable CI-only accounts, genuine Admin portal tab, and UI RBAC mismatch checks!)*
+- **`Backend Regression & Integrity CI` (`run 52804581329`):** **`completed | success`** — https://github.com/Guneshbari/PARAKH/actions/runs/52804581329
+
+### Explicit UI vs API vs DB Coverage Matrix (Honest Attribution)
+| Test ID | Layer | What Executed |
+| :--- | :---: | :--- |
+| `E2E-AUTH-01` | **UI** | Unauthenticated redirects from `/user/dashboard`, `/user/student`, `/admin/dashboard` → `/login` |
+| `E2E-AUTH-03` / `05` | **API** | Invalid password (`401`) and tampered JWT (`401`) rejected by backend |
+| `E2E-AUTH-PORTAL-ADMIN-ON-REV` | **UI** | `ADMIN` rejected on `/login?role=reviewer` (RBAC preserved) |
+| `E2E-AUTH-PORTAL-REV-ON-ADMIN` | **UI** | `REVIEWER` rejected on `/login?role=admin` (RBAC preserved) |
+| `E2E-AUTH-04` / `06` | **API** | Cross-applicant `403` both directions; `APPLICANT` blocked from `/audit-logs` & `/analytics/portfolio`; `REVIEWER` blocked from creating `ADMIN` |
+| `E2E-STUDENT` | **UI + API/DB** | Real UI login + `/user/student` PostgreSQL-backed institution assertion + `?tab=apply` render; app create, DPDP consent, deterministic assess (`risk_probability === null`) via API; reload persistence in UI |
+| `E2E-GIG-WORKER` | **UI + API/DB** | Real UI login + `/user/dashboard` & `/user/applications/new` render; app create, consent, insufficient telemetry gate (`INSUFFICIENT`, `credit_score === null`) via API; reload persistence in UI |
+| `E2E-REVIEWER` | **UI + API/DB** | Real UI login + `/admin/applications` queue render; 3 independent outcomes (`ADDITIONAL_INFORMATION_REQUIRED`, `ESCALATED` → `MANUAL_REVIEW`, `REVIEWED` → `COMPLETED`) + invalid `422` via API |
+| `E2E-ADMIN` | **UI + API/DB** | Genuine `/login?role=admin` UI login + `/admin/dashboard`, `/admin/analytics`, `/admin/audit-logs`, `/admin/model-insights` non-empty content assertions + backend-persisted audit logs |
+
+**Remaining Open / Partial Findings:**
+- `ML-05`: **`OPEN`** (model-governance approval required; untouched).
+- `OPS-03`: **`PARTIALLY_REMEDIATED`** (Vercel public frontend verified; live production backend URL/CORS/auth parity unverified).
+- **Student policy `credora-student-deterministic v1.2.0` & all 6 frozen ML artifacts:** Untouched.
