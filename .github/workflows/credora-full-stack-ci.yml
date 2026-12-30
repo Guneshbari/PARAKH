@@ -102,6 +102,7 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
       - name: Run Alembic migrations and verify single head
+        id: alembic_migrate
         run: |
           alembic upgrade head
           CURRENT=$(alembic current | awk '{print $1}' | tail -n 1)
@@ -110,21 +111,55 @@ jobs:
       - name: Verify live PostgreSQL check_consent_has_owner constraint
         run: |
           python - <<'EOF'
+          import uuid
           import psycopg
           conn_str = "postgresql://credora_ci:credora_ci_password@localhost:5432/credora_ci"
           with psycopg.connect(conn_str) as conn:
               with conn.cursor() as cur:
+                  # 1. Orphan consent row must fail SPECIFICALLY with check_consent_has_owner
                   try:
                       cur.execute(
-                          "INSERT INTO consents (id, purpose, is_granted, created_at, updated_at) "
-                          "VALUES (gen_random_uuid(), 'credit_assessment', true, now(), now())"
+                          "INSERT INTO consents "
+                          "(id, application_id, applicant_profile_id, data_source, purpose, granted, granted_at, created_at, updated_at) "
+                          "VALUES (%s, NULL, NULL, 'PLATFORM', 'credit_assessment', true, now(), now(), now())",
+                          (uuid.uuid4(),),
                       )
                       raise AssertionError("Expected CheckViolation for orphaned consent row")
-                  except psycopg.errors.CheckViolation:
+                  except psycopg.errors.CheckViolation as exc:
+                      cname = getattr(exc.diag, "constraint_name", None)
+                      print(f"Caught CheckViolation constraint_name={cname}")
+                      assert cname == "check_consent_has_owner", (
+                          f"Expected check_consent_has_owner, got {cname}"
+                      )
                       conn.rollback()
-                      print("OK: check_consent_has_owner enforced by PostgreSQL 16")
+                      print("OK: check_consent_has_owner rejected orphan consent row.")
+
+                  # 2. Valid consent row with an owner must succeed (then roll back cleanly)
+                  user_id = uuid.uuid4()
+                  profile_id = uuid.uuid4()
+                  consent_id = uuid.uuid4()
+                  cur.execute(
+                      "INSERT INTO users (id, email, password_hash, role, is_active, created_at, updated_at) "
+                      "VALUES (%s, %s, 'ci-placeholder-hash', 'APPLICANT', true, now(), now())",
+                      (user_id, f"ci-consent-{user_id}@example.test"),
+                  )
+                  cur.execute(
+                      "INSERT INTO applicant_profiles (id, user_id, applicant_segment, gig_work_type, created_at, updated_at) "
+                      "VALUES (%s, %s, 'GIG_WORKER', 'DELIVERY', now(), now())",
+                      (profile_id, user_id),
+                  )
+                  cur.execute(
+                      "INSERT INTO consents "
+                      "(id, application_id, applicant_profile_id, data_source, purpose, granted, granted_at, created_at, updated_at) "
+                      "VALUES (%s, NULL, %s, 'PLATFORM', 'credit_assessment', true, now(), now(), now())",
+                      (consent_id, profile_id),
+                  )
+                  assert cur.rowcount == 1, "Expected 1 consent row inserted"
+                  conn.rollback()
+                  print("OK: valid owned consent row inserted and rolled back cleanly.")
           EOF
       - name: Run live PostgreSQL integration tests
+        if: always() && steps.alembic_migrate.outcome == 'success'
         run: |
           mkdir -p test-results
           pytest \
@@ -240,7 +275,6 @@ jobs:
 
   docker-production-smoke:
     name: docker-production-smoke
-    needs: [backend-unit-security-api, frontend-lint-typecheck-build]
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -288,9 +322,8 @@ jobs:
           path: test-results/docker-compose.log
           if-no-files-found: ignore
 
-  playwright-authenticated-e2e:
-    name: playwright-authenticated-e2e
-    needs: [postgresql-16-integration, frontend-lint-typecheck-build]
+  playwright-public-responsive-smoke:
+    name: playwright-public-responsive-smoke
     runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
@@ -300,8 +333,11 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
-      - name: Install Playwright Chromium
-        run: npx -y playwright install --with-deps chromium
+      - name: Install Playwright and Chromium locally in /tmp/pw
+        run: |
+          mkdir -p /tmp/pw
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
       - name: Start isolated Docker Compose stack
         run: |
           docker compose up --build -d
@@ -312,7 +348,9 @@ jobs:
             fi
             sleep 2
           done
-      - name: Run Playwright responsive & auth-redirect smoke suite
+      - name: Run Playwright public, responsive & auth-redirect smoke suite
+        env:
+          NODE_PATH: /tmp/pw/node_modules
         run: |
           mkdir -p test-results/playwright
           node -e '
