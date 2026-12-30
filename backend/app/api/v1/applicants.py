@@ -33,7 +33,7 @@ def create_applicant_profile(
 ) -> ApplicantProfileResponse:
     """Create a new gig worker profile with ownership validation."""
     target_user_id = profile_in.user_id or user_id or current_user.id
-    if current_user.role == UserRole.APPLICANT and target_user_id != current_user.id:
+    if current_user.role != UserRole.ADMIN and target_user_id != current_user.id:
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: cannot create profile for another user account.",

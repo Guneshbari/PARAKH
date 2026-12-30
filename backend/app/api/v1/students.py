@@ -6,6 +6,8 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 
 from app.api.deps import get_current_active_user, get_db
+from app.core.audit_events import AuditAction, AuditOutcome
+from app.services.audit import AuditService
 from app.models.student import (
     StudentExpenseRecord,
     StudentFundingRecord,
@@ -40,6 +42,28 @@ def get_student_service(db: Session = Depends(get_db)) -> StudentService:
     return StudentService(db=db)
 
 
+def _record_student_access_denied(
+    student_service: StudentService,
+    student_profile: StudentProfile,
+    current_user: User,
+    action: AuditAction,
+    reason: str,
+) -> None:
+    try:
+        AuditService(db=student_service.db).record_event(
+            action=action,
+            entity_type="StudentProfile",
+            entity_id=str(student_profile.id),
+            user_id=current_user.id,
+            actor_role=current_user.role,
+            outcome=AuditOutcome.DENIED,
+            metadata={"reason": reason},
+            commit=True,
+        )
+    except Exception:
+        pass
+
+
 def _assert_student_owner_or_staff(
     student_service: StudentService,
     student_profile: StudentProfile,
@@ -51,12 +75,26 @@ def _assert_student_owner_or_staff(
     if current_user.role == UserRole.REVIEWER:
         if allow_reviewers:
             return
+        _record_student_access_denied(
+            student_service,
+            student_profile,
+            current_user,
+            AuditAction.ACCESS_DENIED,
+            "Reviewers cannot modify applicant student records.",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: reviewers cannot modify applicant student records.",
         )
     ap = student_service.get_applicant_profile(student_profile.applicant_profile_id)
     if ap.user_id != current_user.id:
+        _record_student_access_denied(
+            student_service,
+            student_profile,
+            current_user,
+            AuditAction.OWNERSHIP_VIOLATION,
+            "Cannot access another student's profile or records.",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
             detail="Access denied: cannot access another student's profile or records.",
@@ -240,7 +278,10 @@ def update_funding_record(
     sp = student_service.get_student_profile(rec.student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=False)
     updated = student_service.update_funding_record(record_id, payload, current_user.id)
-    return StudentFundingRecordResponse.model_validate(updated)
+    resp = StudentFundingRecordResponse.model_validate(updated)
+    if current_user.role == UserRole.APPLICANT:
+        resp.reviewer_notes = None
+    return resp
 
 
 @router.delete(
@@ -341,7 +382,10 @@ def update_expense_record(
     sp = student_service.get_student_profile(rec.student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=False)
     updated = student_service.update_expense_record(record_id, payload, current_user.id)
-    return StudentExpenseRecordResponse.model_validate(updated)
+    resp = StudentExpenseRecordResponse.model_validate(updated)
+    if current_user.role == UserRole.APPLICANT:
+        resp.reviewer_notes = None
+    return resp
 
 
 @router.delete(
@@ -442,7 +486,10 @@ def update_liquidity_record(
     sp = student_service.get_student_profile(rec.student_profile_id)
     _assert_student_owner_or_staff(student_service, sp, current_user, allow_reviewers=False)
     updated = student_service.update_liquidity_record(record_id, payload, current_user.id)
-    return StudentLiquidityRecordResponse.model_validate(updated)
+    resp = StudentLiquidityRecordResponse.model_validate(updated)
+    if current_user.role == UserRole.APPLICANT:
+        resp.reviewer_notes = None
+    return resp
 
 
 @router.delete(

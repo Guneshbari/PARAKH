@@ -30,12 +30,17 @@ EOF
 echo "Executing Alembic schema migrations..."
 alembic upgrade head
 
-echo "Verifying default active model version and admin..."
+echo "Verifying default active model version..."
 python - << 'EOF'
+import os
 from app.core.database import SessionLocal
 from app.models.user import User, UserRole
 from app.models.model_version import ModelVersion
 from app.core.security import hash_password
+
+app_env = os.environ.get("APP_ENV", "development").lower().strip()
+is_production = app_env == "production"
+reset_demo_passwords = os.environ.get("RESET_DEMO_PASSWORDS", "false").lower().strip() == "true"
 
 with SessionLocal() as db:
     if not db.query(ModelVersion).first():
@@ -48,6 +53,11 @@ with SessionLocal() as db:
         )
         db.add(mv)
         print("Seeded default active ModelVersion.")
+
+    if is_production:
+        db.commit()
+        print("Skipping demo user seeding in production environment.")
+        raise SystemExit(0)
 
     admin_email = "admin@parakh.com"
     if not db.query(User).filter(User.email == admin_email).first():
@@ -77,9 +87,10 @@ with SessionLocal() as db:
         db.flush()
         print(f"Seeded demo applicant user ({applicant_email}).")
     else:
-        app_user.password_hash = hash_password("Password123!")
-        app_user.is_active = True
-        db.flush()
+        if reset_demo_passwords:
+            app_user.password_hash = hash_password("Password123!")
+            app_user.is_active = True
+            db.flush()
 
     if not db.query(ApplicantProfile).filter(ApplicantProfile.user_id == app_user.id).first():
         profile = ApplicantProfile(
@@ -105,9 +116,10 @@ with SessionLocal() as db:
         db.add(rev_user)
         print(f"Seeded demo reviewer user ({reviewer_email}).")
     else:
-        rev_user.password_hash = hash_password("Password123!")
-        rev_user.is_active = True
-        rev_user.role = UserRole.REVIEWER
+        if reset_demo_passwords:
+            rev_user.password_hash = hash_password("Password123!")
+            rev_user.is_active = True
+            rev_user.role = UserRole.REVIEWER
 
     # Seed Demo Student Applicant: student.demo@credora.example
     from datetime import date

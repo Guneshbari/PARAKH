@@ -4,28 +4,26 @@ from app.api.errors import register_exception_handlers
 from app.api.router import api_router
 from app.core.config import settings
 
+_is_prod = settings.APP_ENV.lower().strip() == "production"
+_enable_docs = (not _is_prod) if settings.ENABLE_API_DOCS is None else settings.ENABLE_API_DOCS
+
 app = FastAPI(
     title=settings.APP_NAME,
     version=settings.VERSION,
     description="Backend API for CREDORA, an explainable alternative credit assessment platform for students and gig workers.",
-    debug=settings.DEBUG,
-    docs_url="/docs",
-    redoc_url="/redoc",
-    openapi_url="/openapi.json",
+    debug=settings.DEBUG and not _is_prod,
+    docs_url="/docs" if _enable_docs else None,
+    redoc_url="/redoc" if _enable_docs else None,
+    openapi_url="/openapi.json" if _enable_docs else None,
 )
 
-# Enable CORS for frontend integration
+# Enable CORS for frontend integration using explicit allowlist
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=[
-        "http://localhost:3000",
-        "http://127.0.0.1:3000",
-        "http://localhost:3001",
-        "http://127.0.0.1:3001",
-    ],
+    allow_origins=settings.get_cors_origins(),
     allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
+    allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+    allow_headers=["Authorization", "Content-Type", "Accept", "X-Request-ID"],
 )
 
 # Register centralized exception handlers for domain & assessment errors

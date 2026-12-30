@@ -1,12 +1,13 @@
 """Financial signal ingestion and retrieval API routes."""
 from typing import List, Optional
 from uuid import UUID
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 from app.api.deps import (
     check_application_ownership,
     get_financial_signal_service,
     get_current_active_user,
 )
+from app.core.config import settings
 from app.models.user import User
 from app.schemas.financial_signal import (
     FinancialSignalCreate,
@@ -45,7 +46,13 @@ def create_financial_signal(
         current_user,
         allow_reviewers=False,
     )
-    check_consent = bool(enforce_consent or require_consent)
+    # Enforce consent by default; forbid disabling consent enforcement in production.
+    check_consent = True if enforce_consent is None and require_consent is None else bool(enforce_consent or require_consent)
+    if not check_consent and settings.APP_ENV.lower().strip() == "production":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Consent enforcement cannot be disabled in production.",
+        )
     data = signal_in.model_dump()
     data["application_id"] = application_id
     signal = signal_service.create_signal(data, enforce_consent=check_consent)

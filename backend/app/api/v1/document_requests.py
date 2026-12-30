@@ -1,8 +1,10 @@
 """Document request API routes for structured verification evidence requests."""
+import re
 from typing import List, Optional
 from uuid import UUID
 from fastapi import APIRouter, Depends, File, HTTPException, UploadFile, status
 from fastapi.responses import FileResponse
+from app.core.config import settings
 from app.api.deps import (
     check_application_ownership,
     get_current_active_user,
@@ -110,7 +112,22 @@ async def submit_document(
     doc_service: DocumentRequestService = Depends(get_document_request_service),
 ) -> DocumentSubmissionResponse:
     """Submit document for a pending document request."""
-    content = await file.read()
+    max_bytes = settings.MAX_UPLOAD_SIZE_BYTES
+    chunks: List[bytes] = []
+    total_read = 0
+    chunk_size = 64 * 1024
+    while True:
+        chunk = await file.read(chunk_size)
+        if not chunk:
+            break
+        total_read += len(chunk)
+        if total_read > max_bytes:
+            raise HTTPException(
+                status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+                detail=f"File exceeds maximum allowed size of {max_bytes // (1024 * 1024)} MB.",
+            )
+        chunks.append(chunk)
+    content = b"".join(chunks)
     submitted_doc, doc_req = doc_service.submit_document(
         application_id=application_id,
         request_id=request_id,
@@ -176,14 +193,15 @@ def get_submitted_document_file(
     )
     media_type = submitted_doc.mime_type or "application/octet-stream"
     disposition = "attachment" if (download or submitted_doc.file_type in ("XLS", "XLSX")) else "inline"
-    filename = submitted_doc.original_filename
+    raw_filename = submitted_doc.original_filename or "document"
+    safe_filename = re.sub(r'[\r\n"\\/:*?<>|\x00-\x1f\x7f]', "_", raw_filename).strip() or "document"
     headers = {
-        "Content-Disposition": f'{disposition}; filename="{filename}"'
+        "Content-Disposition": f'{disposition}; filename="{safe_filename}"'
     }
     return FileResponse(
         path=file_path,
         media_type=media_type,
-        filename=filename if disposition == "attachment" else None,
+        filename=safe_filename if disposition == "attachment" else None,
         headers=headers,
     )
 

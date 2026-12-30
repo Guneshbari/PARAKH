@@ -576,3 +576,26 @@ Verified compliant:
 - **Unverified Capabilities:** Live browser UI interactions, Vercel production frontend ↔ backend connectivity, concurrent DB write behavior, and `test_impact_benchmark.py` (missing `seaborn`).
 - **Confirmed Defects:** **44 total** (9 Critical, 7 High, 13 Medium, 11 Low, 4 Informational).
 - **Immediate Blockers:** Restore `7b10ef2` merge fallout across 6 frontend files + `backend/app/models/__init__.py`, create Alembic merge migration, and fix `DPDP-01`, `SEC-01`, `BE-02`, and `ML-01` before any deployment or further feature work.
+
+---
+
+## 22. Segment 01 Remediation Addendum — Authentication, Authorization & Security Hardening
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_01_SECURITY_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_01_SECURITY_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **SEC-01** | HIGH | **FIXED** | `.env.example` switched to `APP_ENV=development` with explicit production warning & `CORS_ORIGINS`; `backend/docker-entrypoint.sh` gates demo seeding to non-production and only resets demo passwords if `RESET_DEMO_PASSWORDS=true`. |
+| **SEC-02** | MEDIUM | **FIXED** | `backend/app/api/v1/users.py` now validates active DB user & `UserRole.ADMIN` role before allowing `REVIEWER`/`ADMIN` creation; non-admins blocked from toggling `is_active` on `PATCH /users/{id}`. |
+| **SEC-03** | MEDIUM | **FIXED** | `backend/app/api/v1/document_requests.py` streams uploads in 64 KB chunks capped at `MAX_UPLOAD_SIZE_BYTES` (returns 413) and sanitizes `Content-Disposition` filenames against CR/LF/quotes/path separators. |
+| **SEC-04** | LOW | **FIXED (PARTIAL)** | `CORS_ORIGINS` env-configurable allowlist (rejects `*` in production), `DEBUG=True` rejected in production, `JWT_ALGORITHM` locked to `HS256`, OpenAPI docs disabled in production by default (`ENABLE_API_DOCS` override). Login rate limiting remains open. |
+| **DPDP-01** | HIGH | **FIXED (PROD)** | `assessments.py` and `financial_signals.py` now default `check_consent=True` and reject `?enforce_consent=false` / `?require_consent=false` with HTTP 403 when `APP_ENV=production`. |
+| **ST-03** | MEDIUM | **FIXED** | `students.py` redacts `reviewer_notes` for `APPLICANT` on `PATCH /funding/{id}`, `/expenses/{id}`, `/liquidity/{id}`; `StudentService._invalidate_verification()` clears `reviewer_notes = None`. |
+| **ST-07** | LOW | **FIXED** | `students.py` records `AuditAction.OWNERSHIP_VIOLATION` / `ACCESS_DENIED` on HTTP 403 in `_assert_student_owner_or_staff`. |
+| **BE-05** | LOW | **FIXED (PARTIAL)** | `applicants.py` and `applications.py` block `REVIEWER` from creating profiles/applications for other users. `GET /model-versions*` left readable by authenticated users. |
+| **FE-08** | MEDIUM | **FIXED (PARTIAL)** | Added `setOnUnauthorized` to `@parakh/api`, wired global 401 logout/redirect in `AuthContext.tsx`, fixed `ADMIN` role-mismatch error message, added `Secure` cookie flag on HTTPS. Next.js `middleware.ts` remains open. |
+| **JWT / bcrypt hardening** | ADDITIONAL | **FIXED** | `security.py` enforces `ALLOWED_JWT_ALGORITHMS = ("HS256",)`, requires `nbf`/`iat`/`exp`/`sub`, blocks reserved-claim overrides in `extra_claims`, and rejects >72-byte UTF-8 passwords in `hash_password`, `verify_password`, `UserCreate`, and `UserUpdate`. |
+
+**Verification:** `69 passed, 8 skipped, 14 warnings` (`test_segment01_security.py`, `test_student_workflow.py`, `test_consent_privacy.py`, `test_services.py`, `test_schemas.py`) + `py_compile` clean on all 12 modified backend Python files. See Segment 01 report for environmental skips (`python-multipart` / `node_modules`).

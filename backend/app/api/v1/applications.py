@@ -63,7 +63,7 @@ def create_application(
     application_service: ApplicationService = Depends(get_application_service),
 ) -> ApplicationResponse:
     """Create a new credit application with profile ownership enforcement."""
-    if current_user.role == UserRole.APPLICANT:
+    if current_user.role != UserRole.ADMIN:
         applicant_service = ApplicantService(db=application_service.db)
         profile = applicant_service.get_profile(application_in.applicant_profile_id)
         if profile.user_id != current_user.id:

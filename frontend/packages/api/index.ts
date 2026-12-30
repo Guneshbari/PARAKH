@@ -104,6 +104,10 @@ export class ParakhApiClient {
     this.token = null;
   }
 
+  setOnUnauthorized(handler?: () => void): void {
+    this.onUnauthorized = handler;
+  }
+
   public async request<T>(endpoint: string, options?: ApiRequestOptions): Promise<T> {
     const method = (options?.method || 'GET').toUpperCase();
     const isIdempotent = method === 'GET' || method === 'HEAD';

@@ -197,6 +197,7 @@ class StudentService:
             VerificationStatus.PENDING_REVIEW,
         )
         record.verification_status = VerificationStatus.UNVERIFIED
+        record.reviewer_notes = None
         # Never allow an edited record to retain INDEPENDENTLY_VERIFIED provenance
         if record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED and "evidence_provenance" not in updates:
             has_ref = bool(updates.get("evidence_reference", record.evidence_reference))
