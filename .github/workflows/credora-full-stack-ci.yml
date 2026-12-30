@@ -396,3 +396,59 @@ jobs:
           name: playwright-e2e-artifacts
           path: test-results/playwright/
           if-no-files-found: ignore
+
+  authenticated-playwright-e2e:
+    name: authenticated-playwright-e2e
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    env:
+      E2E_BASE_URL: http://127.0.0.1:3000
+      E2E_API_URL: http://127.0.0.1:8000
+      E2E_STUDENT_EMAIL: student.demo@credora.example
+      E2E_STUDENT_PASSWORD: Password123!
+      E2E_GIG_EMAIL: arjun.verma@example.com
+      E2E_GIG_PASSWORD: Password123!
+      E2E_REVIEWER_EMAIL: reviewer@parakh.internal
+      E2E_REVIEWER_PASSWORD: Password123!
+      E2E_ADMIN_EMAIL: admin@parakh.com
+      E2E_ADMIN_PASSWORD: AdminPassword123!
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Playwright and Chromium locally in /tmp/pw
+        run: |
+          mkdir -p /tmp/pw
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
+      - name: Start isolated Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 40); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "Full stack ready"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+      - name: Run authenticated full-role Playwright E2E suite
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node frontend/apps/web/e2e/authenticated-full-stack.mjs
+      - name: Collect stack logs and tear down
+        if: always()
+        run: |
+          mkdir -p test-results/authenticated-e2e
+          docker compose logs --no-color > test-results/authenticated-e2e/stack.log || true
+          docker compose down -v || true
+      - name: Upload authenticated E2E artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: authenticated-playwright-e2e-artifacts
+          path: test-results/authenticated-e2e/
+          if-no-files-found: ignore
