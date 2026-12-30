@@ -654,3 +654,26 @@ Verified compliant:
 | **ST-06** | LOW | **VERIFIED_RESOLVED** | Replaced `date.today()` with `datetime.now(timezone.utc).date()` in `is_funding_record_currently_active()`, `compute_student_financial_summary()`, and `assess_student_profile()` so reference dates match UTC ISO timestamps. |
 
 **Verification:** `43 passed, 21 warnings in 5.92s` (`test_segment04_student_engine.py`, `test_student_workflow.py`, `test_segment03_api_business_logic.py`, `test_ml_boundary.py`, `test_ml_integration.py`). Zero changes to Gig Worker ML pipeline, frozen artifacts, or policy version `credora-student-deterministic v1.2.0`.
+
+---
+
+## 26. Segment 05 Remediation Addendum — Gig Worker ML Pipeline
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_05_GIG_WORKER_ML_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_05_GIG_WORKER_ML_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **ML-01** | CRITICAL | **VERIFICATION_PENDING** | `backend/app/services/model_version.py` now runs `FeatureEngineer().transform(df)` before `preprocessor.transform(df_engineered)` so all 9 `feat_eng_*` features are computed instead of imputed to constant medians. Live global SHAP aggregation pending (`VERIFY-S05-01`). |
+| **ML-02** | HIGH | **VERIFIED_RESOLVED** | `TelemetryFeaturePipeline.extract_features()` now sorts payouts and shifts chronologically before feature math. Verified by `test_ml02_unsorted_telemetry_produces_identical_features`. |
+| **ML-03** | HIGH | **VERIFIED_RESOLVED** | Added payout/shift deduplication and rejected `None`/`NaN`/`Inf`/negative payout amounts. Verified by `test_ml03_duplicate_and_invalid_payouts_filtered`. |
+| **ML-06** | MEDIUM | **VERIFIED_RESOLVED** | Added `_first_not_none()` helper replacing truthy `or` expressions so legitimate `0.0` values are preserved. Verified by `test_ml06_legitimate_zero_values_not_dropped_by_truthy_or`. |
+| **ML-07** | MEDIUM | **VERIFIED_RESOLVED** | `_parse_date()` converts timezone-aware datetimes to UTC before `.date()`; `explicit_observed_days` clamped to `[0, 90]`. Verified by `test_ml07_utc_date_parsing_and_clamped_observed_days`. |
+| **ML-08** | MEDIUM | **PARTIALLY_REMEDIATED** | `compute_global_shap()` now respects `settings.ML_PREPROCESSOR_PATH`; `ML_MODEL_PATH` fallback, audit action label, and bare `except` blocks remain open for cleanup. |
+| **ML-09** | LOW | **PARTIALLY_REMEDIATED** | Added `loan_purpose` to `optional_candidates` (18 items matching `feature_derivation.py`). `ml_model_adapter.py:496` `utilization` clipping remains open. |
+| **ML-04** | HIGH | **OPEN** | Unpinned ML deps & sklearn `1.9.1` vs `1.6.1` mismatch still open (frozen artifacts intentionally untouched). |
+| **ML-05** | MEDIUM | **OPEN** | Optimistic defaults for optional features in `ml_model_adapter.py` left intact to avoid silently altering frozen-model scoring without recalibration. |
+
+**Artifact Integrity:** All 6 SHA-256 hashes under `models/artifacts/` are **identical** before and after Segment 05.  
+**Verification:** `43 passed, 21 warnings in 5.78s` (`test_segment05_ml_pipeline.py`, `test_ml_boundary.py`, `test_ml_integration.py`, `test_segment04_student_engine.py`, `test_student_workflow.py`). Student engine untouched.

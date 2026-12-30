@@ -42,17 +42,17 @@ This document is the **single authoritative, continuously maintained remediation
 | Metric | Count |
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
-| `VERIFIED_RESOLVED` | **8** |
-| `VERIFICATION_PENDING` | **8** |
+| `VERIFIED_RESOLVED` | **12** |
+| `VERIFICATION_PENDING` | **9** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
-| `PARTIALLY_REMEDIATED` | **6** |
+| `PARTIALLY_REMEDIATED` | **8** |
 | `DEFERRED` | **1** |
-| `OPEN` | **21** |
+| `OPEN` | **14** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Outstanding Verification Items (`VERIFY-*`)** | **13** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03)* |
+| **Outstanding Verification Items (`VERIFY-*`)** | **14** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03 + 1 Segment 05)* |
 
-*Check sum:* `8 + 8 + 2 + 6 + 1 + 21 + 0 + 0 = 46`.
+*Check sum:* `12 + 9 + 2 + 8 + 1 + 14 + 0 + 0 = 46`.
 
 ---
 
@@ -94,15 +94,15 @@ This document is the **single authoritative, continuously maintained remediation
 | `ST-05` | Student Config | LOW | `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS` unused by `StudentService` | `backend/app/services/student.py` | Gap Analysis / S03 | `VERIFIED_RESOLVED` | S03 | `test_student_service_forwards_max_liquidity_age_days_setting` PASSED | None | Closed |
 | `ST-06` | Student Engine | LOW | Server-local `date.today()` mixed with UTC timestamps | `backend/app/assessment/student_engine.py` | Gap Analysis / S04 | `VERIFIED_RESOLVED` | S04 | Replaced with `datetime.now(timezone.utc).date()` + `test_segment04_student_engine.py` PASSED | None | Closed |
 | `ST-08` | Student Service | INFO | Verifying record overwrites `evidence_provenance` with `INDEPENDENTLY_VERIFIED` | `backend/app/services/student.py:221-222` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Consider keeping provenance immutable | Deferred |
-| `ML-01` | ML Governance | CRITICAL | `compute_global_shap()` skips `FeatureEngineer.transform()`, imputing 9 `feat_eng_*` to constants | `backend/app/services/model_version.py:485-491` | Gap Analysis | `OPEN` | — | Verified parquet has 0 `feat_eng_*` cols | Call `FeatureEngineer().transform(df)` before preprocessor | Future |
-| `ML-02` | ML Pipeline | HIGH | Unsorted telemetry corrupts trend, drawdown, recovery, and idle-streak features | `backend/app/assessment/pipeline.py:302-345` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Sort payouts/shifts chronologically before math | Future |
-| `ML-03` | ML Pipeline | HIGH | No deduplication or `NaN`/`Inf`/negative guard on runtime telemetry | `backend/app/assessment/pipeline.py:302-345` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Deduplicate events & reject invalid amounts | Future |
+| `ML-01` | ML Governance | CRITICAL | `compute_global_shap()` skips `FeatureEngineer.transform()`, imputing 9 `feat_eng_*` to constants | `backend/app/services/model_version.py` | Gap Analysis / S05 | `VERIFICATION_PENDING` | S05 | `FeatureEngineer().transform(df)` added before preprocessor; static test PASSED | Live global SHAP run on full parquet (`VERIFY-S05-01`) | S05 Verify |
+| `ML-02` | ML Pipeline | HIGH | Unsorted telemetry corrupts trend, drawdown, recovery, and idle-streak features | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml02_unsorted_telemetry_produces_identical_features` PASSED | None | Closed |
+| `ML-03` | ML Pipeline | HIGH | No deduplication or `NaN`/`Inf`/negative guard on runtime telemetry | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml03_duplicate_and_invalid_payouts_filtered` PASSED | None | Closed |
 | `ML-04` | ML Dependencies | HIGH | Unpinned ML deps cause sklearn `1.9.1` vs `1.6.1` `AttributeError` | `backend/requirements.txt`, `requirements-ml.txt` | Gap Analysis | `OPEN` | — | `test_predicted_probabilities_bounded` FAILED | Pin exact ML dependency versions | Future |
-| `ML-05` | ML Adapter | MEDIUM | Optimistic defaults for missing optional features instead of `NaN` | `ml_model_adapter.py:160-305`, `pipeline.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Pass `NaN` for missing optional signals | Future |
-| `ML-06` | ML Pipeline | MEDIUM | Truthy `or` drops legitimate `0.0` values | `backend/app/assessment/pipeline.py:385,391-426,511` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Replace with `is not None` checks | Future |
-| `ML-07` | ML Pipeline | MEDIUM | Timezone offset truncation & unclamped `explicit_observed_days` | `backend/app/assessment/pipeline.py:72-87,320-335` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Convert aware datetimes to UTC; clamp `[0, 90]` | Future |
-| `ML-08` | ML Governance | MEDIUM | Wrong `ML_MODEL_PATH`, hardcoded preprocessor path, wrong audit action, bare `except` | `backend/app/services/model_version.py:409-604` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Fix config refs & audit action; log errors | Future |
-| `ML-09` | ML Pipeline | LOW | `optional_candidates` off-by-one (17 vs 18); `utilization` clips `total_dti` to `[0, 1]` | `pipeline.py:537-556`, `ml_model_adapter.py:496` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Align candidate count & utilization field | Future |
+| `ML-05` | ML Adapter | MEDIUM | Optimistic defaults for missing optional features instead of `NaN` | `ml_model_adapter.py:160-305`, `pipeline.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Pass `NaN` for missing optional signals (requires scoring impact review) | Future |
+| `ML-06` | ML Pipeline | MEDIUM | Truthy `or` drops legitimate `0.0` values | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml06_legitimate_zero_values_not_dropped_by_truthy_or` PASSED | None | Closed |
+| `ML-07` | ML Pipeline | MEDIUM | Timezone offset truncation & unclamped `explicit_observed_days` | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml07_utc_date_parsing_and_clamped_observed_days` PASSED | None | Closed |
+| `ML-08` | ML Governance | MEDIUM | Wrong `ML_MODEL_PATH`, hardcoded preprocessor path, wrong audit action, bare `except` | `backend/app/services/model_version.py` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | Now respects `settings.ML_PREPROCESSOR_PATH` | Clean `ML_MODEL_PATH`, audit action label, and bare `except` | Future |
+| `ML-09` | ML Pipeline | LOW | `optional_candidates` off-by-one (17 vs 18); `utilization` clips `total_dti` to `[0, 1]` | `pipeline.py`, `ml_model_adapter.py:496` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | `loan_purpose` added to `optional_candidates` (18 items) | Fix `utilization` clipping in `ml_model_adapter.py:496` | Future |
 | `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add `UPLOAD_DIR`, non-root `USER`, slim copies | Future |
 | `OPS-02` | CI / QA | HIGH | CI workflow runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml:25-28` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add full backend, ML, data, & frontend jobs | Future |
 | `OPS-03` | Deployment | LOW | No `vercel.json`; live Vercel URL connectivity unverified | Repo root / Vercel | Gap Analysis | `OPEN` | — | Offline sandbox blocked live check | Verify live Vercel ↔ backend CORS/URL | Future |
@@ -145,6 +145,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFY-S02-06` | S02 | Persistence & pool lifecycle across app/DB restart | No running PostgreSQL 16 instance | Docker Compose | `docker compose stop && docker compose start && python3 scripts/test_docker_integration.py --verify-persistence` | Records survive restart intact | Live DB Verify |
 | `VERIFY-S02-07` | S02 | Live PostgreSQL enforcement of `check_consent_has_owner` | No running PostgreSQL 16 instance | Disposable PostgreSQL 16 | Attempt `INSERT` into `consents` with both FK columns `NULL` | PostgreSQL raises `CheckViolation` | Live DB Verify |
 | `VERIFY-S03-01` | S03 | Live HTTP execution of `GET /applications/{id}/document-requests/pending-check` | `python-multipart` missing in local Python 3.9 | Backend venv / Docker | `cd backend && pytest tests/test_document_requests.py -v` | Endpoint returns HTTP 200 `{ "has_pending": ... }` for owner & reviewer | S03 Verify / CI |
+| `VERIFY-S05-01` | S05 | Live `compute_global_shap()` execution verifying non-zero variance across all 9 `feat_eng_*` features | Requires pinned sklearn/shap + `python-multipart` test env | Backend venv / Docker | `cd backend && pytest tests/test_batch_d_shap_and_history.py -v` | All 9 `feat_eng_*` features show non-constant SHAP values | S05 Verify / CI |
 
 ---
 
@@ -175,4 +176,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 02 (Database) | 2026-12-30 | `673eb16` | `DB-POOL` | 2 (`BE-01`, `DB-03`) | 5 S02 items pending/partial + 1 deferred | `112 passed, 11 skipped` |
 | Master Tracker Init | 2026-12-30 | `05bc2bb` | 0 (reconciled all 46) | 3 total | 7 pending, 2 unverified, 5 partial, 1 deferred, 28 open | Documentation reconciliation only |
 | Segment 03 (API & Logic) | 2026-12-30 | `38272e4` | 0 | 2 (`ST-04`, `ST-05`) | `BE-02` pending, `BE-04` partial (+ `VERIFY-S03-01`) | `20 passed, 1 skipped` (S03 + mock); `130 passed, 12 skipped` (broader isolated before compat revert) |
-| Segment 04 (Student Engine) | 2026-12-30 | *(this commit)* | 0 | 3 (`ST-01`, `ST-02`, `ST-06`) | 0 new pending | `43 passed, 21 warnings` (S04 + student + S03 + ML isolation) |
+| Segment 04 (Student Engine) | 2026-12-30 | `8c3d085` | 0 | 3 (`ST-01`, `ST-02`, `ST-06`) | 0 new pending | `43 passed, 21 warnings` (S04 + student + S03 + ML isolation) |
+| Segment 05 (Gig Worker ML) | 2026-12-30 | *(this commit)* | 0 | 4 (`ML-02`, `ML-03`, `ML-06`, `ML-07`) | `ML-01` pending, `ML-08`/`ML-09` partial (+ `VERIFY-S05-01`) | `43 passed, 21 warnings` (S05 + ML boundary/integration + Student isolation) |
