@@ -42,17 +42,17 @@ This document is the **single authoritative, continuously maintained remediation
 | Metric | Count |
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
-| `VERIFIED_RESOLVED` | **5** |
+| `VERIFIED_RESOLVED` | **8** |
 | `VERIFICATION_PENDING` | **8** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
 | `PARTIALLY_REMEDIATED` | **6** |
 | `DEFERRED` | **1** |
-| `OPEN` | **24** |
+| `OPEN` | **21** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
 | **Outstanding Verification Items (`VERIFY-*`)** | **13** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03)* |
 
-*Check sum:* `5 + 8 + 2 + 6 + 1 + 24 + 0 + 0 = 46`.
+*Check sum:* `8 + 8 + 2 + 6 + 1 + 21 + 0 + 0 = 46`.
 
 ---
 
@@ -88,11 +88,11 @@ This document is the **single authoritative, continuously maintained remediation
 | `FE-09` | Frontend / Packaging | INFO | Missing `@parakh/api` dep & `typecheck` script; unused `@tanstack/react-query`; non-runnable `apps/mobile` | `frontend/apps/web/package.json`, `apps/mobile/` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Fix package metadata; decide `apps/mobile` fate | Future |
 | `BE-02` | Backend / API | HIGH | `/document-requests/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `backend/app/api/v1/document_requests.py` | Gap Analysis / S03 | `VERIFICATION_PENDING` | S03 | Static order & kwarg test PASSED in `test_segment03_api_business_logic.py` | Execute live HTTP test with `python-multipart` (`VERIFY-S03-01`) | S03 Verify |
 | `BE-04` | Backend / Assessment | MEDIUM | Risk-tier cutoff mismatch (`0.20/0.45` vs `700/550`); mock `INSUFFICIENT` returns `0.5000` | `output_formatter.py`, `ml_engine.py`, `mock.py` | Gap Analysis / S03 | `PARTIALLY_REMEDIATED` | S03 | Added `is_insufficient_evidence: True`; kept `0.5000` for existing test compat | Align risk-tier cutoffs & decide mock `None` contract change | Future |
-| `ST-01` | Student Engine | MEDIUM | `ONE_TIME` / inactive / ended funding pollutes `eligible_records` → `avg_prov` → score | `backend/app/assessment/student_engine.py:242-250,291-298` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Append to `eligible_records` after frequency/active filters | Future |
-| `ST-02` | Student Engine | MEDIUM | `₹0.00` recurring expenses pass sufficiency gate & can verify category | `student_engine.py:300-304`, `schemas/student.py` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add `if monthly <= 0: continue` guard | Future |
+| `ST-01` | Student Engine | MEDIUM | `ONE_TIME` / inactive / ended funding pollutes `eligible_records` → `avg_prov` → score | `backend/app/assessment/student_engine.py` | Gap Analysis / S04 | `VERIFIED_RESOLVED` | S04 | `test_st01_one_time_and_inactive_records_do_not_affect_score` PASSED | None | Closed |
+| `ST-02` | Student Engine | MEDIUM | `₹0.00` recurring expenses pass sufficiency gate & can verify category | `backend/app/assessment/student_engine.py` | Gap Analysis / S04 | `VERIFIED_RESOLVED` | S04 | `test_st02_zero_recurring_expense_does_not_pass_sufficiency_gate` PASSED | None | Closed |
 | `ST-04` | Student Schema | LOW | Missing upper bound (`le`/`max_digits`) on student monetary fields vs `Numeric(12, 2)` | `backend/app/schemas/student.py` | Gap Analysis / S03 | `VERIFIED_RESOLVED` | S03 | `test_student_monetary_schemas_enforce_numeric_12_2_upper_bound` PASSED | None | Closed |
 | `ST-05` | Student Config | LOW | `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS` unused by `StudentService` | `backend/app/services/student.py` | Gap Analysis / S03 | `VERIFIED_RESOLVED` | S03 | `test_student_service_forwards_max_liquidity_age_days_setting` PASSED | None | Closed |
-| `ST-06` | Student Engine | LOW | Server-local `date.today()` mixed with UTC timestamps | `backend/app/assessment/student_engine.py:160,210,560-561` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Use UTC date consistently | Future |
+| `ST-06` | Student Engine | LOW | Server-local `date.today()` mixed with UTC timestamps | `backend/app/assessment/student_engine.py` | Gap Analysis / S04 | `VERIFIED_RESOLVED` | S04 | Replaced with `datetime.now(timezone.utc).date()` + `test_segment04_student_engine.py` PASSED | None | Closed |
 | `ST-08` | Student Service | INFO | Verifying record overwrites `evidence_provenance` with `INDEPENDENTLY_VERIFIED` | `backend/app/services/student.py:221-222` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Consider keeping provenance immutable | Deferred |
 | `ML-01` | ML Governance | CRITICAL | `compute_global_shap()` skips `FeatureEngineer.transform()`, imputing 9 `feat_eng_*` to constants | `backend/app/services/model_version.py:485-491` | Gap Analysis | `OPEN` | — | Verified parquet has 0 `feat_eng_*` cols | Call `FeatureEngineer().transform(df)` before preprocessor | Future |
 | `ML-02` | ML Pipeline | HIGH | Unsorted telemetry corrupts trend, drawdown, recovery, and idle-streak features | `backend/app/assessment/pipeline.py:302-345` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Sort payouts/shifts chronologically before math | Future |
@@ -174,4 +174,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 01 (Security) | 2026-12-30 | `1c792a4` | `JWT-BCRYPT` | 1 (`JWT-BCRYPT`) | 9 S01 items pending/partial + 34 other | `69 passed, 8 skipped` |
 | Segment 02 (Database) | 2026-12-30 | `673eb16` | `DB-POOL` | 2 (`BE-01`, `DB-03`) | 5 S02 items pending/partial + 1 deferred | `112 passed, 11 skipped` |
 | Master Tracker Init | 2026-12-30 | `05bc2bb` | 0 (reconciled all 46) | 3 total | 7 pending, 2 unverified, 5 partial, 1 deferred, 28 open | Documentation reconciliation only |
-| Segment 03 (API & Logic) | 2026-12-30 | *(this commit)* | 0 | 2 (`ST-04`, `ST-05`) | `BE-02` pending, `BE-04` partial (+ `VERIFY-S03-01`) | `20 passed, 1 skipped` (S03 + mock); `130 passed, 12 skipped` (broader isolated before compat revert) |
+| Segment 03 (API & Logic) | 2026-12-30 | `38272e4` | 0 | 2 (`ST-04`, `ST-05`) | `BE-02` pending, `BE-04` partial (+ `VERIFY-S03-01`) | `20 passed, 1 skipped` (S03 + mock); `130 passed, 12 skipped` (broader isolated before compat revert) |
+| Segment 04 (Student Engine) | 2026-12-30 | *(this commit)* | 0 | 3 (`ST-01`, `ST-02`, `ST-06`) | 0 new pending | `43 passed, 21 warnings` (S04 + student + S03 + ML isolation) |

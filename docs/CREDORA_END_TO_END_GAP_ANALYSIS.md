@@ -638,3 +638,19 @@ Verified compliant:
 
 **API Inventory:** **79** registered v1 routes across 14 routers under `backend/app/api/v1/`.  
 **Verification:** `20 passed, 1 skipped, 13 warnings` (`test_segment03_api_business_logic.py` + `test_mock_assessment_engine.py`), and `130 passed, 12 skipped` across the broader isolated backend run (re-run after reverting `mock.py` compat change & fixing test mock).
+
+---
+
+## 25. Segment 04 Remediation Addendum — Student Assessment Engine
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_04_STUDENT_ASSESSMENT_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_04_STUDENT_ASSESSMENT_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **ST-01** | MEDIUM | **VERIFIED_RESOLVED** | Moved `eligible_records.append(...)` after `ONE_TIME`, active-date, and `monthly <= 0` guards in `backend/app/assessment/student_engine.py`. Verified by `test_st01_one_time_and_inactive_records_do_not_affect_score`. |
+| **ST-02** | MEDIUM | **VERIFIED_RESOLVED** | Normalized expense amount and enforced `if monthly <= 0: continue` before incrementing `eligible_recurring_expense_count` or `verified_recurring_expense_count`. Verified by `test_st02_zero_recurring_expense_does_not_pass_sufficiency_gate`. |
+| **ST-06** | LOW | **VERIFIED_RESOLVED** | Replaced `date.today()` with `datetime.now(timezone.utc).date()` in `is_funding_record_currently_active()`, `compute_student_financial_summary()`, and `assess_student_profile()` so reference dates match UTC ISO timestamps. |
+
+**Verification:** `43 passed, 21 warnings in 5.92s` (`test_segment04_student_engine.py`, `test_student_workflow.py`, `test_segment03_api_business_logic.py`, `test_ml_boundary.py`, `test_ml_integration.py`). Zero changes to Gig Worker ML pipeline, frozen artifacts, or policy version `credora-student-deterministic v1.2.0`.

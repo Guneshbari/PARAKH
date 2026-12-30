@@ -157,7 +157,7 @@ def is_funding_record_currently_active(
         return False
     if record.payment_status and record.payment_status.upper() == "ENDED":
         return False
-    ref_date = as_of or date.today()
+    ref_date = as_of or datetime.now(timezone.utc).date()
     if record.end_date and record.end_date < ref_date:
         return False
     if record.start_date and record.start_date > ref_date:
@@ -207,7 +207,7 @@ def compute_student_financial_summary(
     max_liquidity_age_days: int = MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
 ) -> Dict[str, Any]:
     """Compute reproducible monthly financial metrics from eligible student records."""
-    ref_date = as_of or date.today()
+    ref_date = as_of or datetime.now(timezone.utc).date()
 
     earned_monthly = Decimal("0.00")
     scholarship_grant_monthly = Decimal("0.00")
@@ -239,8 +239,6 @@ def compute_student_financial_summary(
             rejected_funding_count += 1
             continue
 
-        eligible_records.append(rec)
-
         if rec.frequency == FundingFrequency.ONE_TIME:
             if rec.is_active:
                 one_time_total += Decimal(str(rec.amount))
@@ -253,6 +251,7 @@ def compute_student_financial_summary(
         if monthly <= 0:
             continue
 
+        eligible_records.append(rec)
         active_source_monthly.append((rec, monthly))
         if rec.verification_status == VerificationStatus.VERIFIED:
             verified_active_recurring_funding_count += 1
@@ -288,7 +287,6 @@ def compute_student_financial_summary(
             rejected_expense_count += 1
             continue
 
-        eligible_records.append(exp)
         eligible_expense_count += 1
 
         # ONE_TIME expenses MUST NOT contribute to recurring monthly expenses
@@ -297,11 +295,14 @@ def compute_student_financial_summary(
             one_time_expense_total += Decimal(str(exp.amount))
             continue
 
+        monthly = normalize_to_monthly(exp.amount, exp.frequency)
+        if monthly <= 0:
+            continue
+
+        eligible_records.append(exp)
         eligible_recurring_expense_count += 1
         if exp.verification_status == VerificationStatus.VERIFIED:
             verified_recurring_expense_count += 1
-
-        monthly = normalize_to_monthly(exp.amount, exp.frequency)
         if exp.category == ExpenseCategory.LIVING:
             living_monthly += monthly
         elif exp.category == ExpenseCategory.EDUCATION:
@@ -557,7 +558,7 @@ def assess_student_profile(
     max_liquidity_age_days: int = MAX_LIQUIDITY_EVIDENCE_AGE_DAYS,
 ) -> AssessmentResult:
     """Run the deterministic experimental student assessment engine (v1.2.0)."""
-    ref_date = as_of or date.today()
+    ref_date = as_of or datetime.now(timezone.utc).date()
     now_iso = datetime.now(timezone.utc).isoformat()
     estimated_repayment, repayment_months, repayment_note = compute_simple_repayment_estimate(
         requested_loan_amount=requested_loan_amount,
