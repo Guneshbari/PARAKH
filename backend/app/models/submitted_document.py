@@ -66,7 +66,7 @@ class SubmittedDocument(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     document_request: Mapped["DocumentRequest"] = relationship(
         "DocumentRequest",
-        back_populates="submitted_document",
+        back_populates="submitted_documents",
     )
     uploader: Mapped["User"] = relationship(
         "User",

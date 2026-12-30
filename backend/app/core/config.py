@@ -75,6 +75,10 @@ class Settings(BaseSettings):
     DATABASE_URL: str = (
         "postgresql+psycopg://parakh:parakh_password@localhost:5432/parakh"
     )
+    DB_POOL_SIZE: int = 10
+    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_TIMEOUT: int = 30
+    DB_POOL_RECYCLE: int = 1800
 
     # Security & JWT
     SECRET_KEY: str = "parakh-super-secret-key-change-in-production-0987654321"

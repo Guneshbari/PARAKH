@@ -10,13 +10,19 @@ from app.models import (
     ApplicantProfile,
     Application,
     Consent,
+    ConsentPreference,
     FinancialSignal,
     CreditAssessment,
     ModelVersion,
+    OperationalAlert,
     ReviewOutcome,
     AuditLog,
     DocumentRequest,
     SubmittedDocument,
+    StudentProfile,
+    StudentFundingRecord,
+    StudentExpenseRecord,
+    StudentLiquidityRecord,
 )
 
 # this is the Alembic Config object, which provides

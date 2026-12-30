@@ -3,7 +3,7 @@ import enum
 import uuid
 from datetime import datetime
 from typing import TYPE_CHECKING, Optional
-from sqlalchemy import Boolean, DateTime, Enum, ForeignKey, String, UniqueConstraint, Uuid, func
+from sqlalchemy import Boolean, CheckConstraint, DateTime, Enum, ForeignKey, String, UniqueConstraint, Uuid, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
@@ -29,6 +29,12 @@ class Consent(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     """
 
     __tablename__ = "consents"
+    __table_args__ = (
+        CheckConstraint(
+            "application_id IS NOT NULL OR applicant_profile_id IS NOT NULL",
+            name="check_consent_has_owner",
+        ),
+    )
 
     application_id: Mapped[Optional[uuid.UUID]] = mapped_column(
         Uuid(as_uuid=True),

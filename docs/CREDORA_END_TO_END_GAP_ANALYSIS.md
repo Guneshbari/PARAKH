@@ -599,3 +599,24 @@ Verified compliant:
 | **JWT / bcrypt hardening** | ADDITIONAL | **FIXED** | `security.py` enforces `ALLOWED_JWT_ALGORITHMS = ("HS256",)`, requires `nbf`/`iat`/`exp`/`sub`, blocks reserved-claim overrides in `extra_claims`, and rejects >72-byte UTF-8 passwords in `hash_password`, `verify_password`, `UserCreate`, and `UserUpdate`. |
 
 **Verification:** `69 passed, 8 skipped, 14 warnings` (`test_segment01_security.py`, `test_student_workflow.py`, `test_consent_privacy.py`, `test_services.py`, `test_schemas.py`) + `py_compile` clean on all 12 modified backend Python files. See Segment 01 report for environmental skips (`python-multipart` / `node_modules`).
+
+---
+
+## 23. Segment 02 Remediation Addendum — Database, Migrations & Data Persistence
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_02_DATABASE_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_02_DATABASE_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **BE-01** | CRITICAL | **FIXED** | Restored `DocumentRequest`, `DocumentType`, `AllowedFileType`, `DocumentRequestStatus`, and `SubmittedDocument` in `backend/app/models/__init__.py`. Verified via `test_migrations.py` and `test_segment02_database.py`. |
+| **DB-01** | CRITICAL | **FIXED** | Added Alembic merge migration `a1b2c3d4e5f6` uniting heads `e7f5b0c34d16` and `f1a2b3c4d5e6`, plus follow-up migration `b2c3d4e5f6a7`. `ScriptDirectory.get_heads()` returns single head `['b2c3d4e5f6a7']`; offline SQL DDL emits all 17 tables cleanly. |
+| **DB-02** | MEDIUM | **FIXED** | Removed `cascade="all, delete-orphan"` from `Application.operational_alerts` in `backend/app/models/application.py` and enabled `passive_deletes=True` to match DB `ON DELETE SET NULL`. |
+| **DB-03** | LOW | **FIXED** | Updated `SubmittedDocument.document_request` `back_populates` from `submitted_document` (`viewonly=True`) to writable `submitted_documents`. |
+| **DB-04** | LOW | **FIXED** | Added `check_consent_has_owner` `CheckConstraint` to `Consent` model and Alembic migration `b2c3d4e5f6a7` (non-destructive). |
+| **DB-05** | INFORMATIONAL | **NOT_MODIFIED** | Redundant unique index in historical migration `f1a2b3c4d5e6` left intact to avoid rewriting migration history. |
+| **BE-03** | MEDIUM | **PARTIALLY_FIXED** | Replaced dead `hasattr(result, "is_insufficient_evidence")` check in `AssessmentService.assess_application()` with `isinstance(result.explanation, dict) and bool(result.explanation.get("is_insufficient_evidence"))`. `mvs[0]` fallback left intact for backward compatibility with single-version fixtures. |
+| **Pooling & Lifecycle** | ADDITIONAL | **FIXED** | Added configurable `DB_POOL_SIZE`, `DB_MAX_OVERFLOW`, `DB_POOL_TIMEOUT`, and `DB_POOL_RECYCLE` to `config.py` / `database.py` and FastAPI `lifespan` disposing `engine.dispose()` on shutdown. Updated `alembic/env.py` to import all domain models. |
+
+**Verification:** `112 passed, 11 skipped, 14 warnings in 9.03s` (exact command recorded in Segment 02 report). Live PostgreSQL 16 integration tests were **skipped** due to no running Postgres instance in this sandbox; SQLite was **not** claimed as proof of PostgreSQL correctness.

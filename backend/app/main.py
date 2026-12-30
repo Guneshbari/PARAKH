@@ -1,8 +1,18 @@
+from contextlib import asynccontextmanager
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.errors import register_exception_handlers
 from app.api.router import api_router
 from app.core.config import settings
+from app.core.database import engine
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Manage application startup and clean database pool disposal on shutdown."""
+    yield
+    engine.dispose()
+
 
 _is_prod = settings.APP_ENV.lower().strip() == "production"
 _enable_docs = (not _is_prod) if settings.ENABLE_API_DOCS is None else settings.ENABLE_API_DOCS
@@ -15,6 +25,7 @@ app = FastAPI(
     docs_url="/docs" if _enable_docs else None,
     redoc_url="/redoc" if _enable_docs else None,
     openapi_url="/openapi.json" if _enable_docs else None,
+    lifespan=lifespan,
 )
 
 # Enable CORS for frontend integration using explicit allowlist

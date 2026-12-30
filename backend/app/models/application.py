@@ -105,5 +105,5 @@ class Application(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     operational_alerts: Mapped[List["OperationalAlert"]] = relationship(
         "OperationalAlert",
         back_populates="application",
-        cascade="all, delete-orphan",
+        passive_deletes=True,
     )
