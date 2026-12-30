@@ -677,3 +677,22 @@ Verified compliant:
 
 **Artifact Integrity:** All 6 SHA-256 hashes under `models/artifacts/` are **identical** before and after Segment 05.  
 **Verification:** `43 passed, 21 warnings in 5.78s` (`test_segment05_ml_pipeline.py`, `test_ml_boundary.py`, `test_ml_integration.py`, `test_segment04_student_engine.py`, `test_student_workflow.py`). Student engine untouched.
+
+---
+
+## 27. Segment 06 Remediation Addendum — Applicant Frontend & Workflows
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_06_APPLICANT_FRONTEND_WORKFLOW_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_06_APPLICANT_FRONTEND_WORKFLOW_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **FE-01** | CRITICAL | **VERIFICATION_PENDING** | Restored all document-request domain types in `frontend/packages/types/index.ts` alongside `OperationalAlert*` and `AuditLogEntry`. Static check passed; `tsc`/build pending (`VERIFY-S01-03`). |
+| **FE-02** | CRITICAL | **VERIFICATION_PENDING** | Restored all `BackendDocument*` transport types in `frontend/packages/api/types.ts`. Static check passed; `tsc`/build pending (`VERIFY-S01-03`). |
+| **FE-03** | CRITICAL | **VERIFICATION_PENDING** | Restored missing imports/adapters in `frontend/packages/api/index.ts` and hardened `downloadSubmittedDocumentFile()` with `AbortController` timeout + `onUnauthorized` on 401. Static check passed; `tsc`/build pending (`VERIFY-S01-03`). |
+| **FE-04** | CRITICAL | **VERIFICATION_PENDING** | Removed duplicate `AdaptedSectorRisk` interface and restored `adaptSubmittedDocument()` & `adaptDocumentRequest()` in `frontend/packages/api/adapters.ts`. Static check passed; `tsc`/build pending (`VERIFY-S01-03`). |
+| **FE-06** | CRITICAL | **VERIFICATION_PENDING** | Restored `FileText`/`Upload` imports, `documentRequests`/`selectedFiles`/`uploadErrors`/`submittingIds`/`submissionSuccess` state, and upload validation/submit handlers in `frontend/apps/web/app/user/applications/[id]/page.tsx`. Static check passed; live browser/build pending (`VERIFY-S01-03`, `VERIFY-S06-01`). |
+| **FE-07** | MEDIUM | **VERIFICATION_PENDING** | Replaced `user.email.includes('student')` heuristic in `MobileNav.tsx` and `Sidebar.tsx` with persisted `profile.applicant_segment === 'STUDENT'`. Fixed React Rules of Hooks ordering in `MobileNav.tsx`. |
+
+*(Out of scope for Segment 06: `FE-05` reviewer/admin `admin/applications/[id]/page.tsx` remains `OPEN` for Segment 07. Backend, Student engine, and Gig Worker ML artifacts were untouched.)*

@@ -18,6 +18,8 @@ import {
   AlertCircle,
   ShieldCheck,
   RefreshCw,
+  FileText,
+  Upload,
   Edit3,
   Save,
   X,
@@ -87,6 +89,146 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
   const [isSavingTerms, setIsSavingTerms] = useState<boolean>(false);
   const [termsError, setTermsError] = useState<string | null>(null);
   const [termsSuccess, setTermsSuccess] = useState<string | null>(null);
+
+  const [documentRequests, setDocumentRequests] = useState<DocumentRequest[]>([]);
+  const [selectedFiles, setSelectedFiles] = useState<Record<string, File>>({});
+  const [uploadErrors, setUploadErrors] = useState<Record<string, string | null>>({});
+  const [submittingIds, setSubmittingIds] = useState<Record<string, boolean>>({});
+  const [submissionSuccess, setSubmissionSuccess] = useState<
+    Record<string, { filename: string; timestamp: string }>
+  >({});
+
+  const formatFileSize = (bytes: number): string => {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  };
+
+  const getAcceptAttribute = (allowedTypes: AllowedFileType[]): string => {
+    const mimes: string[] = [];
+    if (allowedTypes.includes('PDF')) {
+      mimes.push('.pdf', 'application/pdf');
+    }
+    if (allowedTypes.includes('XLS')) {
+      mimes.push('.xls', 'application/vnd.ms-excel');
+    }
+    if (allowedTypes.includes('XLSX')) {
+      mimes.push(
+        '.xlsx',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      );
+    }
+    return mimes.join(',');
+  };
+
+  const validateFile = (file: File, allowedTypes: AllowedFileType[]): string | null => {
+    if (!file) return 'Please choose a file.';
+    if (file.size === 0) return 'The selected file is empty.';
+    if (file.size > 10 * 1024 * 1024) return 'File exceeds maximum allowed size of 10 MB.';
+
+    const ext = file.name.split('.').pop()?.toUpperCase();
+    if (!ext || !['PDF', 'XLS', 'XLSX'].includes(ext)) {
+      return 'Invalid file extension. Only PDF, XLS, and XLSX files are accepted.';
+    }
+
+    if (!allowedTypes.includes(ext as AllowedFileType)) {
+      return `File format .${ext.toLowerCase()} is not allowed for this request. Accepted formats: ${allowedTypes.join(', ')}`;
+    }
+
+    return null;
+  };
+
+  const handleFileChange = (requestId: string, file: File | null, allowedTypes: AllowedFileType[]) => {
+    if (!file) {
+      setSelectedFiles((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+      setUploadErrors((prev) => ({ ...prev, [requestId]: null }));
+      return;
+    }
+
+    const validationErr = validateFile(file, allowedTypes);
+    if (validationErr) {
+      setUploadErrors((prev) => ({ ...prev, [requestId]: validationErr }));
+      setSelectedFiles((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+      return;
+    }
+
+    setUploadErrors((prev) => ({ ...prev, [requestId]: null }));
+    setSelectedFiles((prev) => ({ ...prev, [requestId]: file }));
+  };
+
+  const handleRemoveFile = (requestId: string) => {
+    setSelectedFiles((prev) => {
+      const next = { ...prev };
+      delete next[requestId];
+      return next;
+    });
+    setUploadErrors((prev) => ({ ...prev, [requestId]: null }));
+  };
+
+  const handleSubmitDocument = async (requestId: string) => {
+    const file = selectedFiles[requestId];
+    if (!file) {
+      setUploadErrors((prev) => ({ ...prev, [requestId]: 'Please select a file to submit.' }));
+      return;
+    }
+
+    try {
+      setSubmittingIds((prev) => ({ ...prev, [requestId]: true }));
+      setUploadErrors((prev) => ({ ...prev, [requestId]: null }));
+
+      const res = await api.submitDocumentRequest(id, requestId, file);
+
+      setSubmissionSuccess((prev) => ({
+        ...prev,
+        [requestId]: { filename: res.filename, timestamp: res.submitted_at },
+      }));
+
+      setDocumentRequests((prev) =>
+        prev.map((r) =>
+          r.id === requestId
+            ? {
+                ...r,
+                status: 'SUBMITTED',
+                submittedDocument: {
+                  id: res.document_id,
+                  applicationId: id,
+                  documentRequestId: requestId,
+                  originalFilename: res.filename,
+                  storedFilename: '',
+                  fileType: '',
+                  mimeType: '',
+                  fileSize: res.file_size,
+                  uploadedBy: '',
+                  createdAt: res.submitted_at,
+                },
+              }
+            : r
+        )
+      );
+
+      setSelectedFiles((prev) => {
+        const next = { ...prev };
+        delete next[requestId];
+        return next;
+      });
+
+      await fetchApplicationDetails();
+    } catch (err: any) {
+      const msg =
+        err?.userMessage || err?.message || 'Failed to submit document. Please try again.';
+      setUploadErrors((prev) => ({ ...prev, [requestId]: msg }));
+    } finally {
+      setSubmittingIds((prev) => ({ ...prev, [requestId]: false }));
+    }
+  };
 
   const fetchApplicationDetails = useCallback(async () => {
     setIsLoading(true);

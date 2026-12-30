@@ -4,6 +4,8 @@
 
 import type {
   CreditAssessmentResult,
+  DocumentRequest,
+  DocumentReviewInput,
   LoginRequest,
   TokenResponse,
   UserResponse,
@@ -37,11 +39,18 @@ import type {
   BackendAuditLog,
   BackendPortfolioAnalytics,
   BackendSectorRiskItem,
+  BackendDocumentRequest,
+  BackendDocumentRequestCreate,
+  BackendDocumentRequestResponse,
+  BackendDocumentSubmissionResponse,
+  BackendSubmittedDocumentResponse,
+  BackendDocumentReviewRequest,
   BackendOperationalAlertResponse,
   PortfolioAnalyticsQueryParams,
 } from './types';
 import {
   adaptAssessment,
+  adaptDocumentRequest,
   adaptPortfolioAnalytics,
   adaptSectorRisk,
   adaptOperationalAlert,
@@ -609,8 +618,23 @@ export class ParakhApiClient {
     if (this.token) {
       headers['Authorization'] = `Bearer ${this.token}`;
     }
-    const response = await fetch(url, { headers });
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), this.timeoutMs);
+    let response: Response;
+    try {
+      response = await fetch(url, { headers, signal: controller.signal });
+    } catch (err: unknown) {
+      if ((err as { name?: string })?.name === 'AbortError') {
+        throw new ApiError('TIMEOUT', 'Document download request timed out.', 408);
+      }
+      throw new ApiError('NETWORK_ERROR', 'Network error while downloading document.', 0);
+    } finally {
+      clearTimeout(timeoutId);
+    }
     if (!response.ok) {
+      if (response.status === 401 && this.onUnauthorized) {
+        this.onUnauthorized();
+      }
       let errData = null;
       try {
         errData = await response.json();

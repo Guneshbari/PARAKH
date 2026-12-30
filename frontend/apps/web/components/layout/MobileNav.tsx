@@ -1,11 +1,12 @@
 'use client';
 
-import React from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { Home, FileText, Plus, BarChart3, User, GraduationCap, LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
+import { api } from '@parakh/api';
 
 interface NavItem {
   href: string;
@@ -17,14 +18,39 @@ interface NavItem {
 export function MobileNav() {
   const pathname = usePathname();
   const { user, role } = useAuth();
+  const userRole = (user?.role || role)?.toUpperCase();
+  const isReviewer = userRole === 'REVIEWER' || userRole === 'ADMIN';
+  const [applicantSegment, setApplicantSegment] = useState<'STUDENT' | 'GIG_WORKER' | null>(null);
+
+  useEffect(() => {
+    let isMounted = true;
+    if (isReviewer || !user?.id) {
+      setApplicantSegment(null);
+      return;
+    }
+    api
+      .getApplicantByUserId(user.id)
+      .then((profile) => {
+        if (!isMounted || !profile) return;
+        if (profile.applicant_segment === 'STUDENT' || profile.applicant_segment === 'GIG_WORKER') {
+          setApplicantSegment(profile.applicant_segment);
+        } else {
+          setApplicantSegment('GIG_WORKER');
+        }
+      })
+      .catch(() => {
+        if (isMounted) setApplicantSegment('GIG_WORKER');
+      });
+    return () => {
+      isMounted = false;
+    };
+  }, [isReviewer, user?.id]);
 
   if (pathname === '/' || pathname === '/login' || pathname === '/signup' || pathname === '/unauthorized') {
     return null;
   }
 
-  const userRole = (user?.role || role)?.toUpperCase();
-  const isReviewer = userRole === 'REVIEWER' || userRole === 'ADMIN';
-  const isStudent = !isReviewer && Boolean(user?.email?.toLowerCase().includes('student'));
+  const isStudent = !isReviewer && applicantSegment === 'STUDENT';
 
   const studentNavItems: NavItem[] = [
     { href: '/user/student', label: 'Student', icon: GraduationCap },

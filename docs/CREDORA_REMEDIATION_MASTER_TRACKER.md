@@ -43,16 +43,16 @@ This document is the **single authoritative, continuously maintained remediation
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
 | `VERIFIED_RESOLVED` | **12** |
-| `VERIFICATION_PENDING` | **9** |
+| `VERIFICATION_PENDING` | **15** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
 | `PARTIALLY_REMEDIATED` | **8** |
 | `DEFERRED` | **1** |
-| `OPEN` | **14** |
+| `OPEN` | **8** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Outstanding Verification Items (`VERIFY-*`)** | **14** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03 + 1 Segment 05)* |
+| **Outstanding Verification Items (`VERIFY-*`)** | **15** *(5 Segment 01 + 7 Segment 02 + 1 Segment 03 + 1 Segment 05 + 1 Segment 06)* |
 
-*Check sum:* `12 + 9 + 2 + 8 + 1 + 14 + 0 + 0 = 46`.
+*Check sum:* `12 + 15 + 2 + 8 + 1 + 8 + 0 + 0 = 46`.
 
 ---
 
@@ -78,13 +78,13 @@ This document is the **single authoritative, continuously maintained remediation
 | `DB-05` | Database / Migration | INFO | Redundant unique index on `student_profiles.applicant_profile_id` in `f1a2b3c4d5e6` | `backend/alembic/versions/f1a2b3c4d5e6...` | Gap Analysis / S02 | `DEFERRED` | N/A | Intentionally preserved to avoid rewriting historical migrations | Leave as-is unless cleanup migration justified | Deferred |
 | `BE-03` | Backend / Assessment | MEDIUM | `mvs[0]` inactive fallback & dead `hasattr(result, "is_insufficient_evidence")` check | `backend/app/services/assessment.py` | Gap Analysis / S02 | `PARTIALLY_REMEDIATED` | `673eb16` | Dead check now reads `result.explanation.get("is_insufficient_evidence")` | Remove/guard `mvs[0]` fallback once single-version fixtures updated | Future |
 | `DB-POOL` | Database / Runtime | INFO | Explicit SQLAlchemy pool tuning & FastAPI `lifespan` `engine.dispose()` | `config.py`, `database.py`, `main.py`, `alembic/env.py` | S02 Added | `VERIFICATION_PENDING` | `673eb16` | `test_database_engine_pool_configuration` PASSED | Live Postgres disconnect/restart lifecycle test (`VERIFY-S02-06`) | S02 Verify |
-| `FE-01` | Frontend / Merge | CRITICAL | Document-request domain types deleted from `@parakh/types` by `-X theirs` merge | `frontend/packages/types/index.ts:232-273` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Restore domain types alongside alert/audit types | S03+ |
-| `FE-02` | Frontend / Merge | CRITICAL | Undefined `BackendDocument*` transport types in `@parakh/api/types.ts` | `frontend/packages/api/types.ts:302,311,401` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Restore transport interfaces | S03+ |
-| `FE-03` | Frontend / Merge | CRITICAL | Unimported doc types/adapter + raw `fetch` bypass in `downloadSubmittedDocumentFile` | `frontend/packages/api/index.ts:5-51,537-690,608` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Restore imports; wrap download helper | S03+ |
-| `FE-04` | Frontend / Merge | CRITICAL | Duplicate `AdaptedSectorRisk` interface & missing `adaptDocumentRequest` | `frontend/packages/api/adapters.ts:680-687,715-723` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Deduplicate interface & restore document adapters | S03+ |
-| `FE-05` | Frontend / Merge | CRITICAL | Duplicate `Clock` import, undefined `reviewerId`/`reviewPayload`, double `createReview` call | `frontend/apps/web/app/admin/applications/[id]/page.tsx` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Clean merge; single `createReview` using `user?.id` | S03+ |
-| `FE-06` | Frontend / Merge | CRITICAL | Missing `documentRequests` state & upload handlers in user application detail page | `frontend/apps/web/app/user/applications/[id]/page.tsx` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Restore state/handlers from `44de28a` | S03+ |
-| `FE-07` | Frontend / Logic | MEDIUM | `user.email.includes('student')` heuristic for student navigation | `MobileNav.tsx:27`, `Sidebar.tsx:73,100` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Drive nav strictly from `applicant_profile.segment` | S03+ |
+| `FE-01` | Frontend / Merge | CRITICAL | Document-request domain types deleted from `@parakh/types` by `-X theirs` merge | `frontend/packages/types/index.ts` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Restored types; static contract check PASSED | Frontend `tsc`/build (`VERIFY-S01-03`) | S06 Verify |
+| `FE-02` | Frontend / Merge | CRITICAL | Undefined `BackendDocument*` transport types in `@parakh/api/types.ts` | `frontend/packages/api/types.ts` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Restored transport interfaces; static check PASSED | Frontend `tsc`/build (`VERIFY-S01-03`) | S06 Verify |
+| `FE-03` | Frontend / Merge | CRITICAL | Unimported doc types/adapter + raw `fetch` bypass in `downloadSubmittedDocumentFile` | `frontend/packages/api/index.ts` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Restored imports + `AbortController` timeout + `onUnauthorized` | Frontend `tsc`/build (`VERIFY-S01-03`) | S06 Verify |
+| `FE-04` | Frontend / Merge | CRITICAL | Duplicate `AdaptedSectorRisk` interface & missing `adaptDocumentRequest` | `frontend/packages/api/adapters.ts` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Deduplicated interface & restored adapters; static check PASSED | Frontend `tsc`/build (`VERIFY-S01-03`) | S06 Verify |
+| `FE-05` | Frontend / Merge | CRITICAL | Duplicate `Clock` import, undefined `reviewerId`/`reviewPayload`, double `createReview` call | `frontend/apps/web/app/admin/applications/[id]/page.tsx` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Clean merge; single `createReview` using `user?.id` | S07 |
+| `FE-06` | Frontend / Merge | CRITICAL | Missing `documentRequests` state & upload handlers in user application detail page | `frontend/apps/web/app/user/applications/[id]/page.tsx` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Restored state/handlers from `44de28a`; static check PASSED | Build + browser E2E (`VERIFY-S01-03`, `VERIFY-S06-01`) | S06 Verify |
+| `FE-07` | Frontend / Logic | MEDIUM | `user.email.includes('student')` heuristic for student navigation | `MobileNav.tsx`, `Sidebar.tsx` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Replaced with `profile.applicant_segment === 'STUDENT'`; fixed hook order | Build + browser E2E (`VERIFY-S01-03`, `VERIFY-S06-01`) | S06 Verify |
 | `FE-09` | Frontend / Packaging | INFO | Missing `@parakh/api` dep & `typecheck` script; unused `@tanstack/react-query`; non-runnable `apps/mobile` | `frontend/apps/web/package.json`, `apps/mobile/` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Fix package metadata; decide `apps/mobile` fate | Future |
 | `BE-02` | Backend / API | HIGH | `/document-requests/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `backend/app/api/v1/document_requests.py` | Gap Analysis / S03 | `VERIFICATION_PENDING` | S03 | Static order & kwarg test PASSED in `test_segment03_api_business_logic.py` | Execute live HTTP test with `python-multipart` (`VERIFY-S03-01`) | S03 Verify |
 | `BE-04` | Backend / Assessment | MEDIUM | Risk-tier cutoff mismatch (`0.20/0.45` vs `700/550`); mock `INSUFFICIENT` returns `0.5000` | `output_formatter.py`, `ml_engine.py`, `mock.py` | Gap Analysis / S03 | `PARTIALLY_REMEDIATED` | S03 | Added `is_insufficient_evidence: True`; kept `0.5000` for existing test compat | Align risk-tier cutoffs & decide mock `None` contract change | Future |
@@ -146,6 +146,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFY-S02-07` | S02 | Live PostgreSQL enforcement of `check_consent_has_owner` | No running PostgreSQL 16 instance | Disposable PostgreSQL 16 | Attempt `INSERT` into `consents` with both FK columns `NULL` | PostgreSQL raises `CheckViolation` | Live DB Verify |
 | `VERIFY-S03-01` | S03 | Live HTTP execution of `GET /applications/{id}/document-requests/pending-check` | `python-multipart` missing in local Python 3.9 | Backend venv / Docker | `cd backend && pytest tests/test_document_requests.py -v` | Endpoint returns HTTP 200 `{ "has_pending": ... }` for owner & reviewer | S03 Verify / CI |
 | `VERIFY-S05-01` | S05 | Live `compute_global_shap()` execution verifying non-zero variance across all 9 `feat_eng_*` features | Requires pinned sklearn/shap + `python-multipart` test env | Backend venv / Docker | `cd backend && pytest tests/test_batch_d_shap_and_history.py -v` | All 9 `feat_eng_*` features show non-constant SHAP values | S05 Verify / CI |
+| `VERIFY-S06-01` | S06 | Live browser E2E & responsive checks (`360px`–`1440px`) for Student & Gig Worker applicant flows | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | Boot full stack and exercise signup, login, dashboard, forms, uploads, consent, status tracking | Both applicant segments complete end-to-end with 0 console/overflow errors | S06 Verify |
 
 ---
 
@@ -177,4 +178,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Master Tracker Init | 2026-12-30 | `05bc2bb` | 0 (reconciled all 46) | 3 total | 7 pending, 2 unverified, 5 partial, 1 deferred, 28 open | Documentation reconciliation only |
 | Segment 03 (API & Logic) | 2026-12-30 | `38272e4` | 0 | 2 (`ST-04`, `ST-05`) | `BE-02` pending, `BE-04` partial (+ `VERIFY-S03-01`) | `20 passed, 1 skipped` (S03 + mock); `130 passed, 12 skipped` (broader isolated before compat revert) |
 | Segment 04 (Student Engine) | 2026-12-30 | `8c3d085` | 0 | 3 (`ST-01`, `ST-02`, `ST-06`) | 0 new pending | `43 passed, 21 warnings` (S04 + student + S03 + ML isolation) |
-| Segment 05 (Gig Worker ML) | 2026-12-30 | *(this commit)* | 0 | 4 (`ML-02`, `ML-03`, `ML-06`, `ML-07`) | `ML-01` pending, `ML-08`/`ML-09` partial (+ `VERIFY-S05-01`) | `43 passed, 21 warnings` (S05 + ML boundary/integration + Student isolation) |
+| Segment 05 (Gig Worker ML) | 2026-12-30 | `2511ee1` | 0 | 4 (`ML-02`, `ML-03`, `ML-06`, `ML-07`) | `ML-01` pending, `ML-08`/`ML-09` partial (+ `VERIFY-S05-01`) | `43 passed, 21 warnings` (S05 + ML boundary/integration + Student isolation) |
+| Segment 06 (Applicant Frontend) | 2026-12-30 | *(this commit)* | 0 | 0 (build env absent) | 6 pending (`FE-01`..`04`, `FE-06`, `FE-07` + `VERIFY-S06-01`) | Static contract assertions passed (`node_modules` unavailable) |

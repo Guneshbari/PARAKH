@@ -70,8 +70,6 @@ export function Sidebar({ portal }: SidebarProps) {
           if (!isMounted || !profile) return;
           if (profile.applicant_segment === 'STUDENT' || profile.applicant_segment === 'GIG_WORKER') {
             setApplicantSegment(profile.applicant_segment);
-          } else if (user.email?.toLowerCase().includes('student')) {
-            setApplicantSegment('STUDENT');
           } else {
             setApplicantSegment('GIG_WORKER');
           }
@@ -94,10 +92,7 @@ export function Sidebar({ portal }: SidebarProps) {
     };
   }, [effectivePortal, user?.id, user?.email]);
 
-  const isStudent =
-    effectivePortal === 'user' &&
-    (applicantSegment === 'STUDENT' ||
-      (applicantSegment === null && Boolean(user?.email?.toLowerCase().includes('student'))));
+  const isStudent = effectivePortal === 'user' && applicantSegment === 'STUDENT';
 
   const studentLinks: NavLinkItem[] = [
     { href: '/user/student', label: 'Student Workspace', icon: GraduationCap },
