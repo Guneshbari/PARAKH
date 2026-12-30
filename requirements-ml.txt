@@ -1,7 +1,8 @@
 # ML dependencies (independent from backend requirements)
+# scikit-learn is pinned to 1.9.1 to match the serialized artifacts in models/artifacts/ (Python >= 3.10).
 numpy
 pandas
-scikit-learn
+scikit-learn==1.9.1
 scipy
 matplotlib
 seaborn

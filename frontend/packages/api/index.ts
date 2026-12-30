@@ -625,9 +625,9 @@ export class ParakhApiClient {
       response = await fetch(url, { headers, signal: controller.signal });
     } catch (err: unknown) {
       if ((err as { name?: string })?.name === 'AbortError') {
-        throw new ApiError('TIMEOUT', 'Document download request timed out.', 408);
+        throw new ApiError('Document download request timed out.', 408, null, 'TIMEOUT');
       }
-      throw new ApiError('NETWORK_ERROR', 'Network error while downloading document.', 0);
+      throw new ApiError('Network error while downloading document.', 0, null, 'NETWORK_ERROR');
     } finally {
       clearTimeout(timeoutId);
     }

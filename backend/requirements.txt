@@ -10,9 +10,9 @@ pyjwt
 bcrypt
 python-multipart
 
-# ML inference runtime dependencies
+# ML inference runtime dependencies (scikit-learn pinned for frozen artifact parity)
 lightgbm
-scikit-learn
+scikit-learn==1.9.1
 shap
 pandas
 pyarrow

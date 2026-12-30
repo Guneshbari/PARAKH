@@ -23,6 +23,8 @@ import {
   Edit3,
   Save,
   X,
+  Eye,
+  Download,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -45,6 +47,7 @@ import {
   ApiError,
   type BackendApplication,
   type BackendAssessment,
+  type BackendReviewOutcomeCreate,
 } from '@parakh/api';
 import { formatCurrency } from '@/lib/utils';
 import type {
@@ -434,7 +437,7 @@ export default function AdminApplicationDetailPage({
           ? `Verification evidence requested: ${DOCUMENT_TYPE_LABELS[docType]} - ${docDescription.trim()}`
           : 'Credit review performed in accordance with CREDORA explainability policy.');
 
-      const reviewPayload: Record<string, any> = {
+      const reviewPayload: BackendReviewOutcomeCreate = {
         outcome: outcome,
         notes: composedNotes,
       };

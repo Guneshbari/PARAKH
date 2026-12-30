@@ -277,7 +277,7 @@ class TestRBACHardening:
 
         with pytest.raises(HTTPException) as exc1:
             applicants_router.create_applicant_profile(
-                profile_in=ApplicantProfileCreate(user_id=other_user_id),
+                profile_in=ApplicantProfileCreate(user_id=other_user_id, gig_work_type="DELIVERY"),
                 user_id=None,
                 current_user=reviewer,
                 applicant_service=MagicMock(),

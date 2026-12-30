@@ -219,18 +219,9 @@ class StudentService:
         previous_status = record.verification_status.value if record.verification_status else None
         record.verification_status = update.verification_status
         record.reviewer_notes = update.reviewer_notes
-
-        if update.verification_status == VerificationStatus.VERIFIED:
-            record.evidence_provenance = EvidenceProvenance.INDEPENDENTLY_VERIFIED
-        elif (
-            update.verification_status in (VerificationStatus.REJECTED, VerificationStatus.UNVERIFIED)
-            and record.evidence_provenance == EvidenceProvenance.INDEPENDENTLY_VERIFIED
-        ):
-            record.evidence_provenance = (
-                EvidenceProvenance.DOCUMENT_UPLOADED
-                if record.evidence_reference
-                else EvidenceProvenance.SELF_DECLARED
-            )
+        # ST-08: Preserve original evidence_provenance independently of verification_status.
+        # student_engine.py promotes VERIFIED records to INDEPENDENTLY_VERIFIED weight at scoring time
+        # without overwriting the persisted provenance/source.
 
         self.db.add(record)
         self._safe_audit(

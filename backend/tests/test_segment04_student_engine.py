@@ -237,3 +237,42 @@ def test_liquidity_90_day_exact_boundary_and_sufficiency_tiers():
     )
     assert day_91.explanation["evidence_sufficiency"] == "LIMITED_EVIDENCE"
     assert day_91.score is not None
+
+
+def test_st08_verification_preserves_original_evidence_provenance():
+    """ST-08: Verifying a student record must not overwrite original evidence_provenance."""
+    from unittest.mock import MagicMock
+    from app.models.student import EvidenceProvenance, StudentFundingRecord, VerificationStatus
+    from app.models.user import UserRole
+    from app.schemas.student import RecordVerificationUpdate
+    from app.services.student import StudentService
+
+    db = MagicMock()
+    svc = StudentService(db)
+    svc._safe_audit = MagicMock()
+
+    record = StudentFundingRecord(
+        student_profile_id=uuid.uuid4(),
+        source_type="SCHOLARSHIP",
+        provider_or_source="State Merit Scholarship",
+        amount=Decimal("24000.00"),
+        frequency="SEMESTER",
+        evidence_provenance=EvidenceProvenance.DOCUMENT_UPLOADED,
+        verification_status=VerificationStatus.PENDING_REVIEW,
+    )
+    record.id = uuid.uuid4()
+
+    updated = svc._apply_verification(
+        record=record,
+        update=RecordVerificationUpdate(
+            verification_status=VerificationStatus.VERIFIED,
+            reviewer_notes="Verified against award letter",
+        ),
+        reviewer_user_id=uuid.uuid4(),
+        reviewer_role=UserRole.REVIEWER,
+        kind="funding",
+    )
+
+    assert updated.verification_status == VerificationStatus.VERIFIED
+    assert updated.evidence_provenance == EvidenceProvenance.DOCUMENT_UPLOADED
+    assert updated.reviewer_notes == "Verified against award letter"
