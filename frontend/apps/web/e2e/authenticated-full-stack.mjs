@@ -87,12 +87,21 @@ async function loginApi(email, password) {
 
 async function loginViaUI(page, roleTab, email, password, expectedPathPrefix) {
   await page.goto(`${BASE_URL}/login?role=${roleTab}`, { waitUntil: 'networkidle' });
-  const emailInput = page.locator('input[type="email"], input[name="email"], input[placeholder*="email" i]').first();
-  const passInput = page.locator('input[type="password"]').first();
+  const emailInput = page.getByTestId('login-email-input');
+  const passInput = page.getByTestId('login-password-input');
+  const submitBtn = page.locator('button[type="submit"]').first();
+  await emailInput.waitFor({ state: 'visible', timeout: 15000 });
+  await passInput.waitFor({ state: 'visible', timeout: 15000 });
   await emailInput.fill(email);
   await passInput.fill(password);
-  await page.locator('button[type="submit"]').first().click();
-  await page.waitForURL((url) => url.pathname.startsWith(expectedPathPrefix), { timeout: 15000 });
+  assert.equal(await submitBtn.isEnabled(), true, 'Login submit button must be enabled');
+  await submitBtn.click();
+  try {
+    await page.waitForURL((url) => url.pathname.startsWith(expectedPathPrefix), { timeout: 15000 });
+  } catch (err) {
+    await page.screenshot({ path: path.join(OUT_DIR, `login-failure-${roleTab}.png`) });
+    throw new Error(`UI login redirect failed for role=${roleTab} (landed on ${page.url()}): ${err.message}`);
+  }
   await page.waitForLoadState('networkidle');
 }
 

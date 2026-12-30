@@ -338,13 +338,21 @@ function LoginFormContent() {
             {/* Form */}
             <form onSubmit={handleSubmit} className="space-y-4">
               <div className="space-y-1.5">
-                <label className="text-xs sm:text-sm font-medium text-foreground-secondary">
+                <label
+                  htmlFor="login-email"
+                  className="text-xs sm:text-sm font-medium text-foreground-secondary"
+                >
                   {activeRole === 'applicant' ? 'Mobile Number or Email' : 'Enterprise Work Email'}
                 </label>
                 <div className="relative">
                   <Mail className="size-4 text-foreground-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
-                    type="text"
+                    id="login-email"
+                    name="email"
+                    type={activeRole === 'applicant' ? 'text' : 'email'}
+                    inputMode="email"
+                    autoComplete="username"
+                    data-testid="login-email-input"
                     placeholder={
                       activeRole === 'applicant' ? 'e.g. arjun.verma@example.com' : 'name@parakh.internal'
                     }
@@ -360,7 +368,12 @@ function LoginFormContent() {
 
               <div className="space-y-1.5">
                 <div className="flex items-center justify-between">
-                  <label className="text-xs sm:text-sm font-medium text-foreground-secondary">Password</label>
+                  <label
+                    htmlFor="login-password"
+                    className="text-xs sm:text-sm font-medium text-foreground-secondary"
+                  >
+                    Password
+                  </label>
                   <button
                     type="button"
                     onClick={() => setError('Password reset instructions will be sent to verified contact.')}
@@ -372,7 +385,11 @@ function LoginFormContent() {
                 <div className="relative">
                   <Lock className="size-4 text-foreground-secondary absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none" />
                   <Input
+                    id="login-password"
+                    name="password"
                     type="password"
+                    autoComplete="current-password"
+                    data-testid="login-password-input"
                     placeholder="••••••••••••"
                     value={password}
                     onChange={handleInputChange(setPassword)}

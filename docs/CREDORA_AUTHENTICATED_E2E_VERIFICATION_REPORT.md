@@ -49,3 +49,17 @@
 - **`ML-05`:** Retained **`OPEN`** (model-governance decision required; measured `n=200` mean PD `0.0061` vs `0.0308`).
 - **`OPS-03`:** Retained **`PARTIALLY_REMEDIATED`** (Vercel public frontend verified; live production backend URL/CORS/auth parity unverified).
 - **Student policy `credora-student-deterministic v1.2.0` & all 6 frozen ML artifacts:** Untouched (verified pre/post in CI job `ml-regression-and-benchmarks`).
+
+---
+
+## 5. Segment 11A Remediation (`run 52800765203` → Fix & Secret Hardening)
+
+- **Previous Run (`e651b22`, `run 52800765203`):**
+  - 6 baseline jobs: **`success`** (`backend-unit-security-api`, `postgresql-16-integration`, `ml-regression-and-benchmarks`, `frontend-lint-typecheck-build`, `docker-production-smoke`, `playwright-public-responsive-smoke`).
+  - `authenticated-playwright-e2e`: **`failure`** at `loginViaUI()` (timeout on `input[type="email"], input[name="email"], input[placeholder*="email" i]`).
+- **Root Cause:** `frontend/apps/web/app/login/page.tsx` rendered the email/mobile input with `type="text"`, no `id`, no `name`, and no `htmlFor` on its `<label>`.
+- **Fixes Applied:**
+  1. **Accessible Login Form (`frontend/apps/web/app/login/page.tsx`):** Added `htmlFor="login-email"` / `htmlFor="login-password"`, `id`, `name`, `autoComplete`, `inputMode="email"`, semantic `type="email"` for enterprise reviewers (preserving `type="text"` for applicant mobile/email), and `data-testid="login-email-input"` / `data-testid="login-password-input"`.
+  2. **Deterministic Login Locators (`frontend/apps/web/e2e/authenticated-full-stack.mjs`):** Updated `loginViaUI()` to use `getByTestId(...)`, wait for visibility, assert enabled submit button, and save redacted failure screenshots (`login-failure-<role>.png`).
+  3. **CI Credential Security Hardening (`.github/workflows/credora-full-stack-ci.yml`):** Removed all literal E2E passwords from the workflow, added a static secret-leak guard step, and replaced pre-existing demo accounts with 4 disposable run-scoped accounts (`e2e-<role>-<run_id>@ci.credora.test`) using `secrets.token_urlsafe(24)` + `::add-mask::` masked into `$GITHUB_ENV` (never logged).
+- **Local Pre-Push Verification:** `node --check`, `yaml.safe_load` (`7` jobs), `eslint app/login/page.tsx --max-warnings=0`, and `npm run typecheck` all exited **`0`**.

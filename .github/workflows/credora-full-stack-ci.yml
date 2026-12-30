@@ -404,14 +404,6 @@ jobs:
     env:
       E2E_BASE_URL: http://127.0.0.1:3000
       E2E_API_URL: http://127.0.0.1:8000
-      E2E_STUDENT_EMAIL: student.demo@credora.example
-      E2E_STUDENT_PASSWORD: Password123!
-      E2E_GIG_EMAIL: arjun.verma@example.com
-      E2E_GIG_PASSWORD: Password123!
-      E2E_REVIEWER_EMAIL: reviewer@parakh.internal
-      E2E_REVIEWER_PASSWORD: Password123!
-      E2E_ADMIN_EMAIL: admin@parakh.com
-      E2E_ADMIN_PASSWORD: AdminPassword123!
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -419,6 +411,25 @@ jobs:
           node-version: "22"
           cache: npm
           cache-dependency-path: frontend/package-lock.json
+      - name: Secret-leak check on workflow and E2E suite
+        run: |
+          python3 - <<'EOF'
+          import pathlib, sys
+          forbidden = ["Password123!", "AdminPassword123!"]
+          for target in [
+              pathlib.Path(".github/workflows/credora-full-stack-ci.yml"),
+              pathlib.Path("frontend/apps/web/e2e/authenticated-full-stack.mjs"),
+          ]:
+              text = target.read_text(encoding="utf-8")
+              if target.name == "credora-full-stack-ci.yml":
+                  # Only inspect lines outside this guard itself
+                  text = text.replace('forbidden = ["Password123!", "AdminPassword123!"]', "")
+              for s in forbidden:
+                  if s in text:
+                      print(f"ERROR: Forbidden literal credential found in {target}")
+                      sys.exit(1)
+          print("OK: No hardcoded E2E credentials detected.")
+          EOF
       - name: Install Playwright and Chromium locally in /tmp/pw
         run: |
           mkdir -p /tmp/pw
@@ -435,6 +446,136 @@ jobs:
             sleep 2
           done
           curl -fsS http://127.0.0.1:8000/ready
+      - name: Provision disposable masked CI-only E2E accounts
+        run: |
+          run_id="${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          docker compose exec -T backend python - "$run_id" <<'EOF' > /tmp/e2e_env.txt
+          import secrets, sys
+          from datetime import date
+          from decimal import Decimal
+          from app.core.database import SessionLocal
+          from app.core.security import hash_password
+          from app.models.applicant import ApplicantProfile, ApplicantSegment
+          from app.models.student import (
+              EvidenceProvenance,
+              ExpenseCategory,
+              FundingFrequency,
+              FundingSourceType,
+              LiquidityType,
+              StudentExpenseRecord,
+              StudentFundingRecord,
+              StudentLiquidityRecord,
+              StudentProfile,
+              VerificationStatus,
+          )
+          from app.models.user import User, UserRole
+
+          run_id = sys.argv[1]
+          student_email = f"e2e-student-{run_id}@ci.credora.test"
+          gig_email = f"e2e-gig-{run_id}@ci.credora.test"
+          reviewer_email = f"e2e-reviewer-{run_id}@ci.credora.test"
+          admin_email = f"e2e-admin-{run_id}@ci.credora.test"
+
+          pw_student = secrets.token_urlsafe(24)
+          pw_gig = secrets.token_urlsafe(24)
+          pw_reviewer = secrets.token_urlsafe(24)
+          pw_admin = secrets.token_urlsafe(24)
+
+          with SessionLocal() as db:
+              u_admin = User(email=admin_email, password_hash=hash_password(pw_admin), role=UserRole.ADMIN, is_active=True)
+              u_rev = User(email=reviewer_email, password_hash=hash_password(pw_reviewer), role=UserRole.REVIEWER, is_active=True)
+              u_gig = User(email=gig_email, password_hash=hash_password(pw_gig), role=UserRole.APPLICANT, is_active=True)
+              u_stu = User(email=student_email, password_hash=hash_password(pw_student), role=UserRole.APPLICANT, is_active=True)
+              db.add_all([u_admin, u_rev, u_gig, u_stu])
+              db.flush()
+
+              db.add(ApplicantProfile(
+                  user_id=u_gig.id,
+                  applicant_segment=ApplicantSegment.GIG_WORKER,
+                  gig_work_type="DELIVERY",
+                  years_working=Decimal("1.5"),
+                  average_working_days=22,
+                  business_or_loan_purpose="CI E2E Gig Worker Fixture",
+              ))
+              stu_ap = ApplicantProfile(
+                  user_id=u_stu.id,
+                  applicant_segment=ApplicantSegment.STUDENT,
+                  gig_work_type=None,
+                  business_or_loan_purpose="CI E2E Student Fixture",
+              )
+              db.add(stu_ap)
+              db.flush()
+
+              sp = StudentProfile(
+                  applicant_profile_id=stu_ap.id,
+                  institution_name="CI Verification Institute",
+                  institution_type="UNIVERSITY",
+                  course_or_programme="Computer Science",
+                  degree="B.Tech",
+                  academic_year=3,
+                  semester=6,
+                  enrolment_status="ENROLLED",
+                  expected_graduation_date=date(2027, 6, 30),
+                  city="Pune",
+                  expected_repayment_source="CI Synthetic Scholarship",
+              )
+              db.add(sp)
+              db.flush()
+
+              db.add(StudentFundingRecord(
+                  student_profile_id=sp.id,
+                  source_type=FundingSourceType.SCHOLARSHIP,
+                  provider_or_source="CI Synthetic Merit Scholarship",
+                  amount=Decimal("24000.00"),
+                  frequency=FundingFrequency.SEMESTER,
+                  payment_status="ACTIVE",
+                  expected_continuity="HIGH",
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+                  is_active=True,
+              ))
+              db.add(StudentExpenseRecord(
+                  student_profile_id=sp.id,
+                  category=ExpenseCategory.LIVING,
+                  description="CI Synthetic Hostel Charges",
+                  amount=Decimal("6000.00"),
+                  frequency=FundingFrequency.MONTHLY,
+                  is_debt_obligation=False,
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+              ))
+              db.add(StudentLiquidityRecord(
+                  student_profile_id=sp.id,
+                  reserve_type=LiquidityType.SAVINGS,
+                  description="CI Synthetic Reserve",
+                  balance=Decimal("20000.00"),
+                  evidence_provenance=EvidenceProvenance.SYNTHETIC_TEST_DATA,
+                  verification_status=VerificationStatus.UNVERIFIED,
+              ))
+              db.commit()
+
+          print(f"E2E_STUDENT_EMAIL={student_email}")
+          print(f"E2E_STUDENT_PASSWORD={pw_student}")
+          print(f"E2E_GIG_EMAIL={gig_email}")
+          print(f"E2E_GIG_PASSWORD={pw_gig}")
+          print(f"E2E_REVIEWER_EMAIL={reviewer_email}")
+          print(f"E2E_REVIEWER_PASSWORD={pw_reviewer}")
+          print(f"E2E_ADMIN_EMAIL={admin_email}")
+          print(f"E2E_ADMIN_PASSWORD={pw_admin}")
+          EOF
+          while IFS='=' read -r k v; do
+            case "$k" in
+              E2E_*_PASSWORD)
+                echo "::add-mask::$v"
+                echo "$k=$v" >> "$GITHUB_ENV"
+                ;;
+              E2E_*_EMAIL)
+                echo "$k=$v" >> "$GITHUB_ENV"
+                ;;
+            esac
+          done < /tmp/e2e_env.txt
+          rm -f /tmp/e2e_env.txt
+          echo "Provisioned 4 disposable masked CI-only E2E accounts."
       - name: Run authenticated full-role Playwright E2E suite
         env:
           NODE_PATH: /tmp/pw/node_modules
