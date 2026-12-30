@@ -127,7 +127,7 @@ def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor
                         (profile_id, user_id),
                     )
                 cur.execute(
-                    "INSERT INTO applications (id, applicant_profile_id, status, requested_loan_amount, loan_tenure_months, loan_purpose, created_at, updated_at) "
+                    "INSERT INTO applications (id, applicant_profile_id, status, requested_loan_amount, preferred_repayment_period, loan_purpose, created_at, updated_at) "
                     "VALUES (%s, %s, 'DRAFT', 12000.00, 6, 'Lineage test', now(), now())",
                     (app_id, profile_id),
                 )
@@ -328,7 +328,7 @@ def test_verify_s02_05_serialized_application_updates_and_reviews() -> None:
                 applicant_profile_id=profile_id,
                 status=ApplicationStatus.UNDER_REVIEW,
                 requested_loan_amount=Decimal("20000.00"),
-                loan_tenure_months=12,
+                preferred_repayment_period=12,
                 loan_purpose="Initial purpose",
             )
             db.add_all([u_app, u_rev, prof, app])
