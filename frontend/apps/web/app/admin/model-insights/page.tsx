@@ -864,7 +864,7 @@ export default function AdminModelInsightsPage() {
               <div className="p-3 rounded-xl bg-surface-highlight/20 border border-border text-xs text-foreground-secondary flex items-start gap-2">
                 <Info className="size-3.5 shrink-0 mt-0.5" />
                 <span>
-                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature's contribution across the evaluation population.
+                  <strong className="text-foreground">Mean |SHAP|</strong> is the primary importance measure — the average magnitude of each feature&apos;s contribution across the evaluation population.
                   <strong className="text-foreground"> Mean SHAP</strong> (signed) indicates whether the average contribution increases (positive) or decreases (negative) default risk.
                   These are <em>global/model-level</em> aggregations; individual assessment explanations are shown separately in each application dossier.
                 </span>
