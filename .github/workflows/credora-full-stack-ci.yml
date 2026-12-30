@@ -338,19 +338,39 @@ jobs:
           # 2. Stop and restart backend container while preserving PostgreSQL storage
           docker compose stop backend
           docker compose start backend
+          READY_OK=0
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              READY_OK=1
+              break
+            fi
             sleep 2
           done
+          test "$READY_OK" = "1"
           curl -fsS http://127.0.0.1:8000/ready
 
           # 3. Stop and restart both PostgreSQL and backend using the same persistent volume
           docker compose stop backend postgres
-          docker compose start postgres backend
+          docker compose start postgres
+          PG_OK=0
           for i in $(seq 1 30); do
-            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            if docker compose exec -T postgres pg_isready -U parakh -d parakh >/dev/null 2>&1; then
+              PG_OK=1
+              break
+            fi
+            sleep 1
+          done
+          test "$PG_OK" = "1"
+          docker compose start backend
+          READY_OK=0
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              READY_OK=1
+              break
+            fi
             sleep 2
           done
+          test "$READY_OK" = "1"
           curl -fsS http://127.0.0.1:8000/ready
 
           # 4. Verify all records, FK relationships, workflow states, and zero duplicates

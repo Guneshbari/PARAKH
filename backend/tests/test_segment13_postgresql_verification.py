@@ -114,11 +114,18 @@ def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor
                     "VALUES (%s, %s, 'lineage-hash', 'APPLICANT', true, now(), now())",
                     (user_id, seeded_email),
                 )
-                cur.execute(
-                    "INSERT INTO applicant_profiles (id, user_id, applicant_segment, gig_work_type, created_at, updated_at) "
-                    "VALUES (%s, %s, 'GIG_WORKER', 'DELIVERY', now(), now())",
-                    (profile_id, user_id),
-                )
+                if predecessor_rev == "e7f5b0c34d16":
+                    cur.execute(
+                        "INSERT INTO applicant_profiles (id, user_id, gig_work_type, created_at, updated_at) "
+                        "VALUES (%s, %s, 'DELIVERY', now(), now())",
+                        (profile_id, user_id),
+                    )
+                else:
+                    cur.execute(
+                        "INSERT INTO applicant_profiles (id, user_id, applicant_segment, gig_work_type, created_at, updated_at) "
+                        "VALUES (%s, %s, 'GIG_WORKER', 'DELIVERY', now(), now())",
+                        (profile_id, user_id),
+                    )
                 cur.execute(
                     "INSERT INTO applications (id, applicant_profile_id, status, requested_loan_amount, loan_tenure_months, loan_purpose, created_at, updated_at) "
                     "VALUES (%s, %s, 'DRAFT', 12000.00, 6, 'Lineage test', now(), now())",
