@@ -181,7 +181,10 @@ def test_st07_student_access_denied_persists_audit_log_in_postgres() -> None:
             logs = db.execute(
                 select(AuditLog).where(AuditLog.entity_id == str(sp_id))
             ).scalars().all()
-            actions_outcomes = {(l.action, l.outcome, l.user_id) for l in logs}
+            actions_outcomes = {
+                (l.action, (l.audit_metadata or {}).get("outcome"), l.user_id)
+                for l in logs
+            }
             assert (AuditAction.OWNERSHIP_VIOLATION, AuditOutcome.DENIED, intruder_uid) in actions_outcomes
             assert (AuditAction.ACCESS_DENIED, AuditOutcome.DENIED, reviewer_uid) in actions_outcomes
         finally:
