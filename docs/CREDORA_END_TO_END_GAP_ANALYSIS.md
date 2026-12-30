@@ -822,3 +822,9 @@ All 6 baseline CI jobs (`backend-unit-security-api`, `postgresql-16-integration`
 **Backend Regression CI (`6ad1c08`):** https://github.com/Guneshbari/PARAKH/actions/runs/52804581329 (`success`)  
 
 All 7 jobs in `CREDORA Full-Stack CI` passed on commit `6ad1c08`, including `authenticated-playwright-e2e` with masked disposable CI-only accounts, genuine Admin portal login, and UI RBAC mismatch rejection. `authenticated-full-stack.mjs` now tags every check by execution layer (`UI`, `API`, `DB`) and asserts PostgreSQL-backed content across Student, Gig Worker, Reviewer, and Admin pages. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain honestly preserved.
+
+---
+
+## 36. Segment 11D Addendum — Student Profile Rendering Assertion Fix
+
+**Previous Run (`3a030af`, `run 52816705981`):** 6/7 jobs `success`; `authenticated-playwright-e2e` failed at line 164 because `institution_name` is rendered inside an `<Input>` on `/user/student?tab=academic` (`inputValue()`), not as `innerText()` on the default `summary` tab. Fixed in `frontend/apps/web/e2e/authenticated-full-stack.mjs` with condition-based waits (`STUDENT SEGMENT` badge + `inputValue() === 'CI Verification Institute'`).

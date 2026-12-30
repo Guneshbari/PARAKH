@@ -106,3 +106,15 @@
 - `ML-05`: **`OPEN`** (model-governance approval required; untouched).
 - `OPS-03`: **`PARTIALLY_REMEDIATED`** (Vercel public frontend verified; live production backend URL/CORS/auth parity unverified).
 - **Student policy `credora-student-deterministic v1.2.0` & all 6 frozen ML artifacts:** Untouched.
+
+---
+
+## 8. Segment 11D — Student Institution Rendering Root Cause & Fix (`run 52816705981`)
+
+- **Failed Run (`3a030af`, `run 52816705981`):** 6/7 jobs `success`; `authenticated-playwright-e2e` failed at `authenticated-full-stack.mjs:164` (`Student UI must render PostgreSQL-backed institution name`).
+- **Proven Root Cause:** In `frontend/apps/web/app/user/student/page.tsx`:
+  1. `institution_name` is rendered exclusively inside an `<Input value={institutionName}>` on `?tab=academic` (line 639), **not** on the default `summary` tab.
+  2. `page.locator('body').innerText()` does not read `<input>.value`.
+- **Fix Applied (`frontend/apps/web/e2e/authenticated-full-stack.mjs`):**
+  - Waits for `STUDENT SEGMENT` badge on `/user/student` (`timeout: 15000`), navigates to `/user/student?tab=academic`, waits for the `Institution Name *` input, and asserts `inputValue() === 'CI Verification Institute'`.
+- **Pre-push Check:** `node --check frontend/apps/web/e2e/authenticated-full-stack.mjs` exited **`0`**.

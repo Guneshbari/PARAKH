@@ -160,8 +160,16 @@ async function main() {
 
       await loginViaUI(page, 'applicant', CREDS.student.email, CREDS.student.password, '/user/');
       await page.goto(`${BASE_URL}/user/student`, { waitUntil: 'networkidle' });
-      const stuBody = await page.locator('body').innerText();
-      assert.ok(stuBody.includes('CI Verification Institute'), 'Student UI must render PostgreSQL-backed institution name');
+      await page.getByText('STUDENT SEGMENT').waitFor({ state: 'visible', timeout: 15000 });
+      await page.goto(`${BASE_URL}/user/student?tab=academic`, { waitUntil: 'networkidle' });
+      const instInput = page.locator('input[placeholder*="National Institute of Technology"]');
+      await instInput.waitFor({ state: 'visible', timeout: 15000 });
+      const instValue = await instInput.inputValue();
+      assert.equal(
+        instValue,
+        'CI Verification Institute',
+        `Expected PostgreSQL-backed institution_name in Academic tab input, got '${instValue}'`
+      );
       await page.goto(`${BASE_URL}/user/student?tab=apply`, { waitUntil: 'networkidle' });
       await page.screenshot({ path: path.join(OUT_DIR, 'student-dashboard.png') });
 
