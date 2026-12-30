@@ -63,3 +63,13 @@
   2. **Deterministic Login Locators (`frontend/apps/web/e2e/authenticated-full-stack.mjs`):** Updated `loginViaUI()` to use `getByTestId(...)`, wait for visibility, assert enabled submit button, and save redacted failure screenshots (`login-failure-<role>.png`).
   3. **CI Credential Security Hardening (`.github/workflows/credora-full-stack-ci.yml`):** Removed all literal E2E passwords from the workflow, added a static secret-leak guard step, and replaced pre-existing demo accounts with 4 disposable run-scoped accounts (`e2e-<role>-<run_id>@ci.credora.test`) using `secrets.token_urlsafe(24)` + `::add-mask::` masked into `$GITHUB_ENV` (never logged).
 - **Local Pre-Push Verification:** `node --check`, `yaml.safe_load` (`7` jobs), `eslint app/login/page.tsx --max-warnings=0`, and `npm run typecheck` all exited **`0`**.
+
+---
+
+## 6. Segment 11B — Genuine Admin Portal Authentication (`run 52802397149` → Fix)
+
+- **Previous Run (`b8036ab`, `run 52802397149`):** 6/7 jobs `success`; `authenticated-playwright-e2e` failed only on Admin login because `app/login/page.tsx` lacked an `'admin'` portal tab (`AuthContext.login()` rightfully rejected `ADMIN` on the `'reviewer'` portal).
+- **Fix Applied:**
+  - Added genuine **`Admin`** portal tab (`data-testid="portal-tab-admin"`, `?role=admin`, restricted copy/badge) in `frontend/apps/web/app/login/page.tsx`, ensuring `activeRole === 'admin'` is never overridden by auto-detection and leaving `AuthContext.login()` RBAC completely intact.
+  - Updated `frontend/apps/web/e2e/authenticated-full-stack.mjs` to log Admin in via `/login?role=admin` and added explicit negative UI RBAC assertions (`E2E-AUTH-PORTAL-ADMIN-ON-REV` and `E2E-AUTH-PORTAL-REV-ON-ADMIN`).
+- **Local Checks:** `node --check`, `eslint app/login/page.tsx --max-warnings=0`, and `npm run typecheck` all exited **`0`**.

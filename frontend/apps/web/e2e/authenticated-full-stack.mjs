@@ -401,7 +401,25 @@ async function main() {
       const page = await ctx.newPage();
       page.on('pageerror', (e) => pageErrors.push(`admin: ${e.message}`));
 
-      await loginViaUI(page, 'reviewer', CREDS.admin.email, CREDS.admin.password, '/admin/');
+      // Negative UI role-mismatch check: ADMIN rejected on Reviewer portal, REVIEWER rejected on Admin portal
+      await page.goto(`${BASE_URL}/login?role=reviewer`, { waitUntil: 'networkidle' });
+      await page.getByTestId('login-email-input').fill(CREDS.admin.email);
+      await page.getByTestId('login-password-input').fill(CREDS.admin.password);
+      await page.locator('button[type="submit"]').first().click();
+      await page.waitForTimeout(800);
+      assert.ok(page.url().includes('/login'), 'ADMIN must be rejected on Reviewer portal');
+      record('E2E-AUTH-PORTAL-ADMIN-ON-REV', 'ADMIN rejected on Reviewer portal (UI RBAC)', 'PASS');
+
+      await page.goto(`${BASE_URL}/login?role=admin`, { waitUntil: 'networkidle' });
+      await page.getByTestId('login-email-input').fill(CREDS.reviewer.email);
+      await page.getByTestId('login-password-input').fill(CREDS.reviewer.password);
+      await page.locator('button[type="submit"]').first().click();
+      await page.waitForTimeout(800);
+      assert.ok(page.url().includes('/login'), 'REVIEWER must be rejected on Admin portal');
+      record('E2E-AUTH-PORTAL-REV-ON-ADMIN', 'REVIEWER rejected on Admin portal (UI RBAC)', 'PASS');
+
+      // Genuine Admin portal login
+      await loginViaUI(page, 'admin', CREDS.admin.email, CREDS.admin.password, '/admin/');
       for (const route of ['/admin/dashboard', '/admin/analytics', '/admin/audit-logs', '/admin/model-insights']) {
         await page.goto(`${BASE_URL}${route}`, { waitUntil: 'networkidle' });
       }

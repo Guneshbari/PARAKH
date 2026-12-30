@@ -59,7 +59,11 @@ function LoginFormContent() {
   const redirectUrl = searchParams.get('redirect');
 
   const [activeRole, setActiveRole] = useState<UserRole>(
-    initialRole === 'reviewer' ? 'reviewer' : 'applicant'
+    initialRole === 'admin'
+      ? 'admin'
+      : initialRole === 'reviewer'
+        ? 'reviewer'
+        : 'applicant'
   );
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
@@ -98,9 +102,9 @@ function LoginFormContent() {
       setError(null);
     }
     const clean = val.trim().toLowerCase();
-    if (clean === DEMO_PRESETS.reviewer.email.toLowerCase() || clean.endsWith('.internal')) {
+    if (activeRole !== 'admin' && (clean === DEMO_PRESETS.reviewer.email.toLowerCase() || clean.endsWith('.internal'))) {
       setActiveRole('reviewer');
-    } else if (clean === DEMO_PRESETS.applicant.email.toLowerCase()) {
+    } else if (activeRole !== 'admin' && clean === DEMO_PRESETS.applicant.email.toLowerCase()) {
       setActiveRole('applicant');
     }
   };
@@ -146,9 +150,11 @@ function LoginFormContent() {
     try {
       const cleanEmail = email.trim().toLowerCase();
       const targetRole =
-        cleanEmail === DEMO_PRESETS.reviewer.email.toLowerCase() || cleanEmail.endsWith('.internal')
-          ? 'reviewer'
-          : activeRole;
+        activeRole === 'admin'
+          ? 'admin'
+          : cleanEmail === DEMO_PRESETS.reviewer.email.toLowerCase() || cleanEmail.endsWith('.internal')
+            ? 'reviewer'
+            : activeRole;
 
       const authUser = await login({
         email,
@@ -279,33 +285,51 @@ function LoginFormContent() {
           <div className="flex p-1 rounded-2xl bg-surface-elevated border border-border shadow-xs">
             <button
               type="button"
+              data-testid="portal-tab-applicant"
               onClick={() => {
                 setActiveRole('applicant');
                 setError(null);
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeRole === 'applicant'
                   ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
                   : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
               }`}
             >
               <User className="size-4" />
-              <span>Applicant Portal</span>
+              <span>Applicant</span>
             </button>
             <button
               type="button"
+              data-testid="portal-tab-reviewer"
               onClick={() => {
                 setActiveRole('reviewer');
                 setError(null);
               }}
-              className={`flex-1 flex items-center justify-center gap-2 py-2.5 px-3 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
                 activeRole === 'reviewer'
                   ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
                   : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
               }`}
             >
               <ShieldCheck className="size-4" />
-              <span>Credit Reviewer</span>
+              <span>Reviewer</span>
+            </button>
+            <button
+              type="button"
+              data-testid="portal-tab-admin"
+              onClick={() => {
+                setActiveRole('admin');
+                setError(null);
+              }}
+              className={`flex-1 flex items-center justify-center gap-1.5 py-2.5 px-2 rounded-xl text-xs sm:text-sm font-semibold transition-all cursor-pointer ${
+                activeRole === 'admin'
+                  ? 'bg-[#472393] text-white shadow-xs dark:bg-surface dark:text-foreground dark:border dark:border-border'
+                  : 'text-foreground-secondary hover:text-[#472393] hover:bg-[#F5F1FF] dark:hover:text-foreground dark:hover:bg-transparent'
+              }`}
+            >
+              <KeyRound className="size-4" />
+              <span>Admin</span>
             </button>
           </div>
 
@@ -315,16 +339,26 @@ function LoginFormContent() {
             <div className="space-y-1 mb-6">
               <div className="flex items-center justify-between">
                 <h1 className="text-xl sm:text-2xl font-bold tracking-tight text-foreground">
-                  {activeRole === 'applicant' ? 'Applicant Sign In' : 'Credit Reviewer Authentication'}
+                  {activeRole === 'applicant'
+                    ? 'Applicant Sign In'
+                    : activeRole === 'admin'
+                      ? 'Administration Sign In'
+                      : 'Credit Reviewer Authentication'}
                 </h1>
                 <Badge variant={activeRole === 'applicant' ? 'secondary' : 'default'} className="text-xs">
-                  {activeRole === 'applicant' ? 'Public Access' : 'Institutional'}
+                  {activeRole === 'applicant'
+                    ? 'Public Access'
+                    : activeRole === 'admin'
+                      ? 'Restricted'
+                      : 'Institutional'}
                 </Badge>
               </div>
               <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
                 {activeRole === 'applicant'
                   ? 'Access your alternative credit assessments, verification status, and profile.'
-                  : 'Certified fiduciary workstation. Session actions are logged and cryptographically audited.'}
+                  : activeRole === 'admin'
+                    ? 'Authorized system administration. Access controls, analytics, and audit logs are strictly enforced.'
+                    : 'Certified fiduciary workstation. Session actions are logged and cryptographically audited.'}
               </p>
             </div>
 
