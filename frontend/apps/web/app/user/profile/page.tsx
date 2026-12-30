@@ -13,11 +13,8 @@ import {
   Layers,
   RefreshCw,
   PlusCircle,
-  Lock,
   Download,
   Trash2,
-  Sparkles,
-  TrendingUp,
   Activity,
   FileText,
   Pencil,
@@ -158,11 +155,23 @@ export default function UserProfilePage() {
   }, [user]);
 
   useEffect(() => {
-    if (!authLoading && user) {
-      fetchProfileData();
-    } else if (!authLoading && !user) {
-      setIsLoading(false);
+    if (authLoading || !user) {
+      return;
     }
+    let cancelled = false;
+    const run = async () => {
+      try {
+        await fetchProfileData();
+      } catch {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
   }, [authLoading, user, fetchProfileData]);
 
   const handleSyncSource = async () => {

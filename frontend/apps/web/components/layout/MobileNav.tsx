@@ -25,7 +25,6 @@ export function MobileNav() {
   useEffect(() => {
     let isMounted = true;
     if (isReviewer || !user?.id) {
-      setApplicantSegment(null);
       return;
     }
     api
@@ -50,7 +49,7 @@ export function MobileNav() {
     return null;
   }
 
-  const isStudent = !isReviewer && applicantSegment === 'STUDENT';
+  const isStudent = !isReviewer && Boolean(user?.id) && applicantSegment === 'STUDENT';
 
   const studentNavItems: NavItem[] = [
     { href: '/user/student', label: 'Student', icon: GraduationCap },

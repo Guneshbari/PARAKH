@@ -2,9 +2,9 @@
 
 import React, { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
-import { Loader2, FileQuestion, ArrowRight } from 'lucide-react';
+import { FileQuestion, ArrowRight } from 'lucide-react';
 import { useAuth } from '@/components/auth/AuthContext';
-import { api, ApiError, type BackendApplicantProfile, type BackendApplication } from '@parakh/api';
+import { api, ApiError, type BackendApplicantProfile } from '@parakh/api';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import Link from 'next/link';

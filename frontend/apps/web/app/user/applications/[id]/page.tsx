@@ -13,8 +13,6 @@ import {
   UserCheck,
   Printer,
   ChevronRight,
-  Info,
-  Layers,
   AlertCircle,
   ShieldCheck,
   RefreshCw,
@@ -221,9 +219,13 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
       });
 
       await fetchApplicationDetails();
-    } catch (err: any) {
+    } catch (err: unknown) {
       const msg =
-        err?.userMessage || err?.message || 'Failed to submit document. Please try again.';
+        err instanceof ApiError
+          ? err.userMessage
+          : err instanceof Error
+            ? err.message
+            : 'Failed to submit document. Please try again.';
       setUploadErrors((prev) => ({ ...prev, [requestId]: msg }));
     } finally {
       setSubmittingIds((prev) => ({ ...prev, [requestId]: false }));

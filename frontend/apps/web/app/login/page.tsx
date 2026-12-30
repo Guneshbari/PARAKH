@@ -9,12 +9,8 @@ import {
   User,
   Lock,
   Mail,
-  ArrowRight,
   Sun,
   Moon,
-  Info,
-  CheckCircle2,
-  AlertCircle,
   KeyRound,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
@@ -89,15 +85,7 @@ function LoginFormContent() {
     }
   }, [isAuthenticated, userRole, redirectUrl, router]);
 
-  // Sync role when URL param changes
-  useEffect(() => {
-    const roleParam = searchParams.get('role');
-    if (roleParam === 'reviewer' || roleParam === 'applicant') {
-      setActiveRole(roleParam);
-      setError(null);
-      setAuthStatus('idle');
-    }
-  }, [searchParams]);
+  // Role selection initialized from URL param; user actions update activeRole directly
 
   // Reset error state when typing and auto-detect role for seamless demo experience
   const handleInputChange = (setter: (val: string) => void) => (

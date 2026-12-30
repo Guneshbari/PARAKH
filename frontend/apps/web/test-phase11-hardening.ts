@@ -9,7 +9,14 @@
  * 5. Adapter resilience: null/empty response data handled gracefully without runtime crashes.
  */
 
-import { ParakhApiClient, ApiError, adaptApplication, adaptAssessment, adaptPortfolioAnalytics } from '@parakh/api';
+import {
+  ParakhApiClient,
+  ApiError,
+  adaptApplication,
+  adaptPortfolioAnalytics,
+  type BackendApplication,
+  type BackendPortfolioAnalytics,
+} from '@parakh/api';
 
 async function runPhase11HardeningTests() {
   console.log('🧪 Starting Phase 11 Frontend & API Hardening Verification...\n');
@@ -35,7 +42,7 @@ async function runPhase11HardeningTests() {
     // -----------------------------------------------------------------------
     console.log('\n--- 1. Idempotent GET Retry Test ---');
     let getAttempts = 0;
-    globalThis.fetch = async (url: any, init: any) => {
+    globalThis.fetch = async () => {
       getAttempts++;
       if (getAttempts === 1) {
         // First attempt fails with transient 503
@@ -61,7 +68,7 @@ async function runPhase11HardeningTests() {
     // -----------------------------------------------------------------------
     console.log('\n--- 2. Non-Idempotent Mutation Non-Retry Test ---');
     let postAttempts = 0;
-    globalThis.fetch = async (url: any, init: any) => {
+    globalThis.fetch = async () => {
       postAttempts++;
       return new Response(JSON.stringify({ detail: 'Internal Server Error' }), {
         status: 503,
@@ -72,7 +79,7 @@ async function runPhase11HardeningTests() {
     let postFailedWithApiError = false;
     try {
       await client.request('/test-post', { method: 'POST', body: JSON.stringify({ action: 'SUBMIT_REVIEW' }) });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 503) {
         postFailedWithApiError = true;
       }
@@ -95,7 +102,7 @@ async function runPhase11HardeningTests() {
     let corruptHandled = false;
     try {
       await client.request('/test-corrupt', { method: 'GET', maxRetries: 0 });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 502 && err.code === 'SCHEMA_ERROR') {
         corruptHandled = true;
       }
@@ -125,7 +132,7 @@ async function runPhase11HardeningTests() {
       try {
         await client.request('/test-status', { method: 'GET', maxRetries: 0 });
         assert(false, `Expected request to throw for HTTP ${tc.status}`);
-      } catch (err: any) {
+      } catch (err: unknown) {
         assert(
           err instanceof ApiError && err.status === tc.status && err.code === tc.expectedCode,
           `HTTP ${tc.status} normalized correctly to code ${tc.expectedCode}`
@@ -149,8 +156,9 @@ async function runPhase11HardeningTests() {
 
     authClient.setToken('test_jwt_token_sample_abc123');
 
-    globalThis.fetch = async (url: any, init: any) => {
-      capturedAuthHeader = init?.headers?.['Authorization'] || null;
+    globalThis.fetch = async (_url: RequestInfo | URL, init?: RequestInit) => {
+      const headers = new Headers(init?.headers);
+      capturedAuthHeader = headers.get('Authorization');
       return new Response(JSON.stringify({ detail: 'Session expired' }), {
         status: 401,
         headers: { 'Content-Type': 'application/json' },
@@ -171,16 +179,16 @@ async function runPhase11HardeningTests() {
     // TEST 6: Adapters Handle Empty and Null Data Robustly
     // -----------------------------------------------------------------------
     console.log('\n--- 6. Adapters Resilience Test ---');
-    const mockRawApp: any = {
+    const mockRawApp = {
       id: '11111111-1111-1111-1111-111111111111',
       applicant_profile_id: null,
       requested_loan_amount: '50000.00',
       loan_purpose: 'Equipment purchase',
-      preferred_repayment_period: 12,
+      loan_tenure_months: 12,
       status: 'SUBMITTED',
       created_at: new Date().toISOString(),
       updated_at: new Date().toISOString(),
-    };
+    } as unknown as BackendApplication;
 
     // Adapt with null profile, null assessment, null review
     const adaptedApp = adaptApplication(mockRawApp, null, null, null);
@@ -189,13 +197,13 @@ async function runPhase11HardeningTests() {
     assert(adaptedApp.assessment === undefined, 'adaptApplication safely leaves assessment undefined when absent');
 
     // Portfolio analytics with empty arrays
-    const mockEmptyAnalytics: any = {
+    const mockEmptyAnalytics = {
       total_applications_evaluated: 0,
       average_credit_score: null,
       average_risk_difficulty: null,
       assessment_completion_rate: 0,
       sector_risk_breakdown: [],
-    };
+    } as unknown as BackendPortfolioAnalytics;
     const adaptedAnalytics = adaptPortfolioAnalytics(mockEmptyAnalytics);
     assert(adaptedAnalytics.totalEvaluated === 0, 'adaptPortfolioAnalytics handles 0 evaluated count');
     assert(adaptedAnalytics.averageScore === null, 'adaptPortfolioAnalytics safely preserves null score when absent');

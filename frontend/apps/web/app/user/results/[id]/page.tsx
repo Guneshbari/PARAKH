@@ -5,15 +5,12 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import {
   Sparkles,
-  ArrowRight,
-  ShieldCheck,
   CheckCircle2,
   AlertTriangle,
   ArrowLeft,
   Share2,
   Printer,
   TrendingUp,
-  AlertCircle,
   RefreshCw,
   FileQuestion,
   Info,
@@ -115,8 +112,8 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
           const ts = latestSig.telemetry_series;
           if (ts && Array.isArray(ts.weekly_payouts) && ts.weekly_payouts.length > 0) {
             const weeklyObligation = Math.round(Number(latestSig.existing_obligation || 0) / 4);
-            const pts: CashflowDataPoint[] = ts.weekly_payouts.map((p: any, idx: number) => ({
-              week: `W${p.cycle_index || idx + 1}`,
+            const pts: CashflowDataPoint[] = ts.weekly_payouts.map((p: Record<string, unknown>, idx: number) => ({
+              week: `W${String(p.cycle_index ?? idx + 1)}`,
               inflow: Number(p.net_amount || 0),
               obligations: weeklyObligation,
             }));
@@ -135,8 +132,77 @@ export default function CreditAssessmentResultPage({ params }: ResultPageProps) 
   }, [id]);
 
   useEffect(() => {
-    fetchAssessment();
-  }, [fetchAssessment]);
+    if (id === 'demo') return;
+    let cancelled = false;
+    async function load() {
+      try {
+        let rawAssessment: BackendCreditAssessmentResponse | null = null;
+        try {
+          rawAssessment = await api.getLatestAssessmentByApplication(id);
+        } catch (err: unknown) {
+          if (err instanceof ApiError && err.status === 404) {
+            try {
+              rawAssessment = await api.getAssessmentById(id);
+            } catch {
+              rawAssessment = null;
+            }
+          } else {
+            if (typeof window !== 'undefined' && window.sessionStorage) {
+              try {
+                const cached = window.sessionStorage.getItem(`parakh_assessment_${id}`);
+                if (cached) rawAssessment = JSON.parse(cached) as BackendCreditAssessmentResponse;
+              } catch {}
+            }
+            if (!rawAssessment) throw err;
+          }
+        }
+        if (!rawAssessment && typeof window !== 'undefined' && window.sessionStorage) {
+          try {
+            const cached = window.sessionStorage.getItem(`parakh_assessment_${id}`);
+            if (cached) rawAssessment = JSON.parse(cached) as BackendCreditAssessmentResponse;
+          } catch {}
+        }
+        if (cancelled) return;
+        if (!rawAssessment) {
+          setError('Assessment record not found');
+          return;
+        }
+        const adapted = adaptAssessment(rawAssessment);
+        setAssessment(adapted);
+        setError(null);
+        try {
+          const appId = rawAssessment.application_id || id;
+          const signals = await api.getFinancialSignals(appId);
+          if (!cancelled && signals && signals.length > 0) {
+            const latestSig = signals[signals.length - 1];
+            const ts = latestSig.telemetry_series;
+            if (ts && Array.isArray(ts.weekly_payouts) && ts.weekly_payouts.length > 0) {
+              const weeklyObligation = Math.round(Number(latestSig.existing_obligation || 0) / 4);
+              const pts: CashflowDataPoint[] = ts.weekly_payouts.map((p: Record<string, unknown>, idx: number) => ({
+                week: `W${String(p.cycle_index ?? idx + 1)}`,
+                inflow: Number(p.net_amount || 0),
+                obligations: weeklyObligation,
+              }));
+              setCashflowSeries(pts);
+            }
+          }
+        } catch {
+          // Non-blocking for assessment dossier
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          const msg = err instanceof ApiError ? err.userMessage : 'Failed to retrieve assessment dossier.';
+          setError(msg);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
+  }, [id]);
 
   if (isLoading) {
     return (

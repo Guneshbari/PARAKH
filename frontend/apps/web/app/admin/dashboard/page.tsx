@@ -12,7 +12,6 @@ import {
   Search,
   Printer,
   UserCheck,
-  Building2,
   Sparkles,
   Info,
   X,
@@ -47,7 +46,13 @@ import {
   type AdaptedPortfolioAnalytics,
 } from '@parakh/api';
 import { formatCurrency } from '@/lib/utils';
-import type { ReviewActionType, UnderwriterReviewOutcome, OperationalAlert } from '@parakh/types';
+import type { CreditApplication, ReviewActionType, OperationalAlert } from '@parakh/types';
+
+type DashboardQueueItem = CreditApplication & {
+  applicantName: string;
+  sectorTag: string;
+  triggerReason: string;
+};
 
 export default function AdminDashboardPage() {
   const { theme } = useTheme();
@@ -67,12 +72,12 @@ export default function AdminDashboardPage() {
   const [statusFilter, setStatusFilter] = useState<string>('ALL');
 
   // Interactive review modal/drawer state
-  const [selectedCase, setSelectedCase] = useState<any | null>(null);
+  const [selectedCase, setSelectedCase] = useState<DashboardQueueItem | null>(null);
   const [reviewAction, setReviewAction] =
     useState<ReviewActionType>('MANUAL_REVIEW');
   const [reviewNotes, setReviewNotes] = useState('');
   const [reviewSuccess, setReviewSuccess] = useState(false);
-  const [activeQueue, setActiveQueue] = useState<any[]>([]);
+  const [activeQueue, setActiveQueue] = useState<DashboardQueueItem[]>([]);
 
   const totalEvaluated = portfolio?.totalEvaluated ?? 0;
   const avgScore = portfolio?.averageScore !== null && portfolio?.averageScore !== undefined ? portfolio.averageScore : null;
@@ -107,9 +112,9 @@ export default function AdminDashboardPage() {
     try {
       const analyticsData = await api.getPortfolioAnalyticsAdapted();
       setPortfolio(analyticsData);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Portfolio analytics fetch error:', err);
-      setPortfolioError(err?.message || 'Failed to fetch portfolio analytics from database');
+      setPortfolioError(err instanceof Error ? err.message : 'Failed to fetch portfolio analytics from database');
     }
 
     setAlertsLoading(true);
@@ -117,9 +122,9 @@ export default function AdminDashboardPage() {
     try {
       const activeAlerts = await api.getOperationalAlerts({ status: 'OPEN' });
       setAlerts(activeAlerts || []);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Operational alerts fetch error:', err);
-      setAlertsError(err?.message || 'Failed to fetch operational alerts from database');
+      setAlertsError(err instanceof Error ? err.message : 'Failed to fetch operational alerts from database');
       setAlerts([]);
     } finally {
       setAlertsLoading(false);
@@ -155,7 +160,72 @@ export default function AdminDashboardPage() {
   };
 
   useEffect(() => {
-    loadDashboardData();
+    let cancelled = false;
+    async function load() {
+      try {
+        const analyticsData = await api.getPortfolioAnalyticsAdapted();
+        if (!cancelled) {
+          setPortfolio(analyticsData);
+          setPortfolioError(null);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.warn('Portfolio analytics fetch error:', err);
+          setPortfolioError(err instanceof Error ? err.message : 'Failed to fetch portfolio analytics from database');
+        }
+      }
+
+      try {
+        const activeAlerts = await api.getOperationalAlerts({ status: 'OPEN' });
+        if (!cancelled) {
+          setAlerts(activeAlerts || []);
+          setAlertsError(null);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.warn('Operational alerts fetch error:', err);
+          setAlertsError(err instanceof Error ? err.message : 'Failed to fetch operational alerts from database');
+          setAlerts([]);
+        }
+      } finally {
+        if (!cancelled) setAlertsLoading(false);
+      }
+
+      try {
+        const rawApps = await api.getApplications();
+        if (cancelled) return;
+        if (rawApps && rawApps.length > 0) {
+          const mappedQueue = rawApps.map((app) => {
+            const adapted = adaptApplication(app);
+            return {
+              ...adapted,
+              applicantName: `Applicant ${app.applicant_profile_id ? app.applicant_profile_id.slice(0, 8) : app.id.slice(0, 8)}`,
+              sectorTag: adapted.purpose?.toLowerCase().includes('equipment') ? 'Micro-enterprise' : 'Urban Gig Delivery',
+              triggerReason:
+                app.status === 'MANUAL_REVIEW'
+                  ? 'Alternative cashflow volatility requires reviewer sign-off'
+                  : app.status === 'UNDER_REVIEW'
+                  ? 'Inflow signals currently under aggregation'
+                  : 'Standard credit risk evaluation',
+            };
+          });
+          setActiveQueue(mappedQueue);
+        } else {
+          setActiveQueue([]);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.warn('Could not load applications for review queue:', err);
+          setActiveQueue([]);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleAcknowledgeAlert = async (alertId: string) => {
@@ -206,9 +276,9 @@ export default function AdminDashboardPage() {
         setSelectedCase(null);
         setReviewSuccess(false);
       }, 1500);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to submit review:', err);
-      setReviewError(err?.message || 'Failed to submit review to backend.');
+      setReviewError(err instanceof Error ? err.message : 'Failed to submit review to backend.');
     } finally {
       setIsSubmitting(false);
     }

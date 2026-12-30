@@ -4,8 +4,6 @@ import {
   api,
   ApiError,
   adaptApplication,
-  adaptAssessment,
-  adaptReviewOutcome,
   reverseAdaptReviewAction,
   type BackendApplication,
   type BackendApplicantProfile,
@@ -78,7 +76,7 @@ async function runPhase8WorkflowTests() {
       entity_id: string;
       user_id: string;
       application_id: string;
-      metadata: Record<string, any>;
+      metadata: Record<string, unknown>;
       created_at: string;
     }>,
   };
@@ -86,7 +84,7 @@ async function runPhase8WorkflowTests() {
   let currentUserRole: 'REVIEWER' | 'APPLICANT' | null = null;
   let currentUserId: string | null = null;
 
-  globalThis.fetch = (async (url: string | URL | Request, init?: RequestInit) => {
+  globalThis.fetch = async (url: string | URL | Request, init?: RequestInit) => {
     const urlStr = url.toString();
     const method = init?.method || 'GET';
     const body = init?.body ? JSON.parse(init.body as string) : {};
@@ -97,7 +95,7 @@ async function runPhase8WorkflowTests() {
       if (!user) {
         return new Response(JSON.stringify({ detail: 'Invalid credentials' }), { status: 401 });
       }
-      currentUserRole = user.role as any;
+      currentUserRole = user.role as 'REVIEWER' | 'APPLICANT';
       currentUserId = user.id;
       return new Response(
         JSON.stringify({
@@ -225,7 +223,7 @@ async function runPhase8WorkflowTests() {
     }
 
     return new Response(JSON.stringify({ detail: 'Not found' }), { status: 404 });
-  }) as any;
+  };
 
   try {
     // -------------------------------------------------------------
@@ -313,7 +311,7 @@ async function runPhase8WorkflowTests() {
         outcome: 'REVIEWED',
         notes: 'Unauthorized approval attempt from applicant session.',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 403) {
         rbacBlocked = true;
       }
@@ -334,7 +332,7 @@ async function runPhase8WorkflowTests() {
         outcome: 'REVIEWED',
         notes: 'too short',
       });
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError && (err.status === 400 || err.status === 422)) {
         validationRejected = true;
       }

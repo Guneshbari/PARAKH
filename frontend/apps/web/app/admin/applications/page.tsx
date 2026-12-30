@@ -20,8 +20,16 @@ import { Input } from '@/components/ui/input';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { StatusBadge } from '@/components/shared/StatusBadge';
 import { RiskBadge } from '@/components/shared/RiskBadge';
-import { api, adaptApplication, adaptAssessment } from '@parakh/api';
+import { api, ApiError, adaptApplication, adaptAssessment } from '@parakh/api';
+import type { CreditApplication } from '@parakh/types';
 import { formatCurrency } from '@/lib/utils';
+
+type AdminApplicationListItem = CreditApplication & {
+  applicantName: string;
+  sectorTag: string;
+  triggerReason: string;
+  submissionDate: string;
+};
 
 export default function AdminApplicationsPage() {
   const [searchQuery, setSearchQuery] = useState('');
@@ -29,7 +37,7 @@ export default function AdminApplicationsPage() {
   const [riskFilter, setRiskFilter] = useState<string>('ALL');
   const [employmentFilter, setEmploymentFilter] = useState<string>('ALL');
 
-  const [allApps, setAllApps] = useState<any[]>([]);
+  const [allApps, setAllApps] = useState<AdminApplicationListItem[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -102,8 +110,14 @@ export default function AdminApplicationsPage() {
       } else {
         setAllApps([]);
       }
-    } catch (err: any) {
-      setError(err?.userMessage || err?.message || 'Failed to retrieve applications from server.');
+    } catch (err: unknown) {
+      const msg =
+        err instanceof ApiError
+          ? err.userMessage
+          : err instanceof Error
+            ? err.message
+            : 'Failed to retrieve applications from server.';
+      setError(msg);
       setAllApps([]);
     } finally {
       setIsLoading(false);
@@ -111,7 +125,97 @@ export default function AdminApplicationsPage() {
   };
 
   useEffect(() => {
-    fetchApps();
+    let cancelled = false;
+    async function load() {
+      try {
+        const rawApps = await api.getApplications();
+        if (cancelled) return;
+        if (rawApps && rawApps.length > 0) {
+          const mapped = await Promise.all(
+            rawApps.map(async (app) => {
+              const adapted = adaptApplication(app);
+              let assessment = adapted.assessment;
+              let sectorTag = adapted.purpose?.toLowerCase().includes('equipment')
+                ? 'Micro-enterprise'
+                : 'Urban Gig Delivery';
+
+              try {
+                const latest = await api.getLatestAssessmentByApplication(app.id);
+                if (latest) {
+                  assessment = adaptAssessment(latest);
+                  const exp = (latest.explanation || {}) as Record<string, unknown>;
+                  if (exp.applicant_segment === 'STUDENT') {
+                    sectorTag = 'Student Segment';
+                  } else if (exp.applicant_segment === 'GIG_WORKER') {
+                    sectorTag = 'Gig Worker Segment';
+                  }
+                }
+              } catch {
+                // No assessment yet for this application — leave as UNRATED
+              }
+
+              if (sectorTag !== 'Student Segment' && app.applicant_profile_id) {
+                try {
+                  const profile = await api.getApplicantProfile(app.applicant_profile_id);
+                  if (profile?.applicant_segment === 'STUDENT') {
+                    sectorTag = 'Student Segment';
+                  } else if (profile?.gig_work_type) {
+                    sectorTag = profile.gig_work_type.replace(/_/g, ' ');
+                  }
+                } catch {
+                  // Non-blocking fallback
+                }
+              }
+
+              const triggerReason =
+                app.status === 'MANUAL_REVIEW'
+                  ? assessment?.riskLevel === 'INSUFFICIENT_EVIDENCE_MANUAL_REVIEW'
+                    ? 'Insufficient evidence — manual review required'
+                    : 'Alternative cashflow volatility requires reviewer sign-off'
+                  : app.status === 'UNDER_REVIEW'
+                    ? 'Active evaluation & supporting records under review'
+                    : app.status === 'COMPLETED'
+                      ? 'Evaluation & human review completed'
+                      : app.status === 'ASSESSED'
+                        ? 'Assessment generated — ready for review'
+                        : 'Standard credit risk evaluation';
+
+              return {
+                ...adapted,
+                assessment,
+                applicantName: `Applicant ${app.applicant_profile_id ? app.applicant_profile_id.slice(0, 8) : app.id.slice(0, 8)}`,
+                sectorTag,
+                triggerReason,
+                submissionDate: app.created_at,
+              };
+            })
+          );
+          if (!cancelled) {
+            setAllApps(mapped);
+            setError(null);
+          }
+        } else if (!cancelled) {
+          setAllApps([]);
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          const msg =
+            err instanceof ApiError
+              ? err.userMessage
+              : err instanceof Error
+                ? err.message
+                : 'Failed to retrieve applications from server.';
+          setError(msg);
+          setAllApps([]);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    }
+    void load();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   // Multi-criteria filter

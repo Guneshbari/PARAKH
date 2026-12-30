@@ -10,7 +10,6 @@ import {
   Info,
   Clock,
   Sparkles,
-  AlertTriangle,
   Loader2,
   RotateCcw,
 } from 'lucide-react';
@@ -31,6 +30,7 @@ import { MetricCard } from '@/components/shared/MetricCard';
 import { useTheme } from '@/components/theme/ThemeProvider';
 import {
   api,
+  ApiError,
   type AdaptedPortfolioAnalytics,
 } from '@parakh/api';
 
@@ -62,17 +62,51 @@ export default function AdminAnalyticsPage() {
       setPortfolio(data);
       setAppliedStartDate(params?.start_date || '');
       setAppliedEndDate(params?.end_date || '');
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.warn('Analytics page fetch error:', err);
-      const msg = err?.detail || err?.userMessage || err?.message || 'Failed to load portfolio analytics from backend.';
-      setError(typeof msg === 'string' ? msg : JSON.stringify(msg));
+      const msg =
+        err instanceof ApiError
+          ? err.userMessage
+          : err instanceof Error
+            ? err.message
+            : 'Failed to load portfolio analytics from backend.';
+      setError(msg);
     } finally {
       setIsLoading(false);
     }
   };
 
   useEffect(() => {
-    fetchAnalytics();
+    let cancelled = false;
+    async function loadInitialAnalytics() {
+      try {
+        const data = await api.getPortfolioAnalyticsAdapted();
+        if (!cancelled) {
+          setPortfolio(data);
+          setAppliedStartDate('');
+          setAppliedEndDate('');
+        }
+      } catch (err: unknown) {
+        if (!cancelled) {
+          console.warn('Analytics page fetch error:', err);
+          const msg =
+            err instanceof ApiError
+              ? err.userMessage
+              : err instanceof Error
+                ? err.message
+                : 'Failed to load portfolio analytics from backend.';
+          setError(msg);
+        }
+      } finally {
+        if (!cancelled) {
+          setIsLoading(false);
+        }
+      }
+    }
+    void loadInitialAnalytics();
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const handleApply = (overrideStart?: string, overrideEnd?: string) => {
@@ -153,20 +187,6 @@ export default function AdminAnalyticsPage() {
         moderate: '#334155',
         higher: '#64748B',
         review: '#94A3B8',
-      };
-
-  const lineColors = isDark
-    ? {
-        food: '#FFFFFF',
-        home: '#D4D4D8',
-        ride: '#A1A1AA',
-        bench: '#52525B',
-      }
-    : {
-        food: '#0F172A',
-        home: '#472393',
-        ride: '#9B7DE3',
-        bench: '#94A3B8',
       };
 
   return (

@@ -1,6 +1,6 @@
 'use client';
 
-import React, { use, useState, useEffect } from 'react';
+import React, { use, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
 import {
   ArrowLeft,
@@ -48,11 +48,12 @@ import {
   type BackendApplication,
   type BackendAssessment,
   type BackendReviewOutcomeCreate,
+  type BackendUnderwriterReview,
 } from '@parakh/api';
 import { formatCurrency } from '@/lib/utils';
 import type {
+  CreditApplication,
   ReviewActionType,
-  UnderwriterReviewOutcome,
   RiskLevel,
   FactorSummary,
   DocumentRequest,
@@ -78,7 +79,12 @@ export default function AdminApplicationDetailPage({
   const { id } = use(params);
   const { user } = useAuth();
 
-  const [application, setApplication] = useState<any | null>(null);
+  const [application, setApplication] = useState<
+    (CreditApplication & {
+      applicantName?: string;
+      triggerReason?: string;
+    }) | null
+  >(null);
   const [isStudentApplication, setIsStudentApplication] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -90,7 +96,6 @@ export default function AdminApplicationDetailPage({
   const [requestedItems, setRequestedItems] = useState<string[]>([
     'Latest 30-day UPI QR settlement report',
   ]);
-  const [customItem, setCustomItem] = useState('');
   const [recordSuccess, setRecordSuccess] = useState(false);
   // P2-11: Historical assessment state
   const [assessmentHistory, setAssessmentHistory] = useState<BackendAssessment[]>([]);
@@ -154,8 +159,8 @@ export default function AdminApplicationDetailPage({
       const { blob } = await api.downloadSubmittedDocumentFile(id, requestId, false);
       const fileUrl = URL.createObjectURL(blob);
       window.open(fileUrl, '_blank');
-    } catch (err: any) {
-      setReviewError(err?.message || 'Failed to open document.');
+    } catch (err: unknown) {
+      setReviewError(err instanceof Error ? err.message : 'Failed to open document.');
     } finally {
       setDownloadingDocId(null);
     }
@@ -173,8 +178,8 @@ export default function AdminApplicationDetailPage({
       a.click();
       a.remove();
       URL.revokeObjectURL(fileUrl);
-    } catch (err: any) {
-      setReviewError(err?.message || 'Failed to download document.');
+    } catch (err: unknown) {
+      setReviewError(err instanceof Error ? err.message : 'Failed to download document.');
     } finally {
       setDownloadingDocId(null);
     }
@@ -187,8 +192,8 @@ export default function AdminApplicationDetailPage({
       setRequestingReplacementId(requestId);
       await api.requestDocumentReplacementAdapted(id, requestId);
       await loadApplicationData();
-    } catch (err: any) {
-      setReviewError(err?.message || 'Failed to request document replacement.');
+    } catch (err: unknown) {
+      setReviewError(err instanceof Error ? err.message : 'Failed to request document replacement.');
     } finally {
       setRequestingReplacementId(null);
     }
@@ -212,17 +217,17 @@ export default function AdminApplicationDetailPage({
         notes: current.notes.trim() || undefined,
       });
       await loadApplicationData();
-    } catch (err: any) {
+    } catch (err: unknown) {
       setReviewErrors((prev) => ({
         ...prev,
-        [requestId]: err?.message || 'Failed to submit document review.',
+        [requestId]: err instanceof Error ? err.message : 'Failed to submit document review.',
       }));
     } finally {
       setReviewSubmittingId(null);
     }
   };
 
-  const loadApplicationData = async () => {
+  const loadApplicationData = useCallback(async () => {
     try {
       setIsLoading(true);
       setError(null);
@@ -249,7 +254,7 @@ export default function AdminApplicationDetailPage({
         } catch {}
       }
 
-      let reviews: any[] = [];
+      let reviews: BackendUnderwriterReview[] = [];
       try {
         reviews = await api.getReviewsByApplication(id);
       } catch {}
@@ -321,21 +326,27 @@ export default function AdminApplicationDetailPage({
         console.warn('Failed to fetch document requests:', err);
       }
       setDocumentRequests(docReqs);
-    } catch (err: any) {
+    } catch (err: unknown) {
       if (err instanceof ApiError && err.status === 404) {
         setError('Application not found');
       } else {
-        setError(err?.userMessage || err?.message || 'Failed to load application details. Please try again.');
+        setError(
+          err instanceof ApiError
+            ? err.userMessage
+            : err instanceof Error
+              ? err.message
+              : 'Failed to load application details. Please try again.'
+        );
       }
       setApplication(null);
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [id]);
 
   useEffect(() => {
-    loadApplicationData();
-  }, [id]);
+    void loadApplicationData();
+  }, [loadApplicationData]);
 
   const assessment = application?.assessment;
 
@@ -412,13 +423,6 @@ export default function AdminApplicationDetailPage({
     );
   };
 
-  const handleAddCustomItem = () => {
-    if (customItem.trim() && !requestedItems.includes(customItem.trim())) {
-      setRequestedItems((prev) => [...prev, customItem.trim()]);
-      setCustomItem('');
-    }
-  };
-
   const handleSaveReview = async (e: React.FormEvent) => {
     e.preventDefault();
 
@@ -476,7 +480,6 @@ export default function AdminApplicationDetailPage({
 
       if (reviewAction === 'REQUEST_VERIFICATION') {
         setRequestedItems([]);
-        setCustomItem('');
       }
 
       if (reviewAction === 'RECORD_OUTCOME') {
@@ -493,9 +496,9 @@ export default function AdminApplicationDetailPage({
 
       setRecordSuccess(true);
       setTimeout(() => setRecordSuccess(false), 4000);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Failed to submit review:', err);
-      setReviewError(err?.message || 'Failed to submit review to backend.');
+      setReviewError(err instanceof Error ? err.message : 'Failed to submit review to backend.');
     } finally {
       setIsSubmitting(false);
     }
@@ -594,7 +597,7 @@ export default function AdminApplicationDetailPage({
                 className="text-xs py-0.5 px-2.5"
               />
             )}
-            {application.status !== 'COMPLETED' && !isEditingTerms && (
+            {application.status !== 'REVIEW_COMPLETED' && !isEditingTerms && (
               <Button
                 variant="outline"
                 size="sm"
@@ -1669,10 +1672,11 @@ export default function AdminApplicationDetailPage({
                 ? Math.round(parseFloat(String(a.confidence)) * 100)
                 : null;
               const assessedAt = a.assessed_at || a.created_at;
+              const explanationObj = (a.explanation ?? null) as Record<string, unknown> | null;
               const keyFactors: string[] = Array.isArray(a.key_factors)
                 ? a.key_factors
-                : (a.explanation && Array.isArray((a.explanation as any)?.key_factors)
-                  ? (a.explanation as any).key_factors
+                : (explanationObj && Array.isArray(explanationObj.key_factors)
+                  ? (explanationObj.key_factors as string[])
                   : []);
               const modelVersion = a.model_version ?? 'unknown';
               const modelName = a.model_name ?? a.model_version ?? 'volatility-aware-risk-model';
