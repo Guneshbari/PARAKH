@@ -169,6 +169,7 @@ jobs:
             tests/test_services.py \
             tests/test_consent_privacy.py \
             tests/test_document_requests.py \
+            tests/test_segment13_postgresql_verification.py \
             -v --tb=short --junitxml=test-results/postgres-integration.xml
       - name: Upload PostgreSQL JUnit results
         if: always()
@@ -299,6 +300,80 @@ jobs:
           echo "Backend UID: $BACKEND_UID | Frontend UID: $FRONTEND_UID"
           test "$BACKEND_UID" != "0"
           test "$FRONTEND_UID" != "0"
+      - name: Verify restart persistence across backend and PostgreSQL restarts (VERIFY-S02-06)
+        run: |
+          # 1. Seed Student & Gig Worker applications, consents, and review outcome
+          docker compose exec -T backend python - <<'EOF' > /tmp/s13_restart_ids.json
+          import json, uuid
+          from decimal import Decimal
+          from app.core.database import SessionLocal
+          from app.core.security import hash_password
+          from app.models import (
+              ApplicantProfile, ApplicantSegment, Application, ApplicationStatus,
+              Consent, ConsentDataSource, ReviewOutcome, ReviewOutcomeType, User, UserRole
+          )
+          with SessionLocal() as db:
+              s_uid, g_uid, r_uid = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+              s_pid, g_pid = uuid.uuid4(), uuid.uuid4()
+              s_aid, g_aid = uuid.uuid4(), uuid.uuid4()
+              s_cid, g_cid, rev_id = uuid.uuid4(), uuid.uuid4(), uuid.uuid4()
+              pw = hash_password("RestartPersistenceTest999!")
+              db.add_all([
+                  User(id=s_uid, email=f"s13-stu-{s_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.APPLICANT, is_active=True),
+                  User(id=g_uid, email=f"s13-gig-{g_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.APPLICANT, is_active=True),
+                  User(id=r_uid, email=f"s13-rev-{r_uid.hex[:6]}@example.test", password_hash=pw, role=UserRole.REVIEWER, is_active=True),
+                  ApplicantProfile(id=s_pid, user_id=s_uid, applicant_segment=ApplicantSegment.STUDENT),
+                  ApplicantProfile(id=g_pid, user_id=g_uid, applicant_segment=ApplicantSegment.GIG_WORKER, gig_work_type="DELIVERY"),
+                  Application(id=s_aid, applicant_profile_id=s_pid, status=ApplicationStatus.COMPLETED, requested_loan_amount=Decimal("25000.00"), loan_tenure_months=12, loan_purpose="Restart Student"),
+                  Application(id=g_aid, applicant_profile_id=g_pid, status=ApplicationStatus.UNDER_REVIEW, requested_loan_amount=Decimal("15000.00"), loan_tenure_months=6, loan_purpose="Restart Gig"),
+                  Consent(id=s_cid, application_id=s_aid, applicant_profile_id=s_pid, data_source=ConsentDataSource.PLATFORM, purpose="Student restart", granted=True),
+                  Consent(id=g_cid, application_id=g_aid, applicant_profile_id=g_pid, data_source=ConsentDataSource.PLATFORM, purpose="Gig restart", granted=True),
+                  ReviewOutcome(id=rev_id, application_id=s_aid, reviewer_id=r_uid, outcome=ReviewOutcomeType.REVIEWED, notes="Restart persistence check"),
+              ])
+              db.commit()
+              print(json.dumps({"s_aid": str(s_aid), "g_aid": str(g_aid), "s_cid": str(s_cid), "g_cid": str(g_cid), "rev_id": str(rev_id)}))
+          EOF
+          cat /tmp/s13_restart_ids.json
+
+          # 2. Stop and restart backend container while preserving PostgreSQL storage
+          docker compose stop backend
+          docker compose start backend
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+
+          # 3. Stop and restart both PostgreSQL and backend using the same persistent volume
+          docker compose stop backend postgres
+          docker compose start postgres backend
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then break; fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/ready
+
+          # 4. Verify all records, FK relationships, workflow states, and zero duplicates
+          IDS_JSON=$(cat /tmp/s13_restart_ids.json)
+          docker compose exec -T -e IDS_JSON="$IDS_JSON" backend python - <<'EOF'
+          import json, os, uuid
+          from sqlalchemy import select
+          from app.core.database import SessionLocal
+          from app.models import Application, ApplicationStatus, Consent, ReviewOutcome
+          ids = json.loads(os.environ["IDS_JSON"])
+          with SessionLocal() as db:
+              s_apps = db.execute(select(Application).where(Application.id == uuid.UUID(ids["s_aid"]))).scalars().all()
+              g_apps = db.execute(select(Application).where(Application.id == uuid.UUID(ids["g_aid"]))).scalars().all()
+              s_cons = db.execute(select(Consent).where(Consent.id == uuid.UUID(ids["s_cid"]))).scalars().all()
+              g_cons = db.execute(select(Consent).where(Consent.id == uuid.UUID(ids["g_cid"]))).scalars().all()
+              revs = db.execute(select(ReviewOutcome).where(ReviewOutcome.id == uuid.UUID(ids["rev_id"]))).scalars().all()
+              assert len(s_apps) == 1 and s_apps[0].status == ApplicationStatus.COMPLETED
+              assert len(g_apps) == 1 and g_apps[0].status == ApplicationStatus.UNDER_REVIEW
+              assert len(s_cons) == 1 and s_cons[0].granted is True
+              assert len(g_cons) == 1 and g_cons[0].granted is True
+              assert len(revs) == 1 and str(revs[0].application_id) == ids["s_aid"]
+              print("VERIFY-S02-06 PASSED: All records, FKs, and workflow states survived backend + postgres restarts with 0 duplicates.")
+          EOF
       - name: Verify /ready returns 503 when PostgreSQL is stopped
         run: |
           docker compose stop postgres
