@@ -1,0 +1,578 @@
+# CREDORA End-to-End Repository Audit, Gap Analysis & Verification Report
+
+**Project:** CREDORA (formerly PARAKH) — Explainable, DPDP-Compliant Alternative Credit Assessment Platform  
+**Repository:** `/home/mandar/Desktop/mandar/Hackathons/PARAKH` (`origin`: `git@github.com:Guneshbari/PARAKH.git`)  
+**Audited Branch / Commit:** `inti-dev` @ `7b10ef2` (merge of `origin/main` `648b7a3` into `44de28a` using `-X theirs`)  
+**Local `main` / `origin/main`:** `648b7a3`  
+**Audit Date:** 2026-12-30  
+**Audit Mode:** Strictly **Read-Only** (no application source code, tests, configs, schemas, or ML artifacts were modified)
+
+---
+
+## 1. Executive Summary
+
+CREDORA has a strong architectural foundation: a clean layered FastAPI backend (`api → schemas → services → repositories → models`), a dedicated deterministic student assessment engine (`credora-student-deterministic v1.2.0`), an integrated gig-worker LightGBM + TreeSHAP ML pipeline (`volatility-aware-risk-model v1.0.0`) with exact 64-column feature-order parity between preprocessor and model, PostgreSQL 16 + Alembic schema management, and a Next.js 16 + React 19 web frontend.
+
+However, **the current `inti-dev` branch (`7b10ef2`) is NOT runnable or deployable** due to **merge fallout** from merging `origin/main` (`648b7a3`) into `44de28a` (`feat(documents): implement complete document verification lifecycle across phases 1-5`) with `-X theirs`, alongside **pre-existing high-severity functional, security, ML, and DPDP issues** present on `origin/main`.
+
+### Headline Findings by Severity (De-duplicated)
+
+| Severity | Count | Summary of Key Issues |
+| :--- | :---: | :--- |
+| **CRITICAL** | **9** | Missing `app.models` exports crashing Alembic; forked Alembic migration graph (2 heads); `compute_global_shap()` imputing all 9 `feat_eng_*` features to constants; 6 broken frontend files from `-X theirs` merge preventing TypeScript compilation/build |
+| **HIGH** | **7** | Shadowed `/document-requests/pending-check` route + `TypeError`; DPDP consent bypass (`?enforce_consent=false`) and default-off on financial signals; unsorted telemetry corrupting time-order features; undeduplicated/unvalidated telemetry events; `.env.example` failing prod startup validation + `docker-entrypoint.sh` resetting demo passwords on every restart; unpinned ML deps causing sklearn `1.9.1` vs `1.6.1` failure; CI running only `tests/test_student_workflow.py` |
+| **MEDIUM** | **13** | Stale-JWT admin creation check; student `eligible_records` including `ONE_TIME`/inactive records; `₹0.00` recurring expenses passing sufficiency gate; unredacted `reviewer_notes` on student `PATCH`; upload RAM buffering + `Content-Disposition` header interpolation; ORM vs DB cascade drift on `operational_alerts`; optimistic defaults in `MLModelAdapter`; truthy `or` dropping legitimate `0.0`s; timezone truncation & unclamped `explicit_observed_days`; `model_version.py` wrong config/audit action; risk-tier cutoff inconsistency; `AssessmentService` fallback/dead check; `docker-compose.yml` missing `UPLOAD_DIR` + root Dockerfiles |
+| **LOW** | **11** | `viewonly` relationship mismatch; orphaned consents allowed; missing upper bound on student amounts; unused `MAX_LIQUIDITY_EVIDENCE_AGE_DAYS`; `date.today()` vs UTC; missing 403 audit logs on student routes; minor RBAC gaps on `POST /applicants`, `POST /applications`, `GET /model-versions`; hardcoded CORS / always-on OpenAPI docs; `optional_candidates` off-by-one (17 vs 18); `utilization` clipping `total_dti` to `[0, 1]`; doc/branding drift (`PARAKH` vs `CREDORA`) |
+| **INFORMATIONAL** | **4** | Redundant unique index in `f1a2b3c4d5e6`; provenance/verification coupling on verify; unused `@tanstack/react-query` / missing workspace dep `@parakh/api` & `typecheck` script / no `vercel.json`; non-runnable `frontend/apps/mobile` static prototype |
+| **TOTAL** | **44** | **All findings backed by exact code, test, or programmatic evidence** |
+
+### Core Workflow Reliability Verdict
+
+- **Can `inti-dev` build/migrate right now?** **No.** Frontend fails TypeScript compilation across 6 files; Alembic fails on import (`DocumentRequest`) and has 2 divergent heads.
+- **Does the student deterministic engine work?** **Mostly yes** (`tests/test_student_workflow.py` passes), with 3 meaningful medium-severity bugs (`ONE_TIME`/inactive pollution of `avg_prov`, `₹0.00` recurring expense passing gate, unredacted `reviewer_notes` on `PATCH`).
+- **Does the gig-worker ML inference pipeline work?** **Core local inference works** (299/300 ML/data/benchmark tests pass; 64-column order matches exactly; sufficiency gate short-circuits to `INSUFFICIENT`/`None`), **but** global SHAP (`compute_global_shap()`), unsorted/undeduplicated telemetry, and unpinned sklearn artifacts are serious defects.
+- **Is the platform production-ready?** **No.** DPDP consent bypass, hardcoded/resetting demo credentials, stale-JWT admin creation, hardcoded localhost CORS, no login rate limiting, no Next.js middleware, and missing CI coverage must be resolved first.
+
+---
+
+## 2. Audit Scope and Methodology
+
+### Components Inspected
+- **Backend (`backend/app/`):** All routers (`api/v1/*.py`), `api/deps.py`, `api/errors.py`, `main.py`, `core/` (`config.py`, `security.py`, `database.py`, `audit_events.py`), all SQLAlchemy models (`models/*.py`), all Alembic migrations (`alembic/versions/*.py`, `alembic/env.py`), services (`student.py`, `assessment.py`, `model_version.py`, `storage.py`, `consent.py`, etc.), and assessment engines (`student_engine.py`, `pipeline.py`, `ml_model_adapter.py`, `ml_engine.py`, `mock.py`, `factory.py`, `schemas.py`).
+- **Frontend (`frontend/`):** Shared packages (`@parakh/api`, `@parakh/types`, `@parakh/validation`, `@parakh/design-tokens`), all Next.js App Router pages (`apps/web/app/**`), auth/layout components (`AuthContext.tsx`, `RouteGuard.tsx`, `Sidebar.tsx`, `MobileNav.tsx`), `package.json`, `next.config.ts`, `tsconfig.json`, and `apps/mobile/`.
+- **ML & Benchmarks (`src/ml/`, `models/artifacts/`, `benchmarks/`):** `predictor.py`, `input_validator.py`, `output_formatter.py`, `preprocessing.py`, `feature_derivation.py`, `FINAL_MODEL.json`, metadata JSONs, joblib artifacts, and benchmark scripts.
+- **Infrastructure & CI:** `docker-compose.yml`, `backend/Dockerfile`, `frontend/Dockerfile`, `backend/docker-entrypoint.sh`, `.env.example`, `.github/workflows/backend-ci.yml`, `backend/requirements.txt`, `requirements-ml.txt`.
+- **Documentation:** `README.md`, `backend/README.md`, `src/ml/README.md`, `benchmarks/README.md`, `frontend/apps/web/README.md`, `backend/docs/ML_BOUNDARY.md`, and `docs/*.md`.
+
+### Tools & Commands Executed (Read-Only)
+1. `git status && git branch -vv && git log -1 --oneline`
+2. `grep -En "^(revision|down_revision)" backend/alembic/versions/*.py`
+3. `python3 -m pytest tests/ml tests/data tests/benchmarks -q --tb=short`
+4. `python3 -m pytest tests/ml tests/data tests/benchmarks/test_benchmark_metrics.py -q --tb=short`
+5. `cd backend && python3 -m pytest -q --tb=short`
+6. `cd backend && python3 -m pytest tests/test_assessment_engine.py tests/test_consent_privacy.py tests/test_database.py tests/test_migrations.py tests/test_ml_boundary.py tests/test_ml_integration.py tests/test_mock_assessment_engine.py tests/test_models.py tests/test_persistence.py tests/test_repositories.py tests/test_schemas.py tests/test_services.py tests/test_student_workflow.py -q --tb=short`
+7. Programmatic verification of `credit_risk_preprocessor.joblib`, `volatility_aware_risk_model.joblib`, `FINAL_MODEL.json`, and `synthetic_credit_applications.parquet` schemas.
+
+### Environmental Limitations (Unverified Areas)
+- **No `frontend/node_modules` / offline sandbox (`ENOTFOUND`):** Could not run `tsc --noEmit`, `npm run build`, or live browser UI/E2E interactions against `localhost:3000` or `https://credora-sable-zeta.vercel.app/`. Frontend TypeScript/merge errors were verified directly from source.
+- **No `psql` / live PostgreSQL instance:** Could not execute live `alembic upgrade head`, concurrent write tests, or full E2E DB persistence verification against PostgreSQL 16.
+- **Local Python 3.9.25 missing `python-multipart` and `seaborn`:** Prevented collection of 24 FastAPI route test files importing `app.main` (which mounts `document_requests.py`) and `tests/benchmarks/test_impact_benchmark.py`. Both packages *are* declared in `backend/requirements.txt` and `requirements-ml.txt`, respectively.
+- **Local `scikit-learn 1.6.1` vs artifact version `1.9.1`:** Triggered `InconsistentVersionWarning` and caused `test_predicted_probabilities_bounded` to fail.
+- **Note on `git` state:** Working tree was clean at audit start (`inti-dev` @ `7b10ef2`). No files were modified except creating this report.
+
+---
+
+## 3. Reconstructed System Architecture
+
+```mermaid
+flowchart TB
+    Browser["Web Browser (Next.js 16 / React 19)"]
+    API["FastAPI Backend (/api/v1)"]
+    Auth["HS256 JWT + bcrypt RBAC"]
+    Consent["DPDP Consent Service"]
+    DB[("PostgreSQL 16 + Alembic")]
+    Storage["Local Volume (/data/documents)"]
+
+    subgraph Gig["GIG_WORKER Segment"]
+        Tel["TelemetryFeaturePipeline (40 base)"]
+        FE["FeatureEngineer (+9 feat_eng_*)"]
+        Prep["CreditRiskPreprocessor (64 cols)"]
+        LGBM["LightGBM v1.0.0 + TreeSHAP"]
+        Tel --> FE --> Prep --> LGBM
+    end
+
+    subgraph Student["STUDENT Segment"]
+        SE["credora-student-deterministic v1.2.0"]
+    end
+
+    Browser -->|"HTTP/JSON via @parakh/api"| API
+    API --> Auth
+    API --> Consent
+    API --> DB
+    API --> Storage
+    API -->|"GIG_WORKER"| Tel
+    API -->|"STUDENT"| SE
+    LGBM -->|"JSONB explanation"| DB
+    SE -->|"score + sufficiency tier"| DB
+```
+
+### Key Architectural Observations
+- **Dual-Segment Isolation:** `GIG_WORKER` routes through `TelemetryFeaturePipeline` → `MLModelAdapter` → `RiskPredictor`; `STUDENT` routes through `student_engine.py` (`credora-student-deterministic v1.2.0`). No cross-contamination of student data into the gig-worker LightGBM model was found.
+- **Backend Layers:** Cleanly separated `api/v1/` (14 routers), `schemas/`, `services/`, `repositories/`, `models/`, and `assessment/`.
+- **Frontend Shared Packages:** `@parakh/api` (client + adapters + transport types), `@parakh/types` (domain types), `@parakh/validation` (Zod schemas — only `ApplicationFormSchema` used), `@parakh/design-tokens` (dual-theme tokens).
+- **Deployment Topology:** Local `docker-compose.yml` runs `postgres` (internal `parakh_network`), `backend` (`:8000`), and `frontend` (`:3000`). Vercel hosts the frontend (`https://credora-sable-zeta.vercel.app/`), with no `vercel.json` in the repo.
+
+---
+
+## 4. Implementation Verification Matrix
+
+| Feature | Expected Implementation | Actual Implementation | Evidence | Verification Result | Identified Gap |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Document Verification Lifecycle | Full request/upload/review across backend & frontend | Backend router exists; merge `7b10ef2` wiped frontend types/adapters/state and `app.models` exports | `backend/app/models/__init__.py`, `frontend/packages/{types,api}/*`, `tests/test_migrations.py` | **IMPLEMENTED_BUT_BROKEN** | Missing exports, undefined symbols, shadowed route, `TypeError` |
+| Alembic Migrations | Single linear upgrade path to `head` | Forked into 2 heads after `b7c1e9a24d03` (`e7f5b0c34d16` & `f1a2b3c4d5e6`) | `backend/alembic/versions/*.py` | **IMPLEMENTED_BUT_BROKEN** | Import crash + missing merge migration |
+| Student Deterministic Engine | `credora-student-deterministic v1.2.0` with strict gates | Engine implements gates, 90-day freshness, `ONE_TIME` exclusion | `backend/app/assessment/student_engine.py`, `test_student_workflow.py` (passed) | **IMPLEMENTED_AND_VERIFIED** (with bugs) | `avg_prov` pollution, ₹0 expense gate bypass, unredacted `PATCH` notes |
+| Gig Worker ML Pipeline | 40 base + 9 interaction → 64 cols → LightGBM + TreeSHAP | Preprocessor & model match exact 64-column order; sufficiency gate works | Programmatic check + 299/300 ML/data tests passed | **IMPLEMENTED_AND_VERIFIED** (with bugs) | Unsorted/undeduplicated telemetry, optimistic defaults, unpinned sklearn |
+| Global TreeSHAP Insights | Global SHAP across full 64-feature pipeline | `compute_global_shap()` skips `FeatureEngineer.transform()` | `backend/app/services/model_version.py:485-491` | **IMPLEMENTED_BUT_BROKEN** | All 9 `feat_eng_*` imputed to constant medians |
+| DPDP Consent Enforcement | Mandatory active consent before ingestion/assessment | `assess` allows `?enforce_consent=false`; `financial-signals` defaults to `False` | `assessments.py:34-53`, `financial_signals.py:48` | **IMPLEMENTED_BUT_BROKEN** | Bypassable / default-off consent enforcement |
+| Auth & RBAC | HS256 JWT + bcrypt + strict role checks | Clean JWT/bcrypt; `POST /users` trusts stale JWT role claim; no login rate limit | `security.py`, `users.py:30-43`, `auth.py` | **PARTIALLY_IMPLEMENTED** | Stale admin token privilege escalation; no brute-force protection |
+| Reviewer / Admin Portals | Queue, dossier, analytics, alerts, audit logs | Backend routes properly gated; frontend `[id]/page.tsx` broken by merge | `analytics.py`, `audit.py`, `operational_alerts.py`, `admin/applications/[id]/page.tsx` | **IMPLEMENTED_BUT_BROKEN** | Compile failures & double `createReview` call |
+| Frontend Web Build | Clean TypeScript + Next.js build | 6 files fail compilation after `7b10ef2` (`-X theirs`) | Source inspection (no `node_modules` in sandbox) | **IMPLEMENTED_BUT_BROKEN** | Restore document types/adapters/state |
+| Mobile App (`apps/mobile`) | Functional React Native / Expo app | Static prototype with hardcoded mocks, no `package.json`/`app.json`/`tsconfig.json` | `frontend/apps/mobile/app/index.tsx` | **DOCUMENTED_ONLY** | Not runnable; legacy `PARAKH` branding |
+| CI Pipeline | Automated verification of backend, ML & frontend | Only runs `pytest tests/test_student_workflow.py -v` | `.github/workflows/backend-ci.yml:25-28` | **PARTIALLY_IMPLEMENTED** | Missing ML, legacy backend, and frontend CI |
+| Vercel Deployment | Connected to live backend & DB | URL provided externally; no `vercel.json` in repo; unverified live | Repo inspection | **BLOCKED_BY_ENVIRONMENT** | Cannot confirm live backend connectivity |
+
+---
+
+## 5. Frontend Audit Findings
+
+### FE-01 — Deleted Document-Request Domain Types in `@parakh/types`
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/packages/types/index.ts:232-273`
+- **Explanation:** Commit `7b10ef2` (`-X theirs`) dropped `DocumentType`, `AllowedFileType`, `DocumentRequestStatus`, `SubmittedDocument`, `DocumentSubmissionResult`, `DocumentRequest`, and `DocumentReviewInput` from `44de28a`. Lines 232–273 now only contain `OperationalAlert*` and `AuditLogEntry`.
+- **Impact:** Breaks compilation across `@parakh/api` and both application detail pages.
+- **Recommended Resolution:** Restore all document-request domain types alongside `OperationalAlert*` and `AuditLogEntry`.
+
+### FE-02 — Undefined Backend Document-Request Transport Types in `@parakh/api/types.ts`
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/packages/api/types.ts:302, 311, 401`
+- **Explanation:** References `BackendDocumentRequestNestedCreate` (line 302), `BackendDocumentRequestResponse` (lines 311, 401) without defining or importing them anywhere in the file.
+- **Recommended Resolution:** Restore the `BackendDocument*` interfaces and enums from `44de28a`.
+
+### FE-03 — Missing Imports/Adapters in `@parakh/api/index.ts` & Raw `fetch` Bypass
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/packages/api/index.ts:5-51, 537-690, 608`
+- **Explanation:** Nine document-request methods reference unimported `BackendDocumentRequestCreate`, `BackendDocumentRequestResponse`, `BackendDocumentSubmissionResponse`, `BackendSubmittedDocumentResponse`, `BackendDocumentReviewRequest`, `DocumentReviewInput`, `DocumentRequest`, and `adaptDocumentRequest`. Separately, `downloadSubmittedDocumentFile` (line 608) calls raw `fetch(url, { headers })`, bypassing `this.request()` timeout (`AbortController`), `onUnauthorized`, and standardized `ApiError` handling.
+- **Recommended Resolution:** Restore imports/exports and route file downloads through a timeout/error-aware helper.
+
+### FE-04 — Duplicate `AdaptedSectorRisk` Interface & Missing `adaptDocumentRequest`
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/packages/api/adapters.ts:680-687, 715-723`
+- **Explanation:** `export interface AdaptedSectorRisk` is declared twice (without `displayName` at 680–687, with `displayName` at 715–723), and `adaptDocumentRequest` / `adaptSubmittedDocument` were dropped by `-X theirs`.
+- **Recommended Resolution:** Remove duplicate interface and restore document adapters.
+
+### FE-05 — Broken Admin Application Detail Page (`Clock` Dupe, Undefined Symbols, Double `createReview`)
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/apps/web/app/admin/applications/[id]/page.tsx:20, 26, 45, 58, 103-104, 153, 172, 186, 311, 417-482`
+- **Explanation:**
+  - `Clock` imported twice from `lucide-react` (lines 20, 26).
+  - Imports nonexistent `adaptDocumentRequest` (line 45) and uses `DocumentType`, `DocumentRequest`, `AllowedFileType` without importing them.
+  - Inside `handleSaveReview` (lines 417–482), references undefined `reviewerId` (line 434) and `reviewPayload` (lines 474, 481), **and calls `api.createReview()` TWICE** (line 433 and line 481) for a single submit action.
+  - Uses native `alert()` for document download/replacement errors (lines 153, 172, 186).
+- **Recommended Resolution:** Deduplicate `Clock`, restore imports, merge `handleSaveReview` into a single `api.createReview(id, reviewPayload)` using `user?.id`, and replace `alert()` with inline/toast errors.
+
+### FE-06 — Broken User Application Detail Page (Undeclared State & Handlers)
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/apps/web/app/user/applications/[id]/page.tsx:39, 46, 49-50, 142, 745-1034`
+- **Explanation:** Imports nonexistent `adaptDocumentRequest` and document types. Calls `setDocumentRequests(docReqs)` (line 142) without declaring state. JSX (lines 745–1034) references undeclared `documentRequests`, `selectedFiles`, `uploadErrors`, `handleFileChange`, `formatFileSize`, `handleRemoveFile`, `handleSubmitDocument`, and `isSubmitting`.
+- **Recommended Resolution:** Restore document upload state and handler functions from `44de28a` alongside term-editing state from `main`.
+
+### FE-07 — Email-Substring Heuristic for Student Navigation
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `frontend/apps/web/components/layout/MobileNav.tsx:27`, `Sidebar.tsx:73, 100`
+- **Explanation:** `const isStudent = !isReviewer && Boolean(user?.email?.toLowerCase().includes('student'));`. Any gig worker with `student` in their email gets student nav; any student without `student` in their email gets gig-worker nav.
+- **Recommended Resolution:** Drive navigation strictly from the persisted `applicant_profile.segment` field.
+
+### FE-08 — Missing `onUnauthorized` Hook on API Singleton & No Middleware
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `frontend/apps/web/components/auth/AuthContext.tsx:169-196, 280-287`
+- **Explanation:** `AuthContext` only validates tokens on initial mount; mid-session 401s do not trigger logout/redirect because `onUnauthorized` is never registered. Role-mismatch message (lines 280–287) only differentiates `'reviewer'` vs `'applicant'`, mislabeling `'admin'` mismatches. No Next.js `middleware.ts` exists.
+- **Recommended Resolution:** Wire `api.setOnUnauthorized(...)` in `AuthContext` and handle `admin` role messaging explicitly.
+
+### FE-09 — Packaging, Unused Deps & Non-Runnable Mobile Prototype
+- **Severity:** INFORMATIONAL | **Confidence:** CONFIRMED | **Status:** DOCUMENTED_ONLY
+- **Locations:** `frontend/apps/web/package.json`, `frontend/apps/web/tsconfig.json:26`, `frontend/apps/web/next.config.ts`, `frontend/apps/mobile/app/index.tsx`
+- **Details:**
+  - `@parakh/api` missing from `apps/web/package.json` `dependencies` (only resolved via `tsconfig.json` `paths`).
+  - `apps/web/package.json` lacks a `typecheck` script (root `npm run typecheck --workspaces --if-present` silently skips it).
+  - `@tanstack/react-query` mounted in `app/providers.tsx` but `useQuery`/`useMutation` unused everywhere; `shadcn` CLI in runtime `dependencies`; `zod` unused directly in `apps/web`.
+  - `next.config.ts` is empty `{}` (no security headers, image config, or rewrites).
+  - `frontend/apps/mobile/` lacks `package.json`, `app.json`, and `tsconfig.json`; single hardcoded mock screen with legacy `PARAKH` branding and dead CTA/nav handlers.
+  - Unreferenced mock files remain: `data/mock/admin.ts`, `data/mock/user.ts`, `lib/demo/canonicalDemoData.ts`.
+
+---
+
+## 6. Backend API and Business Logic Findings
+
+### BE-01 — Broken `app.models` Exports Crashing Alembic
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/models/__init__.py` (missing exports), `backend/alembic/env.py:7-20`
+- **Evidence:** `pytest tests/test_migrations.py` fails with:
+  `ImportError: cannot import name 'DocumentRequest' from 'app.models' (/home/mandar/Desktop/mandar/Hackathons/PARAKH/backend/./app/models/__init__.py)`
+- **Root Cause:** `-X theirs` merge in `7b10ef2` dropped `DocumentRequest`, `DocumentType`, `AllowedFileType`, `DocumentRequestStatus`, and `SubmittedDocument` from `app/models/__init__.py`.
+- **Recommended Resolution:** Restore all 5 imports and `__all__` entries alongside `ConsentPreference` and student models.
+
+### BE-02 — Shadowed Route `/document-requests/pending-check` + `TypeError`
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/api/v1/document_requests.py:69, 241, 254-259`, `backend/app/api/deps.py:233-238`
+- **Explanation:**
+  1. `GET /applications/{application_id}/document-requests/{request_id}` (`request_id: UUID`, line 69) is registered **before** `GET /applications/{application_id}/document-requests/pending-check` (line 241), so every `/pending-check` request returns HTTP **422**.
+  2. Even if reordered, line 254 passes `app_repo=doc_service.app_repo` to `check_application_ownership(db, application_id, current_user, allow_reviewers=False)`, raising `TypeError: check_application_ownership() got an unexpected keyword argument 'app_repo'` (HTTP **500**).
+- **Recommended Resolution:** Declare `/pending-check` above `/{request_id}` and remove the invalid `app_repo=` keyword argument.
+
+### BE-03 — `AssessmentService` Fallback to Inactive Model & Dead Attribute Check
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/services/assessment.py:269-275, 394`
+- **Explanation:** When no active `ModelVersion` exists, falls back to `mvs[0]` (possibly inactive/deprecated). Line 394 checks `hasattr(result, "is_insufficient_evidence") and result.is_insufficient_evidence`, but `AssessmentResult` (`schemas.py:231-315`) has no such attribute (it lives inside `explanation`).
+- **Recommended Resolution:** Fail explicitly if no active `ModelVersion` exists and check `result.risk_level == RiskLevel.INSUFFICIENT` (or `explanation.get("is_insufficient_evidence")`).
+
+### BE-04 — Risk Tier Cutoff Inconsistency Across Engines
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `src/ml/inference/output_formatter.py:177-186` vs `backend/app/assessment/ml_engine.py:182-187` and `mock.py:84-89`
+- **Explanation:** `OutputFormatter._map_risk_tier()` uses probability cutoffs `0.20` (score `740`) and `0.45` (score `602`), while `MLAssessmentEngine` fallback and `MockAssessmentEngine` use score cutoffs `>= 700` / `>= 550`. Also, `MockAssessmentEngine._build_insufficient_evidence_result()` (`mock.py:185`) sets `risk_probability=Decimal("0.5000")` for `INSUFFICIENT` instead of `None`.
+- **Recommended Resolution:** Centralize risk-tier thresholds and set `risk_probability=None` for `INSUFFICIENT` everywhere.
+
+### BE-05 — Minor RBAC Gaps on Create/Read Endpoints
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/api/v1/applicants.py:35-42`, `applications.py:66-75`, `model_versions.py:41-93`
+- **Explanation:** `POST /api/v1/applicants` and `POST /api/v1/applications` only restrict `APPLICANT` from acting on behalf of other users (`REVIEWER` is not blocked). `GET /api/v1/model-versions*` is readable by `APPLICANT` without role restriction.
+- **Recommended Resolution:** Explicitly restrict `REVIEWER` on applicant/application creation and decide whether `model-versions` should require `REVIEWER`/`ADMIN`.
+
+---
+
+## 7. Student Assessment Engine Findings
+
+Verified compliant (`credora-student-deterministic v1.2.0`):
+- `risk_probability=None` explicitly uncalibrated (`student_engine.py:886`).
+- `REJECTED` records excluded via `is_evidence_eligible` (`student_engine.py:84-90`).
+- `ONE_TIME` funding/expenses return `Decimal("0.00")` from `normalize_to_monthly` (`student_engine.py:111-119`).
+- Exact 90-day liquidity freshness boundary (`90` → `FRESH`, `91` → `STALE`, future → `FUTURE_DATED`, `None` → `MISSING_DATE`) (`student_engine.py:93-108`).
+- Material-field edit resets `verification_status` to `UNVERIFIED` and downgrades `INDEPENDENTLY_VERIFIED` provenance (`services/student.py:56-89, 180-206`).
+- Applicants cannot submit `INDEPENDENTLY_VERIFIED` provenance (`services/student.py:161-172`).
+
+### ST-01 — `ONE_TIME` and Inactive/Ended/Future Funding Records Pollute `avg_prov` & Score
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/assessment/student_engine.py:242-250, 291-298, 454-461, 490-493, 717-719`
+- **Explanation:** Both funding and expense records are appended to `eligible_records` **before** filtering out `ONE_TIME` or inactive/ended/future-dated funding. `eligible_records` drives `avg_prov` → `evidence_completeness_score` → `quality_component` → final index score.
+- **Recommended Resolution:** Append to `eligible_records` only after passing frequency and active-date checks.
+
+### ST-02 — `₹0.00` Recurring Expenses Pass the Sufficiency Gate
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/models/student.py:201`, `schemas/student.py:132, 146`, `student_engine.py:300-304`
+- **Explanation:** Unlike funding (`if monthly <= 0: continue` at line 253), expenses have no `monthly <= 0` guard and allow `amount >= 0`. A single `₹0.00` recurring expense satisfies `has_recurring_expenses = True` (promoting from `INSUFFICIENT_EVIDENCE` to `LIMITED_EVIDENCE`) and can even verify the expense category.
+- **Recommended Resolution:** Add `if monthly <= 0: continue` in expense aggregation or require `amount > 0` for recurring expenses.
+
+### ST-03 — Unredacted `reviewer_notes` Returned on Student `PATCH` Endpoints
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/api/v1/students.py:243, 344, 445`, `services/student.py:191-206`
+- **Explanation:** `GET` endpoints redact `reviewer_notes = None` for `APPLICANT`, but `PATCH /students/funding/{id}`, `/expenses/{id}`, and `/liquidity/{id}` return `Student*RecordResponse.model_validate(updated)` unredacted. `_invalidate_verification` also fails to clear `record.reviewer_notes`.
+- **Recommended Resolution:** Apply the same role-based redaction helper on `PATCH` responses and clear stale notes on invalidation.
+
+### ST-04 — Missing Upper Bound on Student Monetary Fields
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/schemas/student.py:70, 96, 132, 146, 171, 184`
+- **Explanation:** No `le` / `max_digits` validation matching DB `Numeric(12, 2)` (max `9,999,999,999.99`). Extreme values cause DB overflow (`500`) instead of `422`.
+
+### ST-05 — Unused `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS`
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/core/config.py:87`, `backend/app/services/student.py:658, 676`
+- **Explanation:** `compute_student_financial_summary()` is called without passing `settings.MAX_LIQUIDITY_EVIDENCE_AGE_DAYS`, ignoring env overrides.
+
+### ST-06 — Server-Local `date.today()` vs UTC Timestamp
+- **Severity:** LOW | **Confidence:** HIGH_CONFIDENCE | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/assessment/student_engine.py:160, 210, 560-561`
+- **Explanation:** Uses local `date.today()` for freshness/active checks while recording `datetime.now(timezone.utc).isoformat()`, risking a 1-day boundary mismatch near midnight UTC.
+
+### ST-07 — Missing Audit Events on Student 403 Ownership Denials
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** NOT_IMPLEMENTED
+- **Location:** `backend/app/api/v1/students.py:43-63`
+- **Explanation:** `_assert_student_owner_or_staff` raises HTTP 403 without writing `OWNERSHIP_VIOLATION` / `ACCESS_DENIED` audit logs (unlike `deps.py`).
+
+### ST-08 — Provenance Overwritten on Verify
+- **Severity:** INFORMATIONAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_AND_VERIFIED
+- **Location:** `backend/app/services/student.py:221-222`, `student_engine.py:458-459`
+- **Explanation:** Verifying a record overwrites `evidence_provenance` with `INDEPENDENTLY_VERIFIED`, erasing the original upload/declaration source. Consider keeping provenance immutable and relying strictly on `verification_status`.
+
+---
+
+## 8. Gig Worker ML Pipeline Findings
+
+Verified compliant:
+- **Exact 64-column parity:** `FINAL_MODEL.json` (6 raw + 40 telemetry + 9 `feat_eng_*` → 64), `credit_risk_preprocessor.joblib`, `volatility_aware_risk_model.joblib`, and metadata JSON match in exact order and set equality.
+- **Sufficiency gate:** `InputValidator.check_data_sufficiency()` (`input_validator.py:217-278`) enforces `observed_days >= 30`, `payout_count >= 4`, `group_count >= 2`; failure routes to `OutputFormatter.format_insufficient()` (`risk_tier="INSUFFICIENT"`, `score=None`, `risk_probability=None`).
+- **No silent mock fallback:** `create_assessment_engine()` (`factory.py:34-46`) and `MLModelAdapter.predict()` raise errors rather than falling back to `MockAssessmentEngine`.
+
+### ML-01 — `compute_global_shap()` Skips `FeatureEngineer.transform()`
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/services/model_version.py:485-491`, `src/ml/data/preprocessing.py:273-275`
+- **Evidence:** `data/synthetic/synthetic_credit_applications.parquet` has `12000` rows, `52` columns, and **`0` `feat_eng_*` columns**. Calling `preprocessor.transform(df)` directly triggers `self.fitted_medians_[col]` fallback for all 9 volatility-aware interaction features.
+- **Impact:** All 9 `feat_eng_*` features are frozen to constant training medians across every row, corrupting global TreeSHAP rankings and explanations.
+- **Recommended Resolution:** Run `FeatureEngineer().transform(df)` before `preprocessor.transform(df)` in `compute_global_shap()`.
+
+### ML-02 — Unsorted Telemetry Corrupts Time-Order Features
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/assessment/pipeline.py:302-345` (vs sorted logic at `110-113, 136-139`)
+- **Explanation:** `valid_payouts` and `valid_shifts`/`daily_events` are not sorted chronologically before computing trend slope, momentum, consecutive drops, recovery metrics, max drawdown, and max idle streak.
+- **Recommended Resolution:** Sort payouts by timestamp and shifts by date ascending before feature extraction.
+
+### ML-03 — No Deduplication or Outlier/Non-Finite Guard on Telemetry Events
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/assessment/pipeline.py:302-345`
+- **Explanation:** Duplicate payout/shift events inflate `payout_count` (potentially bypassing the `>= 4` sufficiency gate) and skew mean/median/CV/trend. `float(p.get("net_amount", 0.0))` accepts `NaN`, `Inf`, and negative values.
+- **Recommended Resolution:** Deduplicate by `(timestamp/date, event_id/amount)` and reject non-finite or negative payout amounts.
+
+### ML-04 — Unpinned ML Dependencies & Sklearn Artifact Drift (`1.9.1` vs `1.6.1`)
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/requirements.txt:14-19`, `requirements-ml.txt:2-11`
+- **Evidence:** Running `pytest tests/ml/test_phase8_model_validation.py::test_predicted_probabilities_bounded` locally (sklearn `1.6.1`) **FAILS** with:
+  `AttributeError: 'LogisticRegression' object has no attribute 'multi_class'`
+  alongside `InconsistentVersionWarning` on `RobustScaler`, `OneHotEncoder`, `LabelEncoder`, and `LogisticRegression` (pickled with `1.9.1`).
+- **Recommended Resolution:** Pin exact `scikit-learn`, `lightgbm`, `shap`, `joblib`, `pandas`, `pyarrow` versions in both requirements files matching the artifact build environment (or regenerate artifacts in the pinned environment).
+
+### ML-05 — Optimistic Defaults for Missing Non-Sufficiency Features
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/assessment/ml_model_adapter.py:160-162, 180, 191, 213, 227-234, 273-305`, `pipeline.py:476-479, 495-496, 517-519`
+- **Explanation:** Missing optional signals receive optimistic constants (`platform_rating=4.50`, `cancellation_rate=0.03`, `trips=500.0`, `utility_on_time=0.90`, `repay_reliability=0.95`, `median_income=7000.0`, etc.) instead of `NaN` so the preprocessor can apply fitted medians + missingness indicators. Invalid `loan_tenure_months` silently coerce to `{6, 9, 12}`.
+- **Recommended Resolution:** Pass `NaN` for truly missing optional signals and validate `loan_tenure_months` explicitly.
+
+### ML-06 — Truthy `or` Drops Legitimate `0.0` Values
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/assessment/pipeline.py:385, 391-426, 511`
+- **Explanation:** Expressions like `existing_obligation or existing_monthly_debt` and `payment_reliability or payment_regularity` treat `0.0` as falsy and substitute the fallback field.
+- **Recommended Resolution:** Use explicit `if val is not None` checks.
+
+### ML-07 — Timezone Offset Truncation & Unclamped `explicit_observed_days`
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/assessment/pipeline.py:72-87, 299, 320-335, 641-642`
+- **Explanation:** `_parse_date` calls `.date()` without converting aware ISO timestamps to UTC before cutoff checks. `explicit_observed_days` skips `max(0, min(90, ...))` clamping.
+- **Recommended Resolution:** Convert aware datetimes to UTC before `.date()` and clamp `explicit_observed_days`.
+
+### ML-08 — `model_version.py` Non-Existent Config, Ignored Override & Mislabelled Audit Action
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/services/model_version.py:97-98, 211-212, 359-360, 409-412, 466-471, 578, 603-604`
+- **Explanation:** Reads non-existent `settings.ML_MODEL_PATH`; hardcodes `credit_risk_preprocessor.joblib` ignoring `settings.ML_PREPROCESSOR_PATH`; logs `MODEL_FAIRNESS_EVALUATED` for global SHAP; swallows audit failures with bare `except Exception: pass`.
+
+### ML-09 — `optional_candidates` Off-by-One (17 vs 18) & `utilization` Clipping
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/assessment/pipeline.py:537-556` vs `src/data/synthetic/feature_derivation.py:411`; `ml_model_adapter.py:496`
+- **Explanation:** `pipeline.py` passes 17 items to `calculate_missing_ratio()` (omitting `loan_purpose`), while `feature_derivation.py` divides by `18.0`. `ml_model_adapter.py:496` clips `total_dti` (range `[0, 20]`) to `[0, 1]` as a proxy for `utilization`.
+
+---
+
+## 9. Database and Persistence Findings
+
+### DB-01 — Forked Alembic Migration Graph (2 Heads)
+- **Severity:** CRITICAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/alembic/versions/`
+- **Evidence:** After `b7c1e9a24d03`:
+  - **Head A (`44de28a`):** `c5e3f8a12d04` → `d6f4a9b23e05` → `e7f5b0c34d16`
+  - **Head B (`origin/main`):** `c8d1e2f3a4b5` → `d9e2f3a4b5c6` → `e0f1a2b3c4d5` → `f1a2b3c4d5e6`
+- **Impact:** `alembic upgrade head` fails with multiple head revisions error.
+- **Recommended Resolution:** Create an Alembic merge migration (`alembic merge -m "merge_document_and_student_heads" e7f5b0c34d16 f1a2b3c4d5e6`) and verify clean upgrade/downgrade in a disposable PostgreSQL 16 DB.
+
+### DB-02 — Contradictory ORM Cascade vs DB `ON DELETE SET NULL`
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/models/operational_alert.py:75-80`, `backend/app/models/application.py:105-109`
+- **Explanation:** FK specifies `nullable=True, ondelete="SET NULL"`, while `Application.operational_alerts` sets `cascade="all, delete-orphan"`. Deleting an application via ORM destroys its operational alert history instead of nulling `application_id`.
+
+### DB-03 — SQLAlchemy `viewonly` Relationship Mismatch
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/models/document_request.py:103-115`, `backend/app/models/submitted_document.py:67-70`
+- **Explanation:** `SubmittedDocument.document_request` declares `back_populates="submitted_document"`, which is `viewonly=True` instead of the writable collection `submitted_documents`.
+
+### DB-04 — Orphaned Consent Rows Allowed
+- **Severity:** LOW | **Confidence:** HIGH_CONFIDENCE | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/models/consent.py:33-44`
+- **Explanation:** Both `application_id` and `applicant_profile_id` are `nullable=True` with no `CheckConstraint` requiring at least one non-null owner.
+
+### DB-05 — Redundant Unique Index in `f1a2b3c4d5e6`
+- **Severity:** INFORMATIONAL | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_AND_VERIFIED
+- **Location:** `backend/alembic/versions/f1a2b3c4d5e6_add_student_segment_and_financial_models.py:79-86`
+- **Explanation:** `student_profiles` defines both `UniqueConstraint("applicant_profile_id")` and `unique=True` index `ix_student_profiles_applicant_profile_id`.
+
+---
+
+## 10. Authentication, Authorization and Security Findings
+
+### SEC-01 — `.env.example` Crashes Production Startup & Entrypoint Resets Demo Passwords
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `.env.example:7-14, 23`, `docker-compose.yml:9, 35-36, 41`, `backend/docker-entrypoint.sh:52-110`
+- **Explanation:** `.env.example` sets `APP_ENV=production` together with weak default `SECRET_KEY` and `parakh:parakh_password@` DB URL, which `config.py:96-114` rejects at startup. Meanwhile `docker-compose.yml` defaults `APP_ENV=development`, silently bypassing those guards. Worse, `docker-entrypoint.sh` unconditionally seeds hardcoded privileged accounts and **resets** `arjun.verma@example.com` and `reviewer@parakh.internal` passwords on every container restart regardless of `APP_ENV`.
+- **Recommended Resolution:** Gate demo seeding strictly on `APP_ENV=development`, never reset passwords in entrypoint, and ship placeholder values in `.env.example` that clearly require replacement.
+
+### SEC-02 — Stale-JWT Admin Privilege Escalation on `POST /api/v1/users`
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/api/v1/users.py:30-43`, `backend/app/core/config.py:82`
+- **Explanation:** Checks `payload.get("role") == UserRole.ADMIN.value` directly from the decoded JWT without querying DB `is_active` or current role. With 24-hour expiry and no revocation list, a deactivated/demoted admin can create new `ADMIN`/`REVIEWER` accounts until token expiry.
+- **Recommended Resolution:** Reuse `get_current_active_user` / DB lookup when privileged role creation is requested.
+
+### SEC-03 — Upload RAM Buffering DoS & `Content-Disposition` Header Interpolation
+- **Severity:** MEDIUM | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/api/v1/document_requests.py:113, 179-182`
+- **Explanation:** `await file.read()` reads the full body into RAM before checking `MAX_UPLOAD_SIZE_BYTES` (10 MB). On download, `submitted_doc.original_filename` is interpolated raw into `Content-Disposition` without stripping quotes/CRLF.
+- **Recommended Resolution:** Stream-read with a byte cap (`10 MB + 1`) and sanitize/RFC-5987-encode `Content-Disposition` filenames.
+
+### SEC-04 — Hardcoded Localhost CORS, Always-On OpenAPI Docs & No Login Rate Limiting
+- **Severity:** LOW | **Confidence:** CONFIRMED | **Status:** PARTIALLY_IMPLEMENTED
+- **Location:** `backend/app/main.py:12-14, 18-29`, `backend/app/api/v1/auth.py`
+- **Explanation:** `allow_origins` is hardcoded to `localhost`/`127.0.0.1` ports `3000`/`3001` (blocks Vercel frontend `https://credora-sable-zeta.vercel.app/` unless proxied/overridden). `/docs`, `/redoc`, `/openapi.json` remain active in production. No brute-force/rate limiting on `/auth/login`.
+
+---
+
+## 11. DPDP and Privacy Findings
+
+### DPDP-01 — Consent Enforcement Bypass & Default-Off
+- **Severity:** HIGH | **Confidence:** CONFIRMED | **Status:** IMPLEMENTED_BUT_BROKEN
+- **Location:** `backend/app/api/v1/assessments.py:34-53`, `backend/app/api/v1/financial_signals.py:48`
+- **Explanation:**
+  - `POST /api/v1/applications/{application_id}/assess`:
+    `check_consent = True if enforce_consent is None and require_consent is None else bool(enforce_consent or require_consent)`
+    Any caller (including `APPLICANT`) can bypass DPDP consent enforcement by appending `?enforce_consent=false`.
+  - `POST /api/v1/applications/{application_id}/financial-signals`:
+    `check_consent = bool(enforce_consent or require_consent)`
+    Consent enforcement defaults to **`False`**.
+- **Impact:** Directly undermines technical enforcement of DPDP consent gating prior to financial ingestion and credit scoring.
+- **Recommended Resolution:** Remove caller-controlled consent bypass query parameters in production endpoints and default `enforce_consent=True` on both ingestion and assessment.
+
+### Other Privacy Observations
+- **Verified clean controls:** Passwords excluded from responses; `storage.py` enforces UUID directory isolation and `os.path.commonpath` traversal checks; `consents.py` enforces ownership on DPDP preference CRUD.
+- **Legal vs technical note:** Existence of consent tables/UI does not constitute statutory DPDP compliance without mandatory server-side enforcement (DPDP-01), documented data-retention/erasure jobs, and verified revocation propagation.
+
+---
+
+## 12. End-to-End Workflow Verification
+
+| Workflow | Status | Verified / Blocked Breakpoint |
+| :--- | :--- | :--- |
+| **Student applicant journey** | **PARTIALLY_VERIFIED** | Backend engine & service logic pass `test_student_workflow.py`. Blocked E2E by frontend merge compile errors (`user/applications/[id]/page.tsx`), Alembic 2-head fork, and `PATCH` `reviewer_notes` leak. |
+| **Gig worker applicant journey** | **PARTIALLY_VERIFIED** | ML pipeline, 64-col parity, sufficiency gate, and TreeSHAP persistence verified via pytest. Blocked E2E by unsorted/undeduplicated telemetry, DPDP consent bypass, and frontend compile errors. |
+| **Reviewer journey** | **IMPLEMENTED_BUT_BROKEN** | Backend review/analytics/audit RBAC verified cleanly. Blocked by `admin/applications/[id]/page.tsx` undefined `reviewerId`/`reviewPayload` and double `createReview()` call, plus shadowed `/pending-check` route. |
+| **Administrator journey** | **PARTIALLY_VERIFIED** | Backend routes (`analytics.py`, `audit.py`, `operational_alerts.py`, `model_versions.py`) properly gated. Global SHAP insights corrupted by `ML-01` (missing `FeatureEngineer.transform()`). |
+
+---
+
+## 13. Deployment and Integration Findings
+
+- **OPS-01 — `docker-compose.yml` Missing Explicit `UPLOAD_DIR` & Root Containers** (**MEDIUM**, `docker-compose.yml:32-41`, `backend/Dockerfile:31`, `frontend/Dockerfile:37`): `uploads_data:/data/documents` is mounted without explicit `UPLOAD_DIR` env var (only works due to `config.py:117` default). `backend/Dockerfile` copies `data/` into the production image and runs as `root`. `frontend/Dockerfile` copies the full `/app` builder tree into runner.
+- **OPS-02 — CI Covers Only `tests/test_student_workflow.py`** (**HIGH**, `.github/workflows/backend-ci.yml:25-28`): Zero CI coverage for `tests/ml/`, `tests/data/`, `tests/benchmarks/`, legacy backend tests, or frontend `tsc`/build. This allowed the `7b10ef2` merge regressions and `ML-01` to pass unnoticed.
+- **OPS-03 — No `vercel.json` & Hardcoded Backend CORS** (**LOW**, repo root / `backend/app/main.py:18-29`): Live Vercel URL (`https://credora-sable-zeta.vercel.app/`) cannot be verified from this offline sandbox; backend CORS does not include the Vercel origin or read an env variable.
+
+---
+
+## 14. Performance and Scalability Findings
+
+- **Upload memory buffering (SEC-03):** Unbounded `await file.read()` on document uploads can exhaust backend RAM under large or concurrent uploads.
+- **Unused `@tanstack/react-query`:** Mounted globally in `providers.tsx` without any `useQuery`/`useMutation` usage, forfeiting caching, deduplication, and background refetching.
+- **Synchronous global SHAP computation:** `compute_global_shap()` computes TreeSHAP synchronously in the request handler against the synthetic dataset rather than a background worker.
+- **Missing login rate limiting:** No request throttling on `/api/v1/auth/login`.
+- **Docker image bloat:** `backend/Dockerfile` copies full `data/` directory; `frontend/Dockerfile` copies full builder tree.
+
+---
+
+## 15. Test Execution and Coverage Analysis
+
+| Suite | Exact Command | Result | Details |
+| :--- | :--- | :--- | :--- |
+| **ML, Data & Benchmarks (full)** | `python3 -m pytest tests/ml tests/data tests/benchmarks -q --tb=short` | **Collection Error (1)** | `tests/benchmarks/test_impact_benchmark.py` failed to import `seaborn` (environmental — declared in `requirements-ml.txt`, missing in local Python 3.9). |
+| **ML, Data & Metrics (excl. seaborn)** | `python3 -m pytest tests/ml tests/data tests/benchmarks/test_benchmark_metrics.py -q --tb=short` | **299 passed, 1 failed, 95 warnings** (30.95s) | **Failure:** `tests/ml/test_phase8_model_validation.py::test_predicted_probabilities_bounded` → `AttributeError: 'LogisticRegression' object has no attribute 'multi_class'` (sklearn `1.9.1` artifact vs `1.6.1` runtime). |
+| **Backend (full)** | `cd backend && python3 -m pytest -q --tb=short` | **24 Collection Errors** | All 24 import `app.main` → `document_requests.py` → `RuntimeError: Form data requires "python-multipart"` (environmental — declared in `backend/requirements.txt`, missing in local Python 3.9). |
+| **Backend (13 isolated modules)** | `cd backend && python3 -m pytest tests/test_assessment_engine.py ... tests/test_student_workflow.py -q --tb=short` | **144 passed, 7 skipped, 2 failed, 21 warnings** (13.64s) | **Failures (code defects):** `tests/test_migrations.py::test_initial_migration_script_registered` and `test_offline_sql_generation` → `ImportError: cannot import name 'DocumentRequest' from 'app.models'`. |
+| **Frontend Typecheck / Build** | *(not run)* | **BLOCKED_BY_ENVIRONMENT** | `frontend/node_modules` absent and npm offline (`ENOTFOUND`). Verified 6 compile-breaking files statically. |
+
+---
+
+## 16. Unresolved Edge Cases
+
+| Edge Case | Trigger | Expected | Actual | Repro Test? |
+| :--- | :--- | :--- | :--- | :---: |
+| `₹0.00` recurring expense | Submit student recurring expense with `amount=0` | Remain `INSUFFICIENT_EVIDENCE` | Promotes to `LIMITED_EVIDENCE` & can verify category (`ST-02`) | No |
+| `ONE_TIME` / inactive funding in `avg_prov` | Add `ONE_TIME` or ended funding record | Excluded from score | Included in `eligible_records` → shifts score (`ST-01`) | No |
+| Out-of-order telemetry | Send payout/shift list in reverse chronological order | Sorted before feature math | Corrupts trend, drawdown, recovery, idle streak (`ML-02`) | No |
+| Duplicate telemetry payouts | Repeat identical payout events 4x | Deduplicated before sufficiency gate | Inflates `payout_count` past `>= 4` (`ML-03`) | No |
+| `NaN` / `Inf` / negative payout | Send malformed `net_amount` | Rejected with 400/422 | Propagates into feature math (`ML-03`) | No |
+| Zero legitimate `existing_obligation` | Set `existing_obligation=0.0` alongside fallback | Keep `0.0` | Falls through via truthy `or` (`ML-06`) | No |
+| Timezone shift near midnight UTC | Send aware ISO timestamp crossing UTC date boundary | UTC-normalized cutoff comparison | Truncated via `.date()` (`ML-07`) | No |
+| Caller sends `explicit_observed_days=-5` or `120` | Pass out-of-range value | Clamped `[0, 90]` or rejected | Unclamped (`ML-07`) | No |
+| Extreme student monetary amount | Submit `amount >= 1e10` | HTTP 422 validation error | DB `Numeric(12, 2)` overflow → 500 (`ST-04`) | No |
+| Deactivated admin uses old JWT | Revoke/demote admin with active 24h token | HTTP 401/403 on `POST /users` | Allowed until JWT expires (`SEC-02`) | No |
+| Student edits verified record | `PATCH` material field on verified record | `reviewer_notes` redacted & cleared | Returned unredacted to `APPLICANT` (`ST-03`) | No |
+| Applicant calls `/assess?enforce_consent=false` | Append query flag | Ignored / HTTP 403 | Bypasses DPDP consent check (`DPDP-01`) | No |
+| Sklearn minor version mismatch | Unpickle `1.9.1` artifact on `1.6.1` | Pinned version / graceful error | `LogisticRegression` crashes with `AttributeError` (`ML-04`) | Yes (`test_phase8_model_validation.py`) |
+
+---
+
+## 17. Documentation and Architecture Discrepancies
+
+- **Outdated `PARAKH` branding:** Legacy `PARAKH` names remain across `README.md`, `backend/README.md`, `src/ml/README.md`, `benchmarks/README.md`, `backend/docs/ML_BOUNDARY.md`, `docs/*.md`, `frontend/apps/web/app/login/page.tsx:52, 361` (`reviewer@parakh.internal`), and `frontend/apps/mobile/app/index.tsx:50, 113, 203`.
+- **API greeting mismatch:** `backend/app/main.py:38` returns `"CREDORA API is running"`, while `backend/README.md:458, 460` still documents `"PARAKH API is running"`.
+- **`ASSESSMENT_ENGINE` default mismatch:** `README.md:81` states default is `ml`; `backend/app/core/config.py:84` defaults to `"mock"`.
+- **Hardcoded developer-machine links:** `src/ml/README.md:59, 89, 99, 100`, `docs/final-ml-data-requirements.md`, and `docs/ml-data-specification.md` contain `file:///home/gnx/Projects/PARAKH/...`.
+- **Obsolete model names:** `docs/final-ml-data-requirements.md:570, 627` reference `parakh-risk-engine` / `parakh-volatility-risk-gbm` instead of `volatility-aware-risk-model`.
+- **Outdated backend directory docs:** `backend/README.md` omits `ModelVersionService`, `OperationalAlertService`, `StudentService`, `AuditService`, `ConsentPreference`, and student routes.
+
+---
+
+## 18. Consolidated Bug Register
+
+| ID | Severity | Component | Description | Evidence | Resolution |
+| :--- | :---: | :--- | :--- | :--- | :--- |
+| BE-01 | CRITICAL | Backend / Models | Missing `DocumentRequest`/`SubmittedDocument` exports crash Alembic | `tests/test_migrations.py` (`ImportError`) | Restore exports in `app/models/__init__.py` |
+| DB-01 | CRITICAL | Alembic | Forked migration graph (2 heads: `e7f5b0c34d16`, `f1a2b3c4d5e6`) | `grep revision backend/alembic/versions/*.py` | Add Alembic merge migration |
+| ML-01 | CRITICAL | ML Governance | `compute_global_shap()` skips `FeatureEngineer.transform()` | `model_version.py:485-491`; parquet has 0 `feat_eng_*` cols | Call `FeatureEngineer().transform(df)` first |
+| FE-01 | CRITICAL | `@parakh/types` | Document-request domain types deleted by `-X theirs` merge | `frontend/packages/types/index.ts:232-273` | Restore types from `44de28a` |
+| FE-02 | CRITICAL | `@parakh/api/types` | Undefined `BackendDocument*` transport types | `frontend/packages/api/types.ts:302, 311, 401` | Restore transport interfaces |
+| FE-03 | CRITICAL | `@parakh/api/index` | Unimported doc types/adapter + raw `fetch` on download | `frontend/packages/api/index.ts:5-51, 537-690, 608` | Restore imports; wrap download helper |
+| FE-04 | CRITICAL | `@parakh/api/adapters` | Duplicate `AdaptedSectorRisk` + missing `adaptDocumentRequest` | `frontend/packages/api/adapters.ts:680-687, 715-723` | Deduplicate & restore adapters |
+| FE-05 | CRITICAL | Admin Web UI | Duplicate `Clock`, undefined symbols, double `createReview` | `admin/applications/[id]/page.tsx:20, 26, 417-482` | Clean merge; single `createReview` with `user?.id` |
+| FE-06 | CRITICAL | User Web UI | Missing `documentRequests` state & upload handlers | `user/applications/[id]/page.tsx:142, 745-1034` | Restore state/handlers from `44de28a` |
+| BE-02 | HIGH | Document API | `/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `document_requests.py:69, 241, 254-259` | Reorder route; remove `app_repo=` |
+| DPDP-01 | HIGH | DPDP Consent | `?enforce_consent=false` bypass & default-off on signals | `assessments.py:34-53`, `financial_signals.py:48` | Enforce consent by default; remove bypass |
+| ML-02 | HIGH | ML Pipeline | Unsorted telemetry corrupts time-order features | `pipeline.py:302-345` | Sort chronologically before math |
+| ML-03 | HIGH | ML Pipeline | No deduplication or NaN/Inf/negative guard on payouts | `pipeline.py:302-345` | Deduplicate & validate payout amounts |
+| SEC-01 | HIGH | Config / Docker | `.env.example` fails prod boot; entrypoint resets demo passwords | `.env.example:7-23`, `docker-entrypoint.sh:52-110` | Gate seeding to dev; stop password resets |
+| ML-04 | HIGH | Dependencies | Unpinned ML deps cause sklearn `1.9.1` vs `1.6.1` crash | `test_phase8_model_validation.py` (`AttributeError`) | Pin exact versions in requirements files |
+| OPS-02 | HIGH | CI | CI runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml:25-28` | Add full backend, ML, and frontend jobs |
+| SEC-02 | MEDIUM | Auth / RBAC | Stale JWT `role` claim trusted on `POST /api/v1/users` | `users.py:30-43` | Query DB for active user/role |
+| ST-01 | MEDIUM | Student Engine | `ONE_TIME`/inactive records pollute `avg_prov` & score | `student_engine.py:242-250, 291-298` | Filter before appending to `eligible_records` |
+| ST-02 | MEDIUM | Student Engine | `₹0.00` recurring expenses pass sufficiency gate | `student_engine.py:300-304` | Add `if monthly <= 0: continue` |
+| ST-03 | MEDIUM | Student API | `PATCH` endpoints leak unredacted `reviewer_notes` | `students.py:243, 344, 445` | Redact for `APPLICANT`; clear on invalidate |
+| SEC-03 | MEDIUM | Uploads | Unbounded `await file.read()` + raw `Content-Disposition` | `document_requests.py:113, 179-182` | Stream size cap + safe header encoding |
+| DB-02 | MEDIUM | ORM / DB | `operational_alerts` cascade delete conflicts with `SET NULL` | `application.py:105-109`, `operational_alert.py:75-80` | Remove `delete-orphan` cascade |
+| FE-07 | MEDIUM | Frontend Nav | `user.email.includes('student')` heuristic | `MobileNav.tsx:27`, `Sidebar.tsx:73, 100` | Use persisted `segment` |
+| FE-08 | MEDIUM | Frontend Auth | No `onUnauthorized` hook; wrong admin role error | `AuthContext.tsx:169-196, 280-287` | Register `onUnauthorized`; handle `admin` |
+| ML-05 | MEDIUM | ML Adapter | Optimistic defaults for missing optional features | `ml_model_adapter.py:160-305` | Pass `NaN` for missing optional inputs |
+| ML-06 | MEDIUM | ML Pipeline | Truthy `or` drops legitimate `0.0` | `pipeline.py:385, 391-426, 511` | Use `is not None` |
+| ML-07 | MEDIUM | ML Pipeline | Timezone truncation & unclamped `explicit_observed_days` | `pipeline.py:72-87, 320-335` | Convert to UTC; clamp `[0, 90]` |
+| ML-08 | MEDIUM | ML Governance | Wrong `ML_MODEL_PATH`, hardcoded preprocessor, wrong audit action | `model_version.py:409-604` | Fix settings/audit action; log errors |
+| BE-04 | MEDIUM | Assessment | Risk tier cutoff mismatch (`0.20/0.45` vs `700/550`) | `output_formatter.py:177-186` vs `mock.py:84-89` | Centralize thresholds |
+| BE-03 | MEDIUM | Assessment | `mvs[0]` fallback & dead `is_insufficient_evidence` check | `assessment.py:269-275, 394` | Raise if no active MV; check `risk_level` |
+| OPS-01 | MEDIUM | Docker | Missing `UPLOAD_DIR` env; `data/` copied; runs as `root` | `docker-compose.yml:32-41`, `Dockerfile`s | Set `UPLOAD_DIR`; non-root user; slim copy |
+| DB-03..04, ST-04..07, BE-05, SEC-04, ML-09 | LOW | Various | See sections 6–10 & 17 (11 low-severity items) | Exact lines cited per section | Address in hardening passes |
+
+---
+
+## 19. Prioritized Remediation Roadmap
+
+- **Phase A — Critical Security & Data Integrity:** Fix `DPDP-01` (mandatory consent enforcement), `SEC-01` (gate demo seeding, remove password resets, fix `.env.example`), `SEC-02` (DB check on `POST /users`), `SEC-03` (bounded upload + safe `Content-Disposition`), `DB-01` (merge Alembic heads), `BE-01` (restore `app.models` exports).
+- **Phase B — Core Application Workflow Restoration:** Fix `FE-01` through `FE-06` (restore document-request types/adapters/state, remove `Clock` dupe & double `createReview`), `BE-02` (reorder `/pending-check`, remove `app_repo=`).
+- **Phase C — Assessment & ML Correctness:** Fix `ML-01` (`FeatureEngineer` in `compute_global_shap`), `ML-02` (sort telemetry), `ML-03` (dedupe & reject NaN/Inf/neg), `ML-04` (pin ML deps), `ST-01` (`eligible_records` filtering), `ST-02` (`monthly <= 0` expense guard), `ST-03` (`PATCH` `reviewer_notes` redaction), `ML-05`–`ML-09`, `BE-03`, `BE-04`.
+- **Phase D — Frontend & Backend Integration:** Fix `FE-07` (segment-based nav), `FE-08` (`onUnauthorized` + admin mismatch msg), `OPS-03` (env-configurable CORS + Vercel config).
+- **Phase E — Database & Reliability:** Fix `DB-02` (`operational_alerts` cascade), `DB-03` (`viewonly` back_populates), `DB-04` (consent `CheckConstraint`), `ST-04` (amount upper bound), `ST-05` (`MAX_LIQUIDITY_EVIDENCE_AGE_DAYS`), `ST-06` (UTC dates).
+- **Phase F — Performance & Scalability:** Replace raw `fetch` downloads, adopt or remove `@tanstack/react-query`, move global SHAP off request thread, add login rate limiting, harden/slim Docker images (`OPS-01`).
+- **Phase G — CI, Documentation & Maintainability:** Expand `.github/workflows/backend-ci.yml` (`OPS-02`) to run full backend, ML, data, and frontend typecheck/build; add `@parakh/api` & `typecheck` script to `apps/web/package.json`; clean up `PARAKH` branding, hardcoded `file:///home/gnx/...` links, obsolete model names, and decide fate of `frontend/apps/mobile`.
+
+---
+
+## 20. Regression Testing Requirements
+
+- **Per-Finding Unit/Integration Tests:**
+  - `BE-01` / `DB-01`: `alembic upgrade head` from empty PostgreSQL 16 DB + `test_migrations.py`.
+  - `BE-02`: `GET /applications/{id}/document-requests/pending-check` returns `200`, not `422`/`500`.
+  - `DPDP-01`: `POST /assess?enforce_consent=false` and `POST /financial-signals` without active consent both return `403`.
+  - `SEC-02`: Deactivated/demoted admin JWT rejected on `POST /api/v1/users` with `401`/`403`.
+  - `SEC-03`: Upload `>10 MB` rejected before full RAM allocation; filename with `"`/`\r\n` sanitized in `Content-Disposition`.
+  - `ML-01`: Verify `compute_global_shap()` populates non-zero SHAP variance across all 9 `feat_eng_*` features.
+  - `ML-02` / `ML-03`: Verify shuffled telemetry yields identical features as sorted; duplicate payouts do not bypass `payout_count >= 4`; `NaN`/`Inf`/`-100` rejected.
+  - `ML-04`: Re-run `test_predicted_probabilities_bounded` under pinned sklearn version.
+  - `ST-01` / `ST-02` / `ST-03`: Verify `ONE_TIME`/ended funding cannot alter score; `₹0.00` recurring expense remains `INSUFFICIENT_EVIDENCE`; `PATCH` responses redact `reviewer_notes` for `APPLICANT`.
+  - `FE-01`–`FE-06`: `npm --workspace=web run typecheck` and `npm --workspace=web run build` succeed; verify single `POST /reviews` call on admin submit.
+- **End-to-End Tests Needed:** Full browser-driven Playwright/Cypress suites for Student, Gig Worker, Reviewer, and Admin journeys against live Docker PostgreSQL 16.
+
+---
+
+## 21. Final Audit Conclusion
+
+- **Verified Capabilities:** Core `student_engine.py` v1.2.0 policy logic, exact 64-column ML feature/model parity, gig-worker sufficiency gate (`INSUFFICIENT`/`None`), no silent mock fallback, JWT/bcrypt foundation, storage path-traversal protection, and properly gated reviewer/admin API routers.
+- **Partially Verified Capabilities:** Backend API route suites (blocked locally by missing `python-multipart`), database migrations (verified structurally + offline import failure, no live PostgreSQL 16 instance).
+- **Unverified Capabilities:** Live browser UI interactions, Vercel production frontend ↔ backend connectivity, concurrent DB write behavior, and `test_impact_benchmark.py` (missing `seaborn`).
+- **Confirmed Defects:** **44 total** (9 Critical, 7 High, 13 Medium, 11 Low, 4 Informational).
+- **Immediate Blockers:** Restore `7b10ef2` merge fallout across 6 frontend files + `backend/app/models/__init__.py`, create Alembic merge migration, and fix `DPDP-01`, `SEC-01`, `BE-02`, and `ML-01` before any deployment or further feature work.
