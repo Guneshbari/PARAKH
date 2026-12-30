@@ -26,16 +26,25 @@ COPY backend/docker-entrypoint.sh .
 RUN chmod +x docker-entrypoint.sh
 
 # Copy ML pipeline, model artifacts, and canonical dataset for inference
+# Note: data/ is retained for on-demand compute_global_shap() diagnostics;
+# remove only if global SHAP endpoint is moved to offline artifact generation.
 COPY src ./src
 COPY models ./models
 COPY data ./data
 
+# Create dedicated non-root user and writable upload directory
+RUN addgroup --system appgroup && adduser --system --ingroup appgroup appuser \
+    && mkdir -p /data/documents \
+    && chown -R appuser:appgroup /app /data/documents
+
+USER appuser
+
 # Expose application port
 EXPOSE 8000
 
-# Health check
+# Readiness health check (verifies process + DB connectivity)
 HEALTHCHECK --interval=5s --timeout=3s --retries=10 --start-period=5s \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')" || exit 1
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
 

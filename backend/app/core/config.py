@@ -125,6 +125,10 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must be explicitly configured."
                 )
+            if db_url.lower().startswith("sqlite"):
+                raise ValueError(
+                    "In production (APP_ENV=production), DATABASE_URL must not use SQLite."
+                )
             if any(marker in db_url for marker in _INSECURE_PROD_DB_MARKERS):
                 raise ValueError(
                     "In production (APP_ENV=production), DATABASE_URL must not use "

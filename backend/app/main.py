@@ -1,10 +1,15 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+import logging
+from fastapi import FastAPI, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+from sqlalchemy import text
 from app.api.errors import register_exception_handlers
 from app.api.router import api_router
 from app.core.config import settings
-from app.core.database import engine
+from app.core.database import SessionLocal, engine
+
+logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
@@ -49,8 +54,23 @@ def read_root() -> dict:
 
 @app.get("/health", summary="Health Check")
 def health_check() -> dict:
-    """Health check endpoint for service monitoring."""
+    """Lightweight liveness check endpoint (does not run ML inference or DB queries)."""
     return {"status": "healthy"}
+
+
+@app.get("/ready", summary="Readiness Check")
+def readiness_check():
+    """Readiness check verifying database connectivity via SELECT 1."""
+    try:
+        with SessionLocal() as db:
+            db.execute(text("SELECT 1"))
+        return {"status": "ready", "database": "connected"}
+    except Exception:
+        logger.error("Readiness check failed: database connectivity unavailable")
+        return JSONResponse(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            content={"status": "not_ready", "database": "unavailable"},
+        )
 
 
 # Mount the central API router with configured prefix (default: /api/v1)

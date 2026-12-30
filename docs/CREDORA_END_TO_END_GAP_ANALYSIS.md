@@ -726,3 +726,23 @@ Verified compliant:
 | **HTTP Security Headers** | ADDITIONAL | **VERIFICATION_PENDING** | Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy` headers in `frontend/apps/web/next.config.ts`. |
 
 **Artifact Integrity:** All 6 SHA-256 hashes under `models/artifacts/` verified unchanged. Static checks passed; live build, hydration, and browser verification remain tracked under `VERIFY-S01-03` and `VERIFY-S08-01`.
+
+---
+
+## 30. Segment 09 Remediation Addendum — Deployment, Configuration, Performance & Reliability
+
+**Branch:** `inti-dev`  
+**Starting Commit:** `7a5cbbf`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_09_DEPLOYMENT_CONFIGURATION_PERFORMANCE_RELIABILITY_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_09_DEPLOYMENT_CONFIGURATION_PERFORMANCE_RELIABILITY_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **OPS-01** | MEDIUM | **VERIFICATION_PENDING** | Added explicit `UPLOAD_DIR: /data/documents`, `CORS_ORIGINS`, and `/ready` healthcheck in `docker-compose.yml`; added non-root users (`appuser` in `backend/Dockerfile`, `nextjs` in `frontend/Dockerfile`), writable `/data/documents` ownership, and `/ready` `HEALTHCHECK`. `data/` copy is documented and retained because `compute_global_shap()` reads it on demand. Static checks passed in `backend/tests/test_segment09_deployment.py`; live container build/boot pending (`VERIFY-S09-01`). |
+| **Production SQLite Guard** | ADDITIONAL | **VERIFIED_RESOLVED** *(unit)* | `Settings.validate_production_secrets()` in `backend/app/core/config.py` now explicitly rejects `sqlite:` URLs when `APP_ENV=production`. Verified in `test_segment09_deployment.py`. |
+| **Readiness Endpoint (`/ready`)** | ADDITIONAL | **VERIFICATION_PENDING** | Kept `GET /health` as a lightweight liveness probe and added `GET /ready` in `backend/app/main.py` executing `SELECT 1` (HTTP `200` connected / `503` unavailable, no secrets leaked). Live `TestClient` test skipped locally due to missing `python-multipart` (`VERIFY-S09-01`). |
+| **OPS-02** | HIGH | **OPEN** | `.github/workflows/backend-ci.yml` still triggers only on `main` and runs only `tests/test_student_workflow.py`. Tracked for future CI expansion. |
+| **OPS-03** | LOW | **OPEN** | No `vercel.json` in repo; live Vercel deployment (`https://credora-sable-zeta.vercel.app/`) connectivity and CORS parity cannot be verified in this offline sandbox (`VERIFY-S09-02`). |
+
+**Repository Identity Note:** Local `origin` remote is `git@github.com:Guneshbari/PARAKH.git` (the repository's original name prior to CREDORA branding). No remote URL was changed.  
+**Artifact Integrity:** All 6 frozen ML artifact SHA-256 hashes under `models/artifacts/` match the Segment 05 baseline.

@@ -43,16 +43,16 @@ This document is the **single authoritative, continuously maintained remediation
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
 | `VERIFIED_RESOLVED` | **12** |
-| `VERIFICATION_PENDING` | **16** |
+| `VERIFICATION_PENDING` | **17** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
 | `PARTIALLY_REMEDIATED` | **9** |
 | `DEFERRED` | **1** |
-| `OPEN` | **6** |
+| `OPEN` | **5** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Outstanding Verification Items (`VERIFY-*`)** | **17** *(5 S01 + 7 S02 + 1 S03 + 1 S05 + 1 S06 + 1 S07 + 1 S08)* |
+| **Outstanding Verification Items (`VERIFY-*`)** | **19** *(5 S01 + 7 S02 + 1 S03 + 1 S05 + 1 S06 + 1 S07 + 1 S08 + 2 S09)* |
 
-*Check sum:* `12 + 16 + 2 + 9 + 1 + 6 + 0 + 0 = 46`.
+*Check sum:* `12 + 17 + 2 + 9 + 1 + 5 + 0 + 0 = 46`.
 
 ---
 
@@ -103,7 +103,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `ML-07` | ML Pipeline | MEDIUM | Timezone offset truncation & unclamped `explicit_observed_days` | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml07_utc_date_parsing_and_clamped_observed_days` PASSED | None | Closed |
 | `ML-08` | ML Governance | MEDIUM | Wrong `ML_MODEL_PATH`, hardcoded preprocessor path, wrong audit action, bare `except` | `backend/app/services/model_version.py` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | Now respects `settings.ML_PREPROCESSOR_PATH` | Clean `ML_MODEL_PATH`, audit action label, and bare `except` | Future |
 | `ML-09` | ML Pipeline | LOW | `optional_candidates` off-by-one (17 vs 18); `utilization` clips `total_dti` to `[0, 1]` | `pipeline.py`, `ml_model_adapter.py:496` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | `loan_purpose` added to `optional_candidates` (18 items) | Fix `utilization` clipping in `ml_model_adapter.py:496` | Future |
-| `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add `UPLOAD_DIR`, non-root `USER`, slim copies | Future |
+| `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s, `config.py`, `main.py` | Gap Analysis / S09 | `VERIFICATION_PENDING` | S09 | Explicit `UPLOAD_DIR`/`CORS_ORIGINS`, non-root `USER appuser`/`USER nextjs`, `/ready` probe, SQLite prod guard; `test_segment09_deployment.py` PASSED (9 passed, 1 skipped) | Live container build/boot & `/ready` HTTP test (`VERIFY-S09-01`) | S09 Verify |
 | `OPS-02` | CI / QA | HIGH | CI workflow runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml:25-28` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add full backend, ML, data, & frontend jobs | Future |
 | `OPS-03` | Deployment | LOW | No `vercel.json`; live Vercel URL connectivity unverified | Repo root / Vercel | Gap Analysis | `OPEN` | — | Offline sandbox blocked live check | Verify live Vercel ↔ backend CORS/URL | Future |
 
@@ -149,6 +149,8 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFY-S06-01` | S06 | Live browser E2E & responsive checks (`360px`–`1440px`) for Student & Gig Worker applicant flows | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | Boot full stack and exercise signup, login, dashboard, forms, uploads, consent, status tracking | Both applicant segments complete end-to-end with 0 console/overflow errors | S06 Verify |
 | `VERIFY-S07-01` | S07 | Live browser E2E & responsive checks for Reviewer/Admin queue, review decision (single POST), escalation, alerts, audit logs | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | Boot full stack and exercise reviewer decision, doc review, analytics, alerts, audit viewer | Exactly 1 `POST /reviews` per submit; 0 console/overflow errors | S07 Verify |
 | `VERIFY-S08-01` | S08 | Live `typecheck`, `lint`, `next build`, hydration check, security headers, and User A → B cache clearing | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | `cd frontend && npm ci && npm run typecheck && npm run lint && npm --workspace=web run build` + browser header/logout test | 0 TS/lint/hydration errors; security headers present; cache cleared on logout/401 | S08 Verify |
+| `VERIFY-S09-01` | S09 | Live `test_live_readiness_endpoint_returns_200_and_503` + Docker Compose non-root build/boot & `/ready` probe | `python-multipart` missing locally; no Docker daemon/PG 16 in sandbox | Docker + PostgreSQL 16 + backend venv | `cd backend && pytest tests/test_segment09_deployment.py -v` and `docker compose up --build -d` | `/health` 200, `/ready` 200 (DB up) / 503 (DB down); containers run as non-root and serve requests | S09 Verify |
+| `VERIFY-S09-02` | S09 | Live Vercel frontend (`https://credora-sable-zeta.vercel.app/`) ↔ production backend CORS, env vars, security headers & E2E parity | Offline sandbox; no Vercel/backend cloud credentials | Vercel project + deployed backend + PG 16 | Verify `NEXT_PUBLIC_API_URL`, response headers, CORS preflight, and Student/Gig Worker E2E smoke test | Frontend connects to intended prod backend; security headers present; 0 CORS/auth errors | Production Verify |
 
 ---
 
@@ -183,4 +185,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 05 (Gig Worker ML) | 2026-12-30 | `2511ee1` | 0 | 4 (`ML-02`, `ML-03`, `ML-06`, `ML-07`) | `ML-01` pending, `ML-08`/`ML-09` partial (+ `VERIFY-S05-01`) | `43 passed, 21 warnings` (S05 + ML boundary/integration + Student isolation) |
 | Segment 06 (Applicant Frontend) | 2026-12-30 | `6e0d579` | 0 | 0 (build env absent) | 6 pending (`FE-01`..`04`, `FE-06`, `FE-07` + `VERIFY-S06-01`) | Static contract assertions passed (`node_modules` unavailable) |
 | Segment 07 (Reviewer/Admin) | 2026-12-30 | `46541e9` | 0 | 0 (build env absent) | `FE-05` pending (+ `VERIFY-S07-01`) | Static `FE-05` assertions passed (`node_modules` unavailable) |
-| Segment 08 (Integration/UI) | 2026-12-30 | *(this commit)* | 0 | 0 (build env absent) | `FE-09` partial (+ `VERIFY-S08-01`) | Static S08 assertions passed; 6 ML artifact hashes unchanged |
+| Segment 08 (Integration/UI) | 2026-12-30 | `7a5cbbf` | 0 | 0 (build env absent) | `FE-09` partial (+ `VERIFY-S08-01`) | Static S08 assertions passed; 6 ML artifact hashes unchanged |
+| Segment 09 (Deployment/Ops) | 2026-12-30 | *(this commit)* | 0 | 0 (`OPS-01` pending live Docker/PG) | `OPS-01` pending, `OPS-02`/`OPS-03` open (+ `VERIFY-S09-01`, `VERIFY-S09-02`) | `26 passed, 7 skipped, 14 warnings` (S09 + S01); 6 ML artifact hashes unchanged |
