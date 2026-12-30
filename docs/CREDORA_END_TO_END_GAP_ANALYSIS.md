@@ -802,3 +802,14 @@ See full reports:
 **Report:** [CREDORA_FRONTEND_ESLINT_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_FRONTEND_ESLINT_REMEDIATION_REPORT.md)
 
 Resolved **all 79 ESLint errors and 46 warnings** across 28 frontend files (`63` `no-explicit-any`, `15` `set-state-in-effect`, `1` `preserve-manual-memoization`, `42` `no-unused-vars`, `4` `exhaustive-deps`) with **zero** rule suppressions or `eslint-disable` comments. Verified: `eslint` **`0 errors, 0 warnings`**, `npm run typecheck` **exit `0`**, `npm --workspace=web run build` **exit `0` (`20/20` static pages, `3` dynamic routes)**.
+
+---
+
+## 34. Segment 11 Addendum — Authenticated E2E Playwright Suite & 6/6 Green CI Baseline
+
+**Branch:** `inti-dev`  
+**6/6 Green CI Run (`72b5d2e`):** https://github.com/Guneshbari/PARAKH/actions/runs/52799060593  
+**7-Job Authenticated E2E Run (`e651b22`):** https://github.com/Guneshbari/PARAKH/actions/runs/52800765203 *(in progress)*  
+**Report:** [CREDORA_AUTHENTICATED_E2E_VERIFICATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_AUTHENTICATED_E2E_VERIFICATION_REPORT.md)
+
+All 6 baseline CI jobs (`backend-unit-security-api`, `postgresql-16-integration`, `ml-regression-and-benchmarks`, `frontend-lint-typecheck-build`, `docker-production-smoke`, `playwright-public-responsive-smoke`) passed on commit `72b5d2e`. Added the mandatory 7th job **`authenticated-playwright-e2e`** exercising real UI login, Student, Gig Worker, Reviewer, Admin, RBAC, cross-applicant isolation, negative security, and PostgreSQL persistence. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain preserved.
