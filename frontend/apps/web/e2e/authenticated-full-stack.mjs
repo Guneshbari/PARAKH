@@ -171,6 +171,22 @@ async function main() {
         `Expected PostgreSQL-backed institution_name in Academic tab input, got '${instValue}'`
       );
       await page.goto(`${BASE_URL}/user/student?tab=apply`, { waitUntil: 'networkidle' });
+      const applyForm = page.locator('form').filter({ hasText: 'Submit Student Credit Application & Run Assessment' });
+      await applyForm.waitFor({ state: 'visible', timeout: 15000 });
+      const numberInputs = applyForm.locator('input[type="number"]');
+      await numberInputs.nth(0).fill('25000');
+      await applyForm.locator('input:not([type="number"]):not([type="checkbox"])').first().fill('Laptop for final semester UI E2E test');
+      await numberInputs.nth(1).fill('12');
+      await applyForm.locator('input[type="checkbox"]').check();
+      await applyForm.locator('button[type="submit"]').click();
+
+      await page.getByText('Experimental Student Assessment Result').waitFor({ state: 'visible', timeout: 20000 });
+      const appStatusLink = page.locator('a[href^="/user/applications/"]').first();
+      await appStatusLink.waitFor({ state: 'visible', timeout: 10000 });
+      const appHref = await appStatusLink.getAttribute('href');
+      assert.ok(appHref, 'Missing application status link after UI Student assessment');
+      studentAppId = appHref.split('/').filter(Boolean).pop();
+      assert.ok(studentAppId, `Failed to extract studentAppId from href=${appHref}`);
       await page.screenshot({ path: path.join(OUT_DIR, 'student-dashboard.png') });
 
       const studentProfileRes = await apiJson(`/api/v1/applicants/user/${studentAuth.user_id}`, {
@@ -179,40 +195,20 @@ async function main() {
       assert.equal(studentProfileRes.status, 200);
       assert.equal(studentProfileRes.data.applicant_segment, 'STUDENT');
 
-      const appRes = await apiJson('/api/v1/applications', {
-        method: 'POST',
-        token: studentAuth.access_token,
-        body: {
-          applicant_profile_id: studentProfileRes.data.id,
-          requested_loan_amount: '25000.00',
-          loan_tenure_months: 12,
-          loan_purpose: 'Laptop for final semester E2E test',
-        },
-      });
-      assert.equal(appRes.status, 201, `Student application create failed: ${appRes.status}`);
-      studentAppId = appRes.data.id;
-
-      // Grant DPDP consent
-      const consentRes = await apiJson('/api/v1/consents', {
-        method: 'POST',
-        token: studentAuth.access_token,
-        body: {
-          application_id: studentAppId,
-          data_source: 'PLATFORM',
-          purpose: 'Student deterministic credit assessment E2E verification',
-          granted: true,
-        },
-      });
-      assert.equal(consentRes.status, 201, `Student consent create failed: ${consentRes.status}`);
-
-      // Trigger deterministic Student assessment
-      const assessRes = await apiJson(`/api/v1/applications/${studentAppId}/assess`, {
-        method: 'POST',
+      const studentAppRes = await apiJson(`/api/v1/applications/${studentAppId}`, {
         token: studentAuth.access_token,
       });
-      assert.equal(assessRes.status, 201, `Student assess failed: ${assessRes.status} ${JSON.stringify(assessRes.data)}`);
+      assert.equal(studentAppRes.status, 200, `Student application fetch failed: ${studentAppRes.status}`);
+      const studentAssessmentsRes = await apiJson(`/api/v1/applications/${studentAppId}/assessments`, {
+        token: studentAuth.access_token,
+      });
+      assert.equal(studentAssessmentsRes.status, 200, `Student assessments fetch failed: ${studentAssessmentsRes.status}`);
+      assert.ok(
+        Array.isArray(studentAssessmentsRes.data) && studentAssessmentsRes.data.length > 0,
+        'Expected persisted Student assessment in PostgreSQL after UI submission'
+      );
       assert.equal(
-        assessRes.data.risk_probability,
+        studentAssessmentsRes.data[0].risk_probability,
         null,
         'Student deterministic assessment must remain uncalibrated (risk_probability === null)'
       );
@@ -379,15 +375,26 @@ async function main() {
       });
       assert.equal(rEsc.status, 201, `ESCALATED failed: ${rEsc.status}`);
 
-      const rDone = await apiJson(`/api/v1/applications/${studentAppId}/reviews`, {
-        method: 'POST',
-        token: reviewerAuth.access_token,
-        body: {
-          outcome: 'REVIEWED',
-          notes: 'E2E verification completing deterministic student review.',
-        },
+      // UI-driven Reviewer submission on Student application (verify single POST request)
+      let reviewPostCount = 0;
+      page.on('request', (req) => {
+        if (req.method() === 'POST' && req.url().includes(`/api/v1/applications/${studentAppId}/reviews`)) {
+          reviewPostCount += 1;
+        }
       });
-      assert.equal(rDone.status, 201, `REVIEWED failed: ${rDone.status}`);
+      await page.goto(`${BASE_URL}/admin/applications/${studentAppId}`, { waitUntil: 'networkidle' });
+      await page.getByRole('button', { name: /Record Review Outcome/i }).click();
+      await page.locator('textarea').last().fill('UI E2E verification completing deterministic student review.');
+      await page.locator('form button[type="submit"]').click();
+      await page.getByText(/Underwriting decision committed to PostgreSQL audit ledger successfully/i).waitFor({
+        state: 'visible',
+        timeout: 15000,
+      });
+      assert.equal(
+        reviewPostCount,
+        1,
+        `Expected exactly 1 POST /reviews request from UI submission, observed ${reviewPostCount}`
+      );
 
       // Negative: invalid review outcome rejected
       const rBad = await apiJson(`/api/v1/applications/${studentAppId}/reviews`, {

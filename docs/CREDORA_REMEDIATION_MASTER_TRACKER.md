@@ -42,17 +42,17 @@ This document is the **single authoritative, continuously maintained remediation
 | Metric | Count |
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
-| `VERIFIED_RESOLVED` | **23** |
-| `VERIFICATION_PENDING` | **10** |
+| `VERIFIED_RESOLVED` | **27** |
+| `VERIFICATION_PENDING` | **6** |
 | `IMPLEMENTED_UNVERIFIED` | **1** |
 | `PARTIALLY_REMEDIATED` | **10** |
 | `DEFERRED` | **1** |
 | `OPEN` | **1** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Verification Register (`VERIFY-*`)** | **19 preserved** *(5 passed: `S01-01`, `S01-03`, `S01-04`, `S03-01`, `S05-01`; 14 pending/partial)* |
+| **Verification Register (`VERIFY-*`)** | **19 preserved** *(11 `VERIFIED`, 5 `PARTIALLY_VERIFIED`, 2 `PENDING`, 1 `EXTERNALLY_BLOCKED`)* |
 
-*Check sum:* `23 + 10 + 1 + 10 + 1 + 1 + 0 + 0 = 46`.
+*Check sum:* `27 + 6 + 1 + 10 + 1 + 1 + 0 + 0 = 46`.
 
 ---
 
@@ -71,10 +71,10 @@ This document is the **single authoritative, continuously maintained remediation
 | `FE-08` | Frontend / Auth | MEDIUM | Missing `onUnauthorized` hook; wrong admin role error; no Next.js `middleware.ts` | `frontend/packages/api/index.ts`, `AuthContext.tsx` | Gap Analysis / S01 | `PARTIALLY_REMEDIATED` | `1c792a4` | Code review only (`setOnUnauthorized`, 401 redirect, `ADMIN` copy, `; Secure` flag) | Add `middleware.ts` if needed; run frontend `tsc`/build (`VERIFY-S01-03`) | S03+ |
 | `JWT-BCRYPT` | Security / Auth | HIGH | Additional JWT allowlist/claim hardening (`nbf`, reserved claims) & bcrypt 72-byte limit | `backend/app/core/security.py`, `schemas/user.py` | S01 Added | `VERIFIED_RESOLVED` | `1c792a4` | 11 pure unit tests PASSED in `test_segment01_security.py` | Live login DB round-trip covered by `VERIFY-S01-02` | Closed (Unit) |
 | `BE-01` | Backend / Models | CRITICAL | Missing `DocumentRequest`/`SubmittedDocument` exports in `app.models` crashed Alembic | `backend/app/models/__init__.py` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | `test_models_package_exports_all_domain_entities` & `test_migrations.py` PASSED | None | Closed |
-| `DB-01` | Database / Alembic | CRITICAL | Forked Alembic migration graph (2 heads: `e7f5b0c34d16`, `f1a2b3c4d5e6`) | `backend/alembic/versions/` | Gap Analysis / S02 | `VERIFICATION_PENDING` | `673eb16` | Single head `b2c3d4e5f6a7` & offline SQL DDL (all 17 tables) PASSED | Live `alembic upgrade head` on clean & predecessor Postgres 16 DB (`VERIFY-S02-01`, `03`, `04`) | S02 Verify |
-| `DB-02` | Database / ORM | MEDIUM | `Application.operational_alerts` `delete-orphan` cascade conflicted with DB `ON DELETE SET NULL` | `backend/app/models/application.py` | Gap Analysis / S02 | `VERIFICATION_PENDING` | `673eb16` | `test_application_operational_alerts_relationship_preserves_history` PASSED | Live Postgres `DELETE` verifying alert row persists with `NULL` FK (`VERIFY-S02-01`) | S02 Verify |
+| `DB-01` | Database / Alembic | CRITICAL | Forked Alembic migration graph (2 heads: `e7f5b0c34d16`, `f1a2b3c4d5e6`) | `backend/alembic/versions/` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | Live `alembic upgrade head` on PG 16 reached `b2c3d4e5f6a7` in CI `52818050676` (`VERIFY-S02-01`, `03`) | Historical predecessor upgrade (`VERIFY-S02-04`) tracked separately | Closed |
+| `DB-02` | Database / ORM | MEDIUM | `Application.operational_alerts` `delete-orphan` cascade conflicted with DB `ON DELETE SET NULL` | `backend/app/models/application.py` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | Live PG 16 `test_persistence.py` & `test_repositories.py` PASSED in CI `52818050676` (`VERIFY-S02-01`, `02`) | None | Closed |
 | `DB-03` | Database / ORM | LOW | `SubmittedDocument.document_request` pointed to `viewonly=True` `submitted_document` | `backend/app/models/submitted_document.py` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | `test_submitted_document_back_populates_writable_collection` PASSED | None | Closed |
-| `DB-04` | Database / Integrity | LOW | Orphaned `consents` rows allowed (both FK columns nullable with no CheckConstraint) | `backend/app/models/consent.py`, migration `b2c3d4e5f6a7` | Gap Analysis / S02 | `VERIFICATION_PENDING` | `673eb16` | Model constraint & offline DDL PASSED in `test_segment02_database.py` | Live Postgres constraint rejection test (`VERIFY-S02-07`) | S02 Verify |
+| `DB-04` | Database / Integrity | LOW | Orphaned `consents` rows allowed (both FK columns nullable with no CheckConstraint) | `backend/app/models/consent.py`, migration `b2c3d4e5f6a7` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | Live PG 16 `CheckViolation` on `check_consent_has_owner` PASSED in CI `52818050676` (`VERIFY-S02-07`) | None | Closed |
 | `DB-05` | Database / Migration | INFO | Redundant unique index on `student_profiles.applicant_profile_id` in `f1a2b3c4d5e6` | `backend/alembic/versions/f1a2b3c4d5e6...` | Gap Analysis / S02 | `DEFERRED` | N/A | Intentionally preserved to avoid rewriting historical migrations | Leave as-is unless cleanup migration justified | Deferred |
 | `BE-03` | Backend / Assessment | MEDIUM | `mvs[0]` inactive fallback & dead `hasattr(result, "is_insufficient_evidence")` check | `backend/app/services/assessment.py` | Gap Analysis / S02 | `PARTIALLY_REMEDIATED` | `673eb16` | Dead check now reads `result.explanation.get("is_insufficient_evidence")` | Remove/guard `mvs[0]` fallback once single-version fixtures updated | Future |
 | `DB-POOL` | Database / Runtime | INFO | Explicit SQLAlchemy pool tuning & FastAPI `lifespan` `engine.dispose()` | `config.py`, `database.py`, `main.py`, `alembic/env.py` | S02 Added | `VERIFICATION_PENDING` | `673eb16` | `test_database_engine_pool_configuration` PASSED | Live Postgres disconnect/restart lifecycle test (`VERIFY-S02-06`) | S02 Verify |
@@ -103,7 +103,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `ML-07` | ML Pipeline | MEDIUM | Timezone offset truncation & unclamped `explicit_observed_days` | `backend/app/assessment/pipeline.py` | Gap Analysis / S05 | `VERIFIED_RESOLVED` | S05 | `test_ml07_utc_date_parsing_and_clamped_observed_days` PASSED | None | Closed |
 | `ML-08` | ML Governance | MEDIUM | Wrong `ML_MODEL_PATH`, hardcoded preprocessor path, wrong audit action, bare `except` | `backend/app/services/model_version.py` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | Now respects `settings.ML_PREPROCESSOR_PATH` | Clean `ML_MODEL_PATH`, audit action label, and bare `except` | Future |
 | `ML-09` | ML Pipeline | LOW | `optional_candidates` off-by-one (17 vs 18); `utilization` clips `total_dti` to `[0, 1]` | `pipeline.py`, `ml_model_adapter.py:496` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | `loan_purpose` added to `optional_candidates` (18 items) | Fix `utilization` clipping in `ml_model_adapter.py:496` | Future |
-| `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s, `config.py`, `main.py` | Gap Analysis / S09 | `VERIFICATION_PENDING` | S09 | Explicit `UPLOAD_DIR`/`CORS_ORIGINS`, non-root `USER appuser`/`USER nextjs`, `/ready` probe, SQLite prod guard; `test_segment09_deployment.py` PASSED (9 passed, 1 skipped) | Live container build/boot & `/ready` HTTP test (`VERIFY-S09-01`) | S09 Verify |
+| `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s, `config.py`, `main.py` | Gap Analysis / S09 | `VERIFIED_RESOLVED` | S09 | `docker-production-smoke` + `backend-unit-security-api` (`/ready` 200/503, non-root containers) PASSED in CI `52818050676` (`VERIFY-S09-01`) | None | Closed |
 | `OPS-02` | CI / QA | HIGH | CI workflow runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml` | Gap Analysis / S10 | `PARTIALLY_REMEDIATED` | S10 | Expanded triggers to `[main, inti-dev]` and command to all 19 runnable backend regression test files (`yaml.safe_load` valid) | Live GitHub Actions run + PG 16 / `ML-04` / frontend jobs | Future |
 | `OPS-03` | Deployment | LOW | No `vercel.json`; live Vercel URL connectivity unverified | Repo root / Vercel | Gap Analysis / Final | `PARTIALLY_REMEDIATED` | Final | Live Vercel `HTTP/2 200`, HSTS + 4 security headers, 0 console errors, auth redirects, 0 overflow (`360px`–`1440px`) | Live prod backend URL/CORS/auth parity (`VERIFY-S09-02`) | Prod Verify |
 
@@ -193,4 +193,6 @@ This document is the **single authoritative, continuously maintained remediation
 | Frontend ESLint Remediation | 2026-12-30 | `72b5d2e` | 0 | 0 (code quality gate cleared) | All 79E + 46W resolved; Docker/PG16/prod parity still pending | `eslint`: **`0E / 0W`**; `typecheck`: **PASS**; `next build`: **PASS (`20/20`)**; CI `52799060593`: **6/6 PASS** |
 | Segment 11 (Auth E2E Suite) | 2026-12-30 | `e651b22` | 0 | 0 (selector fix needed) | `ML-05` OPEN; `OPS-03` partial | CI `52800765203`: 6/7 PASS, `authenticated-playwright-e2e` failed on login selector |
 | Segment 11A–C (7/7 Green CI) | 2026-12-30 | `6ad1c08` | 0 | 0 (`ML-05`/`OPS-03` kept) | `ML-05` OPEN (governance); `OPS-03` partial (prod backend) | CI **`52804581326`: 7/7 PASS** + Backend CI `52804581329`: **PASS** |
+| Segment 11D (Student E2E Fix) | 2026-12-31 | `3a2065b` | 0 | 0 | `ML-05` OPEN; `OPS-03` partial | CI **`52818050676`: 7/7 PASS** + Backend CI **`52818050274`: PASS** |
+| Segment 12 (Final Reconciliation) | 2026-12-31 | *(pending commit)* | 0 | 4 (`DB-01`, `DB-02`, `DB-04`, `OPS-01`) | 6 pending (`SEC-01`, `SEC-03`, `DB-POOL`, `FE-05`..`07`), 1 unverified (`ST-07`), 10 partial, 1 deferred, 1 open (`ML-05`) | 19 `VERIFY-*`: **11 `VERIFIED`, 5 `PARTIALLY_VERIFIED`, 2 `PENDING`, 1 `EXTERNALLY_BLOCKED`**; upgraded Student & Reviewer UI E2E (`node --check` exit 0); 6 ML hashes matched |
 | Segment 11D (Student UI Fix) | 2026-12-31 | *(this commit)* | 0 | 0 (`ML-05`/`OPS-03` kept) | `ML-05` OPEN; `OPS-03` partial; live 7-job re-run triggered | Fixed `inputValue()` check on `/user/student?tab=academic`; `node --check` PASS |

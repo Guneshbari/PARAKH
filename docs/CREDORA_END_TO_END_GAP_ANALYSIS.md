@@ -828,3 +828,14 @@ All 7 jobs in `CREDORA Full-Stack CI` passed on commit `6ad1c08`, including `aut
 ## 36. Segment 11D Addendum — Student Profile Rendering Assertion Fix
 
 **Previous Run (`3a030af`, `run 52816705981`):** 6/7 jobs `success`; `authenticated-playwright-e2e` failed at line 164 because `institution_name` is rendered inside an `<Input>` on `/user/student?tab=academic` (`inputValue()`), not as `innerText()` on the default `summary` tab. Fixed in `frontend/apps/web/e2e/authenticated-full-stack.mjs` with condition-based waits (`STUDENT SEGMENT` badge + `inputValue() === 'CI Verification Institute'`).
+
+---
+
+## 37. Segment 12 Addendum — Final Verification Reconciliation & UI E2E Upgrades
+
+**Baseline CI Runs (`3a2065b`):**
+- `CREDORA Full-Stack CI` [`52818050676`](https://github.com/Guneshbari/PARAKH/actions/runs/52818050676): **7/7 jobs `success`**
+- `Backend Regression & Integrity CI` [`52818050274`](https://github.com/Guneshbari/PARAKH/actions/runs/52818050274): **`success`**
+- **Report:** [CREDORA_SEGMENT_12_FINAL_VERIFICATION_RECONCILIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_SEGMENT_12_FINAL_VERIFICATION_RECONCILIATION_REPORT.md)
+
+**Reconciliation:** Reconciled all **19 original `VERIFY-*` IDs** (`11 VERIFIED`, `5 PARTIALLY_VERIFIED`, `2 PENDING`, `1 EXTERNALLY_BLOCKED`) and all **46 findings** (`27 VERIFIED_RESOLVED`, `6 VERIFICATION_PENDING`, `1 IMPLEMENTED_UNVERIFIED`, `10 PARTIALLY_REMEDIATED`, `1 DEFERRED`, `1 OPEN`). Upgraded `authenticated-full-stack.mjs` so Student application/consent/assessment (`?tab=apply`) and Reviewer `RECORD_OUTCOME` single-POST submission (`/admin/applications/[id]`) execute directly through the browser UI. `ML-05` (`OPEN`, governance) and `OPS-03` (`PARTIALLY_REMEDIATED`, external prod backend) remain preserved.
