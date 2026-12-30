@@ -45,14 +45,14 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFIED_RESOLVED` | **12** |
 | `VERIFICATION_PENDING` | **16** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
-| `PARTIALLY_REMEDIATED` | **8** |
+| `PARTIALLY_REMEDIATED` | **9** |
 | `DEFERRED` | **1** |
-| `OPEN` | **7** |
+| `OPEN` | **6** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Outstanding Verification Items (`VERIFY-*`)** | **16** *(5 S01 + 7 S02 + 1 S03 + 1 S05 + 1 S06 + 1 S07)* |
+| **Outstanding Verification Items (`VERIFY-*`)** | **17** *(5 S01 + 7 S02 + 1 S03 + 1 S05 + 1 S06 + 1 S07 + 1 S08)* |
 
-*Check sum:* `12 + 16 + 2 + 8 + 1 + 7 + 0 + 0 = 46`.
+*Check sum:* `12 + 16 + 2 + 9 + 1 + 6 + 0 + 0 = 46`.
 
 ---
 
@@ -85,7 +85,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `FE-05` | Frontend / Merge | CRITICAL | Duplicate `Clock` import, undefined `reviewerId`/`reviewPayload`, double `createReview` call | `frontend/apps/web/app/admin/applications/[id]/page.tsx` | Gap Analysis / S07 | `VERIFICATION_PENDING` | S07 | Fixed imports, single `createReview` using `user?.id`, replaced `alert()` with `setReviewError`; static check PASSED | Build + browser E2E (`VERIFY-S01-03`, `VERIFY-S07-01`) | S07 Verify |
 | `FE-06` | Frontend / Merge | CRITICAL | Missing `documentRequests` state & upload handlers in user application detail page | `frontend/apps/web/app/user/applications/[id]/page.tsx` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Restored state/handlers from `44de28a`; static check PASSED | Build + browser E2E (`VERIFY-S01-03`, `VERIFY-S06-01`) | S06 Verify |
 | `FE-07` | Frontend / Logic | MEDIUM | `user.email.includes('student')` heuristic for student navigation | `MobileNav.tsx`, `Sidebar.tsx` | Gap Analysis / S06 | `VERIFICATION_PENDING` | S06 | Replaced with `profile.applicant_segment === 'STUDENT'`; fixed hook order | Build + browser E2E (`VERIFY-S01-03`, `VERIFY-S06-01`) | S06 Verify |
-| `FE-09` | Frontend / Packaging | INFO | Missing `@parakh/api` dep & `typecheck` script; unused `@tanstack/react-query`; non-runnable `apps/mobile` | `frontend/apps/web/package.json`, `apps/mobile/` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Fix package metadata; decide `apps/mobile` fate | Future |
+| `FE-09` | Frontend / Packaging | INFO | Missing `@parakh/api` dep & `typecheck` script; unused `@tanstack/react-query`; non-runnable `apps/mobile` | `frontend/apps/web/package.json`, `apps/mobile/` | Gap Analysis / S08 | `PARTIALLY_REMEDIATED` | S08 | Added `"typecheck": "tsc --noEmit"` to `apps/web/package.json` | Add `@parakh/api` workspace dep with lockfile sync; decide `apps/mobile` fate | Future |
 | `BE-02` | Backend / API | HIGH | `/document-requests/pending-check` shadowed by `/{request_id}` + `TypeError` (`app_repo=`) | `backend/app/api/v1/document_requests.py` | Gap Analysis / S03 | `VERIFICATION_PENDING` | S03 | Static order & kwarg test PASSED in `test_segment03_api_business_logic.py` | Execute live HTTP test with `python-multipart` (`VERIFY-S03-01`) | S03 Verify |
 | `BE-04` | Backend / Assessment | MEDIUM | Risk-tier cutoff mismatch (`0.20/0.45` vs `700/550`); mock `INSUFFICIENT` returns `0.5000` | `output_formatter.py`, `ml_engine.py`, `mock.py` | Gap Analysis / S03 | `PARTIALLY_REMEDIATED` | S03 | Added `is_insufficient_evidence: True`; kept `0.5000` for existing test compat | Align risk-tier cutoffs & decide mock `None` contract change | Future |
 | `ST-01` | Student Engine | MEDIUM | `ONE_TIME` / inactive / ended funding pollutes `eligible_records` → `avg_prov` → score | `backend/app/assessment/student_engine.py` | Gap Analysis / S04 | `VERIFIED_RESOLVED` | S04 | `test_st01_one_time_and_inactive_records_do_not_affect_score` PASSED | None | Closed |
@@ -148,6 +148,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFY-S05-01` | S05 | Live `compute_global_shap()` execution verifying non-zero variance across all 9 `feat_eng_*` features | Requires pinned sklearn/shap + `python-multipart` test env | Backend venv / Docker | `cd backend && pytest tests/test_batch_d_shap_and_history.py -v` | All 9 `feat_eng_*` features show non-constant SHAP values | S05 Verify / CI |
 | `VERIFY-S06-01` | S06 | Live browser E2E & responsive checks (`360px`–`1440px`) for Student & Gig Worker applicant flows | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | Boot full stack and exercise signup, login, dashboard, forms, uploads, consent, status tracking | Both applicant segments complete end-to-end with 0 console/overflow errors | S06 Verify |
 | `VERIFY-S07-01` | S07 | Live browser E2E & responsive checks for Reviewer/Admin queue, review decision (single POST), escalation, alerts, audit logs | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | Boot full stack and exercise reviewer decision, doc review, analytics, alerts, audit viewer | Exactly 1 `POST /reviews` per submit; 0 console/overflow errors | S07 Verify |
+| `VERIFY-S08-01` | S08 | Live `typecheck`, `lint`, `next build`, hydration check, security headers, and User A → B cache clearing | `frontend/node_modules` absent; offline sandbox | Provisioned Node 20 + Docker backend + browser | `cd frontend && npm ci && npm run typecheck && npm run lint && npm --workspace=web run build` + browser header/logout test | 0 TS/lint/hydration errors; security headers present; cache cleared on logout/401 | S08 Verify |
 
 ---
 
@@ -181,4 +182,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 04 (Student Engine) | 2026-12-30 | `8c3d085` | 0 | 3 (`ST-01`, `ST-02`, `ST-06`) | 0 new pending | `43 passed, 21 warnings` (S04 + student + S03 + ML isolation) |
 | Segment 05 (Gig Worker ML) | 2026-12-30 | `2511ee1` | 0 | 4 (`ML-02`, `ML-03`, `ML-06`, `ML-07`) | `ML-01` pending, `ML-08`/`ML-09` partial (+ `VERIFY-S05-01`) | `43 passed, 21 warnings` (S05 + ML boundary/integration + Student isolation) |
 | Segment 06 (Applicant Frontend) | 2026-12-30 | `6e0d579` | 0 | 0 (build env absent) | 6 pending (`FE-01`..`04`, `FE-06`, `FE-07` + `VERIFY-S06-01`) | Static contract assertions passed (`node_modules` unavailable) |
-| Segment 07 (Reviewer/Admin) | 2026-12-30 | *(this commit)* | 0 | 0 (build env absent) | `FE-05` pending (+ `VERIFY-S07-01`) | Static `FE-05` assertions passed (`node_modules` unavailable) |
+| Segment 07 (Reviewer/Admin) | 2026-12-30 | `46541e9` | 0 | 0 (build env absent) | `FE-05` pending (+ `VERIFY-S07-01`) | Static `FE-05` assertions passed (`node_modules` unavailable) |
+| Segment 08 (Integration/UI) | 2026-12-30 | *(this commit)* | 0 | 0 (build env absent) | `FE-09` partial (+ `VERIFY-S08-01`) | Static S08 assertions passed; 6 ML artifact hashes unchanged |

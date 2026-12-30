@@ -13,6 +13,7 @@
  */
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'next/navigation';
 import { api } from '@parakh/api';
 import {
@@ -143,6 +144,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<AuthUser | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const queryClient = useQueryClient();
 
   // Load session from FastAPI on initial mount using stored JWT
   useEffect(() => {
@@ -232,6 +234,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     api.setOnUnauthorized(() => {
       if (!isMounted) return;
       api.clearToken();
+      queryClient.clear();
       if (typeof window !== 'undefined') {
         localStorage.removeItem(AUTH_TOKEN_KEY);
         localStorage.removeItem(AUTH_SESSION_KEY);
@@ -251,7 +254,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       isMounted = false;
       api.setOnUnauthorized(undefined);
     };
-  }, [router]);
+  }, [router, queryClient]);
 
   const login = useCallback(
     async (
@@ -475,6 +478,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(() => {
     api.clearToken();
+    queryClient.clear();
     setUser(null);
     if (typeof window !== 'undefined') {
       localStorage.removeItem(AUTH_TOKEN_KEY);
@@ -484,7 +488,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
     setSessionCookie(null);
     router.push('/login');
-  }, [router]);
+  }, [router, queryClient]);
 
   return (
     <AuthContext.Provider

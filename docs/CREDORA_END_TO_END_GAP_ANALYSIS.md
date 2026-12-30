@@ -710,3 +710,19 @@ Verified compliant:
 | **FE-05** | CRITICAL | **VERIFICATION_PENDING** | Removed duplicate `Clock` import, restored `DocumentRequest`/`DocumentType`/`AllowedFileType` imports, replaced undefined `reviewerId`/`reviewPayload` with a single validated `reviewPayload` using `user?.id`, eliminated the duplicate `api.createReview()` call, and replaced 3 native `alert()` calls with `setReviewError(...)` in `frontend/apps/web/app/admin/applications/[id]/page.tsx`. Static verification passed; `tsc`/build and live browser E2E pending (`VERIFY-S01-03`, `VERIFY-S07-01`). |
 
 *(Backend `analytics.py`, `audit.py`, `operational_alerts.py`, and `reviews.py` were previously verified as properly role-gated with `REVIEWER`/`ADMIN`. All 6 merge-broken frontend files from `7b10ef2` are now restored.)*
+
+---
+
+## 29. Segment 08 Remediation Addendum — Frontend-Backend Integration & UI Reliability
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_08_FRONTEND_BACKEND_INTEGRATION_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_08_FRONTEND_BACKEND_INTEGRATION_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **FE-09** | INFORMATIONAL | **PARTIALLY_REMEDIATED** | Added `"typecheck": "tsc --noEmit"` to `frontend/apps/web/package.json` so root `npm run typecheck --workspaces --if-present` includes `apps/web`. Dependencies left untouched to avoid lockfile drift; `@parakh/api` workspace entry & `apps/mobile` fate remain open. |
+| **Query / Cache Isolation** | ADDITIONAL | **VERIFICATION_PENDING** | `providers.tsx` hardened with `mutations: { retry: 0 }` and no query retries on `401`/`403`/`404`. `AuthContext.tsx` now calls `queryClient.clear()` on both `logout()` and mid-session `401` (`onUnauthorized`). |
+| **HTTP Security Headers** | ADDITIONAL | **VERIFICATION_PENDING** | Added `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: strict-origin-when-cross-origin`, and `Permissions-Policy` headers in `frontend/apps/web/next.config.ts`. |
+
+**Artifact Integrity:** All 6 SHA-256 hashes under `models/artifacts/` verified unchanged. Static checks passed; live build, hydration, and browser verification remain tracked under `VERIFY-S01-03` and `VERIFY-S08-01`.

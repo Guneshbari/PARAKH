@@ -14,7 +14,16 @@ export function Providers({ children }: { children: React.ReactNode }) {
           queries: {
             staleTime: 60 * 1000,
             refetchOnWindowFocus: false,
-            retry: 1,
+            retry: (failureCount, error) => {
+              const status = (error as { status?: number } | null)?.status;
+              if (status === 401 || status === 403 || status === 404) {
+                return false;
+              }
+              return failureCount < 1;
+            },
+          },
+          mutations: {
+            retry: 0,
           },
         },
       })
