@@ -4,9 +4,13 @@
 **Repository:** `Guneshbari/PARAKH` (`origin`: `git@github.com:Guneshbari/PARAKH.git`)  
 **Branch:** `inti-dev`  
 **Baseline Commit:** `3a2065bf4a334e70ac7db68639b3fea0b2a0ba77`  
-**Verified Baseline CI Runs:**
+**Final Segment 12 Commit:** `b0b0661a4deded7140d2703ea78d25de9b93238e`  
+**Verified Baseline CI Runs (`3a2065b`):**
 - `CREDORA Full-Stack CI` Run [`52818050676`](https://github.com/Guneshbari/PARAKH/actions/runs/52818050676) — **7/7 jobs `success`**
-- `Backend Regression & Integrity CI` Run [`52818050274`](https://github.com/Guneshbari/PARAKH/actions/runs/52818050274) — **`success`**
+- `Backend Regression & Integrity CI` Run [`52818050274`](https://github.com/Guneshbari/PARAKH/actions/runs/52818050274) — **`success`**  
+**Verified Segment 12 Final CI Runs (`b0b0661`):**
+- `CREDORA Full-Stack CI` Run [`52819868142`](https://github.com/Guneshbari/PARAKH/actions/runs/52819868142) — **7/7 jobs `success`**
+- `Backend Regression & Integrity CI` Run [`52819868104`](https://github.com/Guneshbari/PARAKH/actions/runs/52819868104) — **`success`**
 
 ---
 

@@ -839,3 +839,15 @@ All 7 jobs in `CREDORA Full-Stack CI` passed on commit `6ad1c08`, including `aut
 - **Report:** [CREDORA_SEGMENT_12_FINAL_VERIFICATION_RECONCILIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_SEGMENT_12_FINAL_VERIFICATION_RECONCILIATION_REPORT.md)
 
 **Reconciliation:** Reconciled all **19 original `VERIFY-*` IDs** (`11 VERIFIED`, `5 PARTIALLY_VERIFIED`, `2 PENDING`, `1 EXTERNALLY_BLOCKED`) and all **46 findings** (`27 VERIFIED_RESOLVED`, `6 VERIFICATION_PENDING`, `1 IMPLEMENTED_UNVERIFIED`, `10 PARTIALLY_REMEDIATED`, `1 DEFERRED`, `1 OPEN`). Upgraded `authenticated-full-stack.mjs` so Student application/consent/assessment (`?tab=apply`) and Reviewer `RECORD_OUTCOME` single-POST submission (`/admin/applications/[id]`) execute directly through the browser UI. `ML-05` (`OPEN`, governance) and `OPS-03` (`PARTIALLY_REMEDIATED`, external prod backend) remain preserved.
+
+---
+
+## 38. Segment 13 Addendum — PostgreSQL Migration Lineage, Concurrency & Restart Persistence Verification
+
+**Verification Commit:** `92bfef7`  
+**Verified CI Runs:**
+- `CREDORA Full-Stack CI` [`52823245754`](https://github.com/Guneshbari/PARAKH/actions/runs/52823245754): **7/7 jobs `success`**
+- `Backend Regression & Integrity CI` [`52823245774`](https://github.com/Guneshbari/PARAKH/actions/runs/52823245774): **`success`**
+- **Report:** [CREDORA_SEGMENT_13_DATABASE_INTEGRITY_VERIFICATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_SEGMENT_13_DATABASE_INTEGRITY_VERIFICATION_REPORT.md)
+
+Closed `VERIFY-S02-04` (live Alembic upgrades from `e7f5b0c34d16` and `f1a2b3c4d5e6` to `b2c3d4e5f6a7` with data preservation), `VERIFY-S02-05` (multi-connection PostgreSQL 16 concurrency with `threading.Barrier`, `SELECT ... FOR UPDATE`, and `IntegrityError` rollback), and `VERIFY-S02-06` (Docker Compose `backend` + `postgres` restart persistence on persistent volume `postgres_data`), promoting `DB-POOL` to `VERIFIED_RESOLVED`. `ML-05` (`OPEN`) and `OPS-03` (`PARTIALLY_REMEDIATED`) remain preserved.

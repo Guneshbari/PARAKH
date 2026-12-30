@@ -42,17 +42,17 @@ This document is the **single authoritative, continuously maintained remediation
 | Metric | Count |
 | :--- | :---: |
 | **Total Tracked Findings** | **46** *(44 original + 2 added IDs: `JWT-BCRYPT`, `DB-POOL`)* |
-| `VERIFIED_RESOLVED` | **27** |
-| `VERIFICATION_PENDING` | **6** |
+| `VERIFIED_RESOLVED` | **28** |
+| `VERIFICATION_PENDING` | **5** |
 | `IMPLEMENTED_UNVERIFIED` | **1** |
 | `PARTIALLY_REMEDIATED` | **10** |
 | `DEFERRED` | **1** |
 | `OPEN` | **1** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
-| **Verification Register (`VERIFY-*`)** | **19 preserved** *(11 `VERIFIED`, 5 `PARTIALLY_VERIFIED`, 2 `PENDING`, 1 `EXTERNALLY_BLOCKED`)* |
+| **Verification Register (`VERIFY-*`)** | **19 preserved** *(14 `VERIFIED`, 4 `PARTIALLY_VERIFIED`, 0 `PENDING`, 1 `EXTERNALLY_BLOCKED`)* |
 
-*Check sum:* `27 + 6 + 1 + 10 + 1 + 1 + 0 + 0 = 46`.
+*Check sum:* `28 + 5 + 1 + 10 + 1 + 1 + 0 + 0 = 46`.
 
 ---
 
@@ -77,7 +77,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `DB-04` | Database / Integrity | LOW | Orphaned `consents` rows allowed (both FK columns nullable with no CheckConstraint) | `backend/app/models/consent.py`, migration `b2c3d4e5f6a7` | Gap Analysis / S02 | `VERIFIED_RESOLVED` | `673eb16` | Live PG 16 `CheckViolation` on `check_consent_has_owner` PASSED in CI `52818050676` (`VERIFY-S02-07`) | None | Closed |
 | `DB-05` | Database / Migration | INFO | Redundant unique index on `student_profiles.applicant_profile_id` in `f1a2b3c4d5e6` | `backend/alembic/versions/f1a2b3c4d5e6...` | Gap Analysis / S02 | `DEFERRED` | N/A | Intentionally preserved to avoid rewriting historical migrations | Leave as-is unless cleanup migration justified | Deferred |
 | `BE-03` | Backend / Assessment | MEDIUM | `mvs[0]` inactive fallback & dead `hasattr(result, "is_insufficient_evidence")` check | `backend/app/services/assessment.py` | Gap Analysis / S02 | `PARTIALLY_REMEDIATED` | `673eb16` | Dead check now reads `result.explanation.get("is_insufficient_evidence")` | Remove/guard `mvs[0]` fallback once single-version fixtures updated | Future |
-| `DB-POOL` | Database / Runtime | INFO | Explicit SQLAlchemy pool tuning & FastAPI `lifespan` `engine.dispose()` | `config.py`, `database.py`, `main.py`, `alembic/env.py` | S02 Added | `VERIFICATION_PENDING` | `673eb16` | `test_database_engine_pool_configuration` PASSED | Live Postgres disconnect/restart lifecycle test (`VERIFY-S02-06`) | S02 Verify |
+| `DB-POOL` | Database / Runtime | INFO | Explicit SQLAlchemy pool tuning & FastAPI `lifespan` `engine.dispose()` | `config.py`, `database.py`, `main.py`, `alembic/env.py` | S02 Added | `VERIFIED_RESOLVED` | `673eb16` | `test_database_engine_pool_configuration` + Docker Compose `backend`/`postgres` restart recovery (`VERIFY-S02-06`) PASSED in CI `52823245754` | None | Closed |
 | `FE-01` | Frontend / Merge | CRITICAL | Document-request domain types deleted from `@parakh/types` by `-X theirs` merge | `frontend/packages/types/index.ts` | Gap Analysis / S06 | `VERIFIED_RESOLVED` | S06 | `npm ci` + `tsc --noEmit` (0 errors) + `next build` (`20/20`) PASSED | None | Closed |
 | `FE-02` | Frontend / Merge | CRITICAL | Undefined `BackendDocument*` transport types in `@parakh/api/types.ts` | `frontend/packages/api/types.ts` | Gap Analysis / S06 | `VERIFIED_RESOLVED` | S06 | `npm ci` + `tsc --noEmit` (0 errors) + `next build` (`20/20`) PASSED | None | Closed |
 | `FE-03` | Frontend / Merge | CRITICAL | Unimported doc types/adapter + raw `fetch` bypass in `downloadSubmittedDocumentFile` | `frontend/packages/api/index.ts` | Gap Analysis / S06 | `VERIFIED_RESOLVED` | S06 / Final | Fixed swapped `ApiError` ctor args; `tsc --noEmit` (0 errors) + `next build` PASSED | None | Closed |
@@ -194,5 +194,6 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 11 (Auth E2E Suite) | 2026-12-30 | `e651b22` | 0 | 0 (selector fix needed) | `ML-05` OPEN; `OPS-03` partial | CI `52800765203`: 6/7 PASS, `authenticated-playwright-e2e` failed on login selector |
 | Segment 11A–C (7/7 Green CI) | 2026-12-30 | `6ad1c08` | 0 | 0 (`ML-05`/`OPS-03` kept) | `ML-05` OPEN (governance); `OPS-03` partial (prod backend) | CI **`52804581326`: 7/7 PASS** + Backend CI `52804581329`: **PASS** |
 | Segment 11D (Student E2E Fix) | 2026-12-31 | `3a2065b` | 0 | 0 | `ML-05` OPEN; `OPS-03` partial | CI **`52818050676`: 7/7 PASS** + Backend CI **`52818050274`: PASS** |
-| Segment 12 (Final Reconciliation) | 2026-12-31 | *(pending commit)* | 0 | 4 (`DB-01`, `DB-02`, `DB-04`, `OPS-01`) | 6 pending (`SEC-01`, `SEC-03`, `DB-POOL`, `FE-05`..`07`), 1 unverified (`ST-07`), 10 partial, 1 deferred, 1 open (`ML-05`) | 19 `VERIFY-*`: **11 `VERIFIED`, 5 `PARTIALLY_VERIFIED`, 2 `PENDING`, 1 `EXTERNALLY_BLOCKED`**; upgraded Student & Reviewer UI E2E (`node --check` exit 0); 6 ML hashes matched |
+| Segment 12 (Final Reconciliation) | 2026-12-31 | `b0b0661` | 0 | 4 (`DB-01`, `DB-02`, `DB-04`, `OPS-01`) | 6 pending (`SEC-01`, `SEC-03`, `DB-POOL`, `FE-05`..`07`), 1 unverified (`ST-07`), 10 partial, 1 deferred, 1 open (`ML-05`) | CI **`52819868142`: 7/7 PASS** + Backend CI **`52819868104`: PASS**; Student & Reviewer UI E2E verified |
+| Segment 13 (DB Lineage/Concurrency/Restart) | 2026-12-31 | `92bfef7` | 0 | 1 (`DB-POOL`) | 5 pending (`SEC-01`, `SEC-03`, `FE-05`..`07`), 1 unverified (`ST-07`), 10 partial, 1 deferred, 1 open (`ML-05`) | CI **`52823245754`: 7/7 PASS** + Backend CI **`52823245774`: PASS**; `VERIFY-S02-04`, `VERIFY-S02-05`, `VERIFY-S02-06` **VERIFIED** (14 `VERIFIED`, 4 `PARTIALLY_VERIFIED`, 0 `PENDING`, 1 `EXTERNALLY_BLOCKED`) |
 | Segment 11D (Student UI Fix) | 2026-12-31 | *(this commit)* | 0 | 0 (`ML-05`/`OPS-03` kept) | `ML-05` OPEN; `OPS-03` partial; live 7-job re-run triggered | Fixed `inputValue()` check on `/user/student?tab=academic`; `node --check` PASS |
