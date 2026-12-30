@@ -1,0 +1,360 @@
+name: CREDORA Full-Stack CI
+
+on:
+  push:
+    branches: [main, inti-dev]
+  pull_request:
+    branches: [main, inti-dev]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backend-unit-security-api:
+    name: backend-unit-security-api
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run backend security, API, student, ML-pipeline & deployment tests
+        run: |
+          mkdir -p test-results
+          pytest \
+            tests/test_assessment_engine.py \
+            tests/test_batch_d_shap_and_history.py \
+            tests/test_consent_privacy.py \
+            tests/test_database.py \
+            tests/test_document_requests.py \
+            tests/test_migrations.py \
+            tests/test_ml_boundary.py \
+            tests/test_ml_integration.py \
+            tests/test_mock_assessment_engine.py \
+            tests/test_models.py \
+            tests/test_persistence.py \
+            tests/test_repositories.py \
+            tests/test_schemas.py \
+            tests/test_segment01_security.py \
+            tests/test_segment02_database.py \
+            tests/test_segment03_api_business_logic.py \
+            tests/test_segment04_student_engine.py \
+            tests/test_segment05_ml_pipeline.py \
+            tests/test_segment09_deployment.py \
+            tests/test_services.py \
+            tests/test_student_workflow.py \
+            -v --tb=short --junitxml=test-results/backend-unit.xml
+      - name: Upload backend JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-unit-junit
+          path: backend/test-results/backend-unit.xml
+          if-no-files-found: ignore
+
+  postgresql-16-integration:
+    name: postgresql-16-integration
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_DB: credora_ci
+          POSTGRES_USER: credora_ci
+          POSTGRES_PASSWORD: credora_ci_password
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U credora_ci -d credora_ci"
+          --health-interval=5s
+          --health-timeout=3s
+          --health-retries=10
+    env:
+      APP_ENV: development
+      DEBUG: "false"
+      DATABASE_URL: postgresql+psycopg://credora_ci:credora_ci_password@localhost:5432/credora_ci
+      SECRET_KEY: ci-only-ephemeral-secret-key-not-for-production-use-0123456789
+      ASSESSMENT_ENGINE: ml
+    defaults:
+      run:
+        working-directory: backend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: backend/requirements.txt
+      - name: Install backend dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+      - name: Run Alembic migrations and verify single head
+        run: |
+          alembic upgrade head
+          CURRENT=$(alembic current | awk '{print $1}' | tail -n 1)
+          echo "Alembic current revision: $CURRENT"
+          test "$CURRENT" = "b2c3d4e5f6a7"
+      - name: Verify live PostgreSQL check_consent_has_owner constraint
+        run: |
+          python - <<'EOF'
+          import psycopg
+          conn_str = "postgresql://credora_ci:credora_ci_password@localhost:5432/credora_ci"
+          with psycopg.connect(conn_str) as conn:
+              with conn.cursor() as cur:
+                  try:
+                      cur.execute(
+                          "INSERT INTO consents (id, purpose, is_granted, created_at, updated_at) "
+                          "VALUES (gen_random_uuid(), 'credit_assessment', true, now(), now())"
+                      )
+                      raise AssertionError("Expected CheckViolation for orphaned consent row")
+                  except psycopg.errors.CheckViolation:
+                      conn.rollback()
+                      print("OK: check_consent_has_owner enforced by PostgreSQL 16")
+          EOF
+      - name: Run live PostgreSQL integration tests
+        run: |
+          mkdir -p test-results
+          pytest \
+            tests/test_database.py \
+            tests/test_repositories.py \
+            tests/test_persistence.py \
+            tests/test_services.py \
+            tests/test_consent_privacy.py \
+            tests/test_document_requests.py \
+            -v --tb=short --junitxml=test-results/postgres-integration.xml
+      - name: Upload PostgreSQL JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: postgres-integration-junit
+          path: backend/test-results/postgres-integration.xml
+          if-no-files-found: ignore
+
+  ml-regression-and-benchmarks:
+    name: ml-regression-and-benchmarks
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: pip
+          cache-dependency-path: |
+            backend/requirements.txt
+            requirements-ml.txt
+      - name: Install backend and ML dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt -r requirements-ml.txt
+      - name: Verify frozen ML artifact SHA-256 hashes (before)
+        run: |
+          python - <<'EOF'
+          import hashlib, pathlib
+          expected = {
+              "models/artifacts/FINAL_MODEL.json": "e8f593bd1714bd93054fa897f343b900bf5c8c39b49d4c839a061b7cd1fb626f",
+              "models/artifacts/credit_risk_preprocessor.joblib": "bba8d91afebb8e88fe1e9e30567b60817c77a28afa055befe1cbf77ed4039eb2",
+              "models/artifacts/logistic_regression_baseline.joblib": "b92447a2f51aa246197433370152ce6ada320116d0b820e899a8049fc9136e69",
+              "models/artifacts/logistic_regression_baseline_metadata.json": "02f593414f394459bc58ae181a8896f170e7e24bb5a7fc4fa0d180196d77c2ec",
+              "models/artifacts/volatility_aware_risk_model.joblib": "88e8c4d6f75470a600b51e8f76fa442df7e43bb1766a7e759751a786e71c4060",
+              "models/artifacts/volatility_aware_risk_model_metadata.json": "eee9cbb72110164a9190321017234863db3b2e4adb37455b090f940384bc9790",
+          }
+          for path, digest in expected.items():
+              actual = hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+              assert actual == digest, f"Hash mismatch for {path}: {actual} != {digest}"
+          print("All 6 frozen ML artifact hashes verified.")
+          EOF
+      - name: Run ML, data, and benchmark test suites
+        run: |
+          mkdir -p test-results
+          pytest tests/ml tests/data tests/benchmarks -q --tb=short --junitxml=test-results/ml-regression.xml
+      - name: Verify frozen ML artifact SHA-256 hashes (after)
+        run: |
+          python - <<'EOF'
+          import hashlib, pathlib
+          expected = {
+              "models/artifacts/FINAL_MODEL.json": "e8f593bd1714bd93054fa897f343b900bf5c8c39b49d4c839a061b7cd1fb626f",
+              "models/artifacts/credit_risk_preprocessor.joblib": "bba8d91afebb8e88fe1e9e30567b60817c77a28afa055befe1cbf77ed4039eb2",
+              "models/artifacts/logistic_regression_baseline.joblib": "b92447a2f51aa246197433370152ce6ada320116d0b820e899a8049fc9136e69",
+              "models/artifacts/logistic_regression_baseline_metadata.json": "02f593414f394459bc58ae181a8896f170e7e24bb5a7fc4fa0d180196d77c2ec",
+              "models/artifacts/volatility_aware_risk_model.joblib": "88e8c4d6f75470a600b51e8f76fa442df7e43bb1766a7e759751a786e71c4060",
+              "models/artifacts/volatility_aware_risk_model_metadata.json": "eee9cbb72110164a9190321017234863db3b2e4adb37455b090f940384bc9790",
+          }
+          for path, digest in expected.items():
+              actual = hashlib.sha256(pathlib.Path(path).read_bytes()).hexdigest()
+              assert actual == digest, f"Hash mismatch for {path}: {actual} != {digest}"
+          print("All 6 frozen ML artifact hashes verified unchanged after tests.")
+          EOF
+      - name: Upload ML JUnit results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: ml-regression-junit
+          path: test-results/ml-regression.xml
+          if-no-files-found: ignore
+
+  frontend-lint-typecheck-build:
+    name: frontend-lint-typecheck-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install frontend dependencies
+        run: npm ci
+      - name: Run TypeScript typecheck
+        run: npm run typecheck
+      - name: Run ESLint and save JSON report
+        run: |
+          mkdir -p test-results
+          cd apps/web && npx eslint . -f json -o ../../test-results/eslint-report.json
+      - name: Run Next.js production build
+        run: npm --workspace=web run build
+      - name: Upload ESLint report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: frontend-eslint-report
+          path: frontend/test-results/eslint-report.json
+          if-no-files-found: ignore
+
+  docker-production-smoke:
+    name: docker-production-smoke
+    needs: [backend-unit-security-api, frontend-lint-typecheck-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build and boot Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null; then
+              echo "Backend /ready returned 200"
+              break
+            fi
+            sleep 2
+          done
+          curl -fsS http://127.0.0.1:8000/health
+          curl -fsS http://127.0.0.1:8000/ready
+          curl -fsS -I http://127.0.0.1:3000/ | head -n 1
+      - name: Verify non-root container users
+        run: |
+          BACKEND_UID=$(docker compose exec -T backend id -u)
+          FRONTEND_UID=$(docker compose exec -T frontend id -u)
+          echo "Backend UID: $BACKEND_UID | Frontend UID: $FRONTEND_UID"
+          test "$BACKEND_UID" != "0"
+          test "$FRONTEND_UID" != "0"
+      - name: Verify /ready returns 503 when PostgreSQL is stopped
+        run: |
+          docker compose stop postgres
+          sleep 2
+          HEALTH_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/health)
+          READY_CODE=$(curl -s -o /dev/null -w "%{http_code}" http://127.0.0.1:8000/ready)
+          echo "With Postgres stopped -> /health=$HEALTH_CODE, /ready=$READY_CODE"
+          test "$HEALTH_CODE" = "200"
+          test "$READY_CODE" = "503"
+      - name: Collect Docker Compose logs
+        if: always()
+        run: |
+          mkdir -p test-results
+          docker compose logs --no-color > test-results/docker-compose.log || true
+          docker compose down -v || true
+      - name: Upload Docker smoke logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: docker-smoke-logs
+          path: test-results/docker-compose.log
+          if-no-files-found: ignore
+
+  playwright-authenticated-e2e:
+    name: playwright-authenticated-e2e
+    needs: [postgresql-16-integration, frontend-lint-typecheck-build]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
+      - name: Install Playwright Chromium
+        run: npx -y playwright install --with-deps chromium
+      - name: Start isolated Docker Compose stack
+        run: |
+          docker compose up --build -d
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:8000/ready >/dev/null && curl -fsS http://127.0.0.1:3000/ >/dev/null; then
+              echo "Full stack ready"
+              break
+            fi
+            sleep 2
+          done
+      - name: Run Playwright responsive & auth-redirect smoke suite
+        run: |
+          mkdir -p test-results/playwright
+          node -e '
+            const { chromium } = require("playwright");
+            (async () => {
+              const browser = await chromium.launch();
+              const viewports = [
+                { width: 360, height: 800 },
+                { width: 390, height: 844 },
+                { width: 430, height: 932 },
+                { width: 768, height: 1024 },
+                { width: 1280, height: 800 },
+                { width: 1440, height: 900 }
+              ];
+              const errors = [];
+              const page = await browser.newPage();
+              page.on("pageerror", (e) => errors.push(e.message));
+              for (const vp of viewports) {
+                await page.setViewportSize(vp);
+                await page.goto("http://127.0.0.1:3000/", { waitUntil: "networkidle" });
+                const overflow = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth);
+                if (overflow) throw new Error(`Horizontal overflow at ${vp.width}x${vp.height}`);
+              }
+              await page.goto("http://127.0.0.1:3000/user/dashboard", { waitUntil: "networkidle" });
+              if (!page.url().includes("/login")) throw new Error("Unauth /user/dashboard did not redirect to /login");
+              await page.screenshot({ path: "test-results/playwright/login-redirect.png" });
+              await page.goto("http://127.0.0.1:3000/admin/dashboard", { waitUntil: "networkidle" });
+              if (!page.url().includes("/login")) throw new Error("Unauth /admin/dashboard did not redirect to /login");
+              await browser.close();
+              if (errors.length) throw new Error(`Page errors: ${errors.join("; ")}`);
+              console.log("Playwright smoke suite passed across all 6 viewports.");
+            })();
+          '
+      - name: Teardown and collect logs
+        if: always()
+        run: |
+          docker compose logs --no-color > test-results/playwright/stack.log || true
+          docker compose down -v || true
+      - name: Upload Playwright artifacts
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-e2e-artifacts
+          path: test-results/playwright/
+          if-no-files-found: ignore
