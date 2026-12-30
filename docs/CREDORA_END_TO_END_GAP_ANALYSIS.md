@@ -696,3 +696,17 @@ Verified compliant:
 | **FE-07** | MEDIUM | **VERIFICATION_PENDING** | Replaced `user.email.includes('student')` heuristic in `MobileNav.tsx` and `Sidebar.tsx` with persisted `profile.applicant_segment === 'STUDENT'`. Fixed React Rules of Hooks ordering in `MobileNav.tsx`. |
 
 *(Out of scope for Segment 06: `FE-05` reviewer/admin `admin/applications/[id]/page.tsx` remains `OPEN` for Segment 07. Backend, Student engine, and Gig Worker ML artifacts were untouched.)*
+
+---
+
+## 28. Segment 07 Remediation Addendum — Reviewer, Admin & Operational Workflows
+
+**Branch:** `inti-dev`  
+**Date:** 2026-12-30  
+**Detailed Report:** [SEGMENT_07_REVIEWER_ADMIN_OPERATIONAL_REMEDIATION_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_07_REVIEWER_ADMIN_OPERATIONAL_REMEDIATION_REPORT.md)
+
+| Finding ID | Original Severity | Disposition | Resolution Evidence |
+| :--- | :---: | :--- | :--- |
+| **FE-05** | CRITICAL | **VERIFICATION_PENDING** | Removed duplicate `Clock` import, restored `DocumentRequest`/`DocumentType`/`AllowedFileType` imports, replaced undefined `reviewerId`/`reviewPayload` with a single validated `reviewPayload` using `user?.id`, eliminated the duplicate `api.createReview()` call, and replaced 3 native `alert()` calls with `setReviewError(...)` in `frontend/apps/web/app/admin/applications/[id]/page.tsx`. Static verification passed; `tsc`/build and live browser E2E pending (`VERIFY-S01-03`, `VERIFY-S07-01`). |
+
+*(Backend `analytics.py`, `audit.py`, `operational_alerts.py`, and `reviews.py` were previously verified as properly role-gated with `REVIEWER`/`ADMIN`. All 6 merge-broken frontend files from `7b10ef2` are now restored.)*

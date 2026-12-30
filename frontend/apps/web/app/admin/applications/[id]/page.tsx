@@ -23,7 +23,6 @@ import {
   Edit3,
   Save,
   X,
-  Clock,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
@@ -53,6 +52,9 @@ import type {
   UnderwriterReviewOutcome,
   RiskLevel,
   FactorSummary,
+  DocumentRequest,
+  DocumentType,
+  AllowedFileType,
 } from '@parakh/types';
 
 const DOCUMENT_TYPE_LABELS: Record<DocumentType, string> = {
@@ -150,7 +152,7 @@ export default function AdminApplicationDetailPage({
       const fileUrl = URL.createObjectURL(blob);
       window.open(fileUrl, '_blank');
     } catch (err: any) {
-      alert(err?.message || 'Failed to open document.');
+      setReviewError(err?.message || 'Failed to open document.');
     } finally {
       setDownloadingDocId(null);
     }
@@ -169,7 +171,7 @@ export default function AdminApplicationDetailPage({
       a.remove();
       URL.revokeObjectURL(fileUrl);
     } catch (err: any) {
-      alert(err?.message || 'Failed to download document.');
+      setReviewError(err?.message || 'Failed to download document.');
     } finally {
       setDownloadingDocId(null);
     }
@@ -183,7 +185,7 @@ export default function AdminApplicationDetailPage({
       await api.requestDocumentReplacementAdapted(id, requestId);
       await loadApplicationData();
     } catch (err: any) {
-      alert(err?.message || 'Failed to request document replacement.');
+      setReviewError(err?.message || 'Failed to request document replacement.');
     } finally {
       setRequestingReplacementId(null);
     }
@@ -428,27 +430,16 @@ export default function AdminApplicationDetailPage({
           : '';
       const composedNotes =
         [decisionNotes.trim(), verificationSummary].filter(Boolean).join('\n\n') ||
-        'Credit review performed in accordance with CREDORA explainability policy.';
+        (reviewAction === 'REQUEST_VERIFICATION'
+          ? `Verification evidence requested: ${DOCUMENT_TYPE_LABELS[docType]} - ${docDescription.trim()}`
+          : 'Credit review performed in accordance with CREDORA explainability policy.');
 
-      await api.createReview(id, {
-        reviewer_id: reviewerId,
+      const reviewPayload: Record<string, any> = {
         outcome: outcome,
         notes: composedNotes,
-      });
-
-      if (reviewAction === 'REQUEST_VERIFICATION') {
-        setRequestedItems([]);
-        setCustomItem('');
-      }
-
-      if (reviewAction === 'RECORD_OUTCOME') {
-        try {
-          await api.updateApplicationStatus(id, 'COMPLETED');
-        } catch {}
-      } else if (reviewAction === 'REQUEST_VERIFICATION') {
-        try {
-          await api.updateApplicationStatus(id, 'UNDER_REVIEW');
-        } catch {}
+      };
+      if (user?.id) {
+        reviewPayload.reviewer_id = user.id;
       }
 
       if (reviewAction === 'REQUEST_VERIFICATION') {
@@ -479,6 +470,21 @@ export default function AdminApplicationDetailPage({
       }
 
       await api.createReview(id, reviewPayload);
+
+      if (reviewAction === 'REQUEST_VERIFICATION') {
+        setRequestedItems([]);
+        setCustomItem('');
+      }
+
+      if (reviewAction === 'RECORD_OUTCOME') {
+        try {
+          await api.updateApplicationStatus(id, 'COMPLETED');
+        } catch {}
+      } else if (reviewAction === 'REQUEST_VERIFICATION') {
+        try {
+          await api.updateApplicationStatus(id, 'UNDER_REVIEW');
+        } catch {}
+      }
 
       await loadApplicationData();
 
