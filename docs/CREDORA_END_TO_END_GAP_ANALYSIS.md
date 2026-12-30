@@ -746,3 +746,26 @@ Verified compliant:
 
 **Repository Identity Note:** Local `origin` remote is `git@github.com:Guneshbari/PARAKH.git` (the repository's original name prior to CREDORA branding). No remote URL was changed.  
 **Artifact Integrity:** All 6 frozen ML artifact SHA-256 hashes under `models/artifacts/` match the Segment 05 baseline.
+
+---
+
+## 31. Segment 10 Remediation Addendum — Complete Regression, End-to-End Validation & Final Closure
+
+**Branch:** `inti-dev`  
+**Starting Commit:** `4d3b6d9`  
+**Date:** 2026-12-30  
+**Final Verdict:** **`FINAL IMPLEMENTATION ACCEPTED — VERIFICATION PENDING`**  
+**Detailed Report:** [SEGMENT_10_COMPLETE_REGRESSION_FINAL_CLOSURE_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/SEGMENT_10_COMPLETE_REGRESSION_FINAL_CLOSURE_REPORT.md)
+
+### Regression Execution Summary (Exact Local Results)
+- **Backend Runnable Suite (19 test files):** **`193 passed, 14 skipped, 22 warnings in 14.52s`** (exit `0`).
+- **Backend Router Files (24 test files):** Blocked at collection time due to missing `python-multipart` in local Python 3.9.25 (declared in `backend/requirements.txt`).
+- **ML, Data & Benchmark Suite (`tests/ml`, `tests/data`, `tests/benchmarks/test_benchmark_metrics.py`):** **`299 passed, 1 failed, 95 warnings in 30.02s`** (exit `1`). Sole failure is the known `ML-04` sklearn version mismatch: `test_predicted_probabilities_bounded` (`AttributeError: 'LogisticRegression' object has no attribute 'multi_class'`, artifact `1.9.1` vs local `1.6.1`).
+- **`tests/benchmarks/test_impact_benchmark.py`:** Blocked by missing `seaborn` (declared in `requirements-ml.txt`).
+- **Frontend (`frontend/node_modules` absent, offline sandbox):** `npm ci`, `typecheck`, `lint`, `next build`, and browser E2E checks remain blocked (`VERIFY-S01-03`, `VERIFY-S06-01`, `VERIFY-S07-01`, `VERIFY-S08-01`).
+- **CI Workflow (`OPS-02` → `PARTIALLY_REMEDIATED`):** Expanded `.github/workflows/backend-ci.yml` to trigger on `[main, inti-dev]` and run all 19 runnable backend regression test files (`yaml.safe_load` valid). Live GitHub Actions execution + PG 16 / `ML-04` / frontend jobs remain pending.
+
+### Final Closure Status
+- **Tracker Totals:** **46** findings (`VERIFIED_RESOLVED`: 12, `VERIFICATION_PENDING`: 17, `IMPLEMENTED_UNVERIFIED`: 2, `PARTIALLY_REMEDIATED`: 10, `DEFERRED`: 1, `OPEN`: 4) and **19** preserved `VERIFY-*` items.
+- **Frozen ML Artifacts & Student Policy:** All 6 SHA-256 digests under `models/artifacts/` verified unchanged before and after testing; `credora-student-deterministic v1.2.0` untouched.
+- **Secret Hygiene:** 0 tracked `.env`/`.pem`/`.key`/`.p12` files (excluding `.env.example`); 0 private-key markers.

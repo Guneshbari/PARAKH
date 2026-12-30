@@ -45,14 +45,14 @@ This document is the **single authoritative, continuously maintained remediation
 | `VERIFIED_RESOLVED` | **12** |
 | `VERIFICATION_PENDING` | **17** |
 | `IMPLEMENTED_UNVERIFIED` | **2** |
-| `PARTIALLY_REMEDIATED` | **9** |
+| `PARTIALLY_REMEDIATED` | **10** |
 | `DEFERRED` | **1** |
-| `OPEN` | **5** |
+| `OPEN` | **4** |
 | `IN_PROGRESS` | **0** |
 | `NOT_APPLICABLE` | **0** |
 | **Outstanding Verification Items (`VERIFY-*`)** | **19** *(5 S01 + 7 S02 + 1 S03 + 1 S05 + 1 S06 + 1 S07 + 1 S08 + 2 S09)* |
 
-*Check sum:* `12 + 17 + 2 + 9 + 1 + 5 + 0 + 0 = 46`.
+*Check sum:* `12 + 17 + 2 + 10 + 1 + 4 + 0 + 0 = 46`.
 
 ---
 
@@ -104,7 +104,7 @@ This document is the **single authoritative, continuously maintained remediation
 | `ML-08` | ML Governance | MEDIUM | Wrong `ML_MODEL_PATH`, hardcoded preprocessor path, wrong audit action, bare `except` | `backend/app/services/model_version.py` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | Now respects `settings.ML_PREPROCESSOR_PATH` | Clean `ML_MODEL_PATH`, audit action label, and bare `except` | Future |
 | `ML-09` | ML Pipeline | LOW | `optional_candidates` off-by-one (17 vs 18); `utilization` clips `total_dti` to `[0, 1]` | `pipeline.py`, `ml_model_adapter.py:496` | Gap Analysis / S05 | `PARTIALLY_REMEDIATED` | S05 | `loan_purpose` added to `optional_candidates` (18 items) | Fix `utilization` clipping in `ml_model_adapter.py:496` | Future |
 | `OPS-01` | Docker / Ops | MEDIUM | `docker-compose.yml` lacks explicit `UPLOAD_DIR`; `backend/Dockerfile` copies `data/` & runs as `root` | `docker-compose.yml`, `Dockerfile`s, `config.py`, `main.py` | Gap Analysis / S09 | `VERIFICATION_PENDING` | S09 | Explicit `UPLOAD_DIR`/`CORS_ORIGINS`, non-root `USER appuser`/`USER nextjs`, `/ready` probe, SQLite prod guard; `test_segment09_deployment.py` PASSED (9 passed, 1 skipped) | Live container build/boot & `/ready` HTTP test (`VERIFY-S09-01`) | S09 Verify |
-| `OPS-02` | CI / QA | HIGH | CI workflow runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml:25-28` | Gap Analysis | `OPEN` | — | Confirmed via source inspection | Add full backend, ML, data, & frontend jobs | Future |
+| `OPS-02` | CI / QA | HIGH | CI workflow runs only `tests/test_student_workflow.py` | `.github/workflows/backend-ci.yml` | Gap Analysis / S10 | `PARTIALLY_REMEDIATED` | S10 | Expanded triggers to `[main, inti-dev]` and command to all 19 runnable backend regression test files (`yaml.safe_load` valid) | Live GitHub Actions run + PG 16 / `ML-04` / frontend jobs | Future |
 | `OPS-03` | Deployment | LOW | No `vercel.json`; live Vercel URL connectivity unverified | Repo root / Vercel | Gap Analysis | `OPEN` | — | Offline sandbox blocked live check | Verify live Vercel ↔ backend CORS/URL | Future |
 
 ---
@@ -186,4 +186,5 @@ This document is the **single authoritative, continuously maintained remediation
 | Segment 06 (Applicant Frontend) | 2026-12-30 | `6e0d579` | 0 | 0 (build env absent) | 6 pending (`FE-01`..`04`, `FE-06`, `FE-07` + `VERIFY-S06-01`) | Static contract assertions passed (`node_modules` unavailable) |
 | Segment 07 (Reviewer/Admin) | 2026-12-30 | `46541e9` | 0 | 0 (build env absent) | `FE-05` pending (+ `VERIFY-S07-01`) | Static `FE-05` assertions passed (`node_modules` unavailable) |
 | Segment 08 (Integration/UI) | 2026-12-30 | `7a5cbbf` | 0 | 0 (build env absent) | `FE-09` partial (+ `VERIFY-S08-01`) | Static S08 assertions passed; 6 ML artifact hashes unchanged |
-| Segment 09 (Deployment/Ops) | 2026-12-30 | *(this commit)* | 0 | 0 (`OPS-01` pending live Docker/PG) | `OPS-01` pending, `OPS-02`/`OPS-03` open (+ `VERIFY-S09-01`, `VERIFY-S09-02`) | `26 passed, 7 skipped, 14 warnings` (S09 + S01); 6 ML artifact hashes unchanged |
+| Segment 09 (Deployment/Ops) | 2026-12-30 | `4d3b6d9` | 0 | 0 (`OPS-01` pending live Docker/PG) | `OPS-01` pending, `OPS-02`/`OPS-03` open (+ `VERIFY-S09-01`, `VERIFY-S09-02`) | `26 passed, 7 skipped, 14 warnings` (S09 + S01); 6 ML artifact hashes unchanged |
+| Segment 10 (Final Regression) | 2026-12-30 | *(this commit)* | 0 | 0 (env blockers preserved) | `OPS-02` partial; 4 open (`ML-04`, `ML-05`, `OPS-03`, `ST-08`); 19 `VERIFY-*` preserved | Backend: `193 passed, 14 skipped`; ML/data: `299 passed, 1 failed (ML-04)`; 6 ML artifact hashes unchanged |
