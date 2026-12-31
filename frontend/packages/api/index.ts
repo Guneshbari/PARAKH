@@ -1204,6 +1204,59 @@ export class ParakhApiClient {
       method: 'GET',
     });
   }
+
+  // --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+  async getFlexiCreditComparison(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendFlexiCreditComparisonResponse> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/flexicredit/comparison${query}`, { method: 'GET' });
+  }
+
+  async getFlexiCreditReport(
+    assessmentId: string
+  ): Promise<import('./types').BackendFlexiCreditComparisonResponse> {
+    return this.request(`/api/v1/flexicredit/reports/${encodeURIComponent(assessmentId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async downloadFlexiCreditReportPdf(assessmentId: string): Promise<Blob> {
+    const url = `${this.baseUrl}/api/v1/flexicredit/reports/${encodeURIComponent(assessmentId)}/download`;
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    const res = await fetch(url, { method: 'GET', headers });
+    if (!res.ok) {
+      throw new ApiError('Failed to download FlexiCredit PDF report.', res.status);
+    }
+    return res.blob();
+  }
+
+  async listFlexiCreditDemoProfiles(): Promise<import('./types').BackendFlexiCreditDemoProfileSummary[]> {
+    return this.request('/api/v1/flexicredit/demo-profiles', { method: 'GET' });
+  }
+
+  async provisionFlexiCreditDemoProfiles(): Promise<import('./types').BackendFlexiCreditDemoProfileSummary[]> {
+    return this.request('/api/v1/flexicredit/demo-profiles/provision', { method: 'POST' });
+  }
+
+  async runReviewerFlexiCreditAnalysis(
+    applicantProfileId: string,
+    payload: import('./types').BackendFlexiCreditReviewerRunRequest
+  ): Promise<import('./types').BackendFlexiCreditReviewerRunResponse> {
+    return this.request(
+      `/api/v1/flexicredit/demo-profiles/${encodeURIComponent(applicantProfileId)}/run-analysis`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
 }
 
 // Singleton instance & factory

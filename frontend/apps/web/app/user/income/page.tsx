@@ -7,6 +7,7 @@ import {
   ApiError,
   type BackendAffordabilityAssessmentRequest,
   type BackendAffordabilityAssessmentResponse,
+  type BackendFlexiCreditComparisonResponse,
   type BackendIncomeEventResponse,
   type BackendIncomeEventStatus,
   type BackendIncomeEventType,
@@ -24,6 +25,7 @@ import { Input } from '@/components/ui/input';
 import { IncomeSourceTimeline } from '@/components/shared/IncomeSourceTimeline';
 import { ScenarioComparisonPanel } from '@/components/shared/ScenarioComparisonPanel';
 import { AffordabilityAssessmentCard } from '@/components/shared/AffordabilityAssessmentCard';
+import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -46,6 +48,8 @@ export default function UserIncomePage() {
   const [isSimulating, setIsSimulating] = useState(false);
   const [affordability, setAffordability] = useState<BackendAffordabilityAssessmentResponse | null>(null);
   const [isEvaluatingAffordability, setIsEvaluatingAffordability] = useState(false);
+  const [comparison, setComparison] = useState<BackendFlexiCreditComparisonResponse | null>(null);
+  const [isDownloadingPdf, setIsDownloadingPdf] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -66,15 +70,19 @@ export default function UserIncomePage() {
     setLoading(true);
     setError(null);
     try {
-      const [srcList, sum, simList, affList] = await Promise.all([
+      const [srcList, sum, simList, affList, cmp] = await Promise.all([
         api.listIncomeSources(),
         api.getIncomeSummary(),
         api.listIncomeSimulations().catch(() => []),
         api.listAffordabilityAssessments().catch(() => []),
+        api.getFlexiCreditComparison().catch(() => null),
       ]);
       setSources(srcList);
       setSummary(sum);
       setSimulations(simList);
+      if (cmp) {
+        setComparison(cmp);
+      }
       if (simList.length > 0) {
         setActiveSimulation((prev) => prev || simList[0]);
       }
@@ -205,10 +213,31 @@ export default function UserIncomePage() {
         simulation_run_id: activeSimulation?.id || null,
       });
       setAffordability(created);
+      const cmp = await api.getFlexiCreditComparison().catch(() => null);
+      if (cmp) setComparison(cmp);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to evaluate affordability.');
     } finally {
       setIsEvaluatingAffordability(false);
+    }
+  };
+
+  const handleDownloadPdf = async (assessmentId: string) => {
+    setIsDownloadingPdf(true);
+    try {
+      const blob = await api.downloadFlexiCreditReportPdf(assessmentId);
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `flexicredit-report-${assessmentId}.pdf`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      URL.revokeObjectURL(url);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to download report PDF.');
+    } finally {
+      setIsDownloadingPdf(false);
     }
   };
 
@@ -259,6 +288,14 @@ export default function UserIncomePage() {
         onEvaluate={handleEvaluateAffordability}
         isEvaluating={isEvaluatingAffordability}
       />
+
+      {comparison && (
+        <FlexiCreditComparisonDashboard
+          comparison={comparison}
+          onDownloadPdf={handleDownloadPdf}
+          isDownloadingPdf={isDownloadingPdf}
+        />
+      )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Add Income Source */}

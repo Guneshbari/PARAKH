@@ -8,6 +8,7 @@ from app.api.v1.auth import router as auth_router
 from app.api.v1.consents import router as consents_router
 from app.api.v1.document_requests import router as document_requests_router
 from app.api.v1.financial_signals import router as signals_router
+from app.api.v1.flexicredit_reports import router as flexicredit_reports_router
 from app.api.v1.income import router as income_router
 from app.api.v1.simulations import router as simulations_router
 from app.api.v1.model_versions import router as model_versions_router
@@ -33,6 +34,7 @@ v1_router.include_router(signals_router)
 v1_router.include_router(income_router)
 v1_router.include_router(simulations_router)
 v1_router.include_router(affordability_router)
+v1_router.include_router(flexicredit_reports_router)
 v1_router.include_router(assessments_router)
 v1_router.include_router(model_versions_router)
 v1_router.include_router(reviews_router)

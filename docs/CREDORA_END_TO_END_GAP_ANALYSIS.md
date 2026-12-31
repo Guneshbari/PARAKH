@@ -913,3 +913,13 @@ In `CREDORA Full-Stack CI` run `52924364015`, 6/7 jobs passed and `postgresql-16
 **Completion Report:** [COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md)
 
 Implemented `credora-affordability-v1.0.0` (`backend/app/flexicredit/affordability/`), `AffordabilityAssessment` persistence (Alembic head `e5f6a7b8c9d0`), `/api/v1/affordability/*` endpoints, `AffordabilityAssessmentCard.tsx`, and `AFF-BENCH-001`–`024` (`15 passed, 1 skipped` locally). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.
+
+---
+
+## 45. Priority 5 Addendum — Fixed-vs-Variable Comparison Dashboard & Explainable Report
+
+**Starting Commit:** `de60de8`  
+**Specification:** [PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md)  
+**Completion Report:** [COMPLETED_PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md)
+
+Implemented deterministic `flexicredit-report/v1.0.0` comparison & pure-Python PDF 1.4 report generation (`backend/app/flexicredit/{reporting,report_pdf}.py`), `/api/v1/flexicredit/*` endpoints, `FlexiCreditComparisonDashboard.tsx` (5 charts + HTML modal + PDF download), and `/admin/flexicredit` Reviewer synthetic demo workspace (`REP-BENCH-001`–`020` `22 passed`). No database migration required (`e5f6a7b8c9d0` preserved). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.

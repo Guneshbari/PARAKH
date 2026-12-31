@@ -13,6 +13,7 @@ import {
   History,
   GraduationCap,
   Wallet,
+  Layers,
   LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -129,6 +130,7 @@ export function Sidebar({ portal }: SidebarProps) {
       badge: pendingCount !== null ? `${pendingCount} Pending` : undefined,
     },
     { href: '/admin/students', label: 'Student Dossiers', icon: GraduationCap },
+    { href: '/admin/flexicredit', label: 'FlexiCredit Demo', icon: Layers },
     { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { href: '/admin/model-insights', label: 'Model Insights', icon: Sparkles },
     { href: '/admin/audit-logs', label: 'Audit Logs', icon: History },

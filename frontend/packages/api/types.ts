@@ -1022,6 +1022,106 @@ export interface BackendSimulationRunResponse {
   created_at: string;
 }
 
+// --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+export interface BackendFlexiCreditComparisonResponse {
+  report_contract_version: string;
+  title: string;
+  generated_at_utc: string;
+  business_timezone: string;
+  applicant_reference: string;
+  applicant_segment: string;
+  is_synthetic_demo: boolean;
+  synthetic_label: string;
+  currency: string;
+  source_identifiers: {
+    simulation_run_id?: string | null;
+    simulation_created_at?: string | null;
+    simulation_engine_version?: string | null;
+    simulation_assumption_version?: string | null;
+    affordability_assessment_id?: string | null;
+    affordability_created_at?: string | null;
+    affordability_policy_version?: string | null;
+  };
+  income_profile_summary: {
+    recurrence_classification?: string | null;
+    recurrence_rationale?: string | null;
+    distinct_active_source_count?: number | null;
+    verified_source_count?: number | null;
+    pending_payout_amount?: string | null;
+    delayed_payout_amount?: string | null;
+    weekly_totals?: Array<{ week_start: string; net_settled: string; pending_amount: string }>;
+    monthly_totals?: Array<{ month: string; net_settled: string; pending_amount: string }>;
+    source_breakdown?: BackendIncomeSourceBreakdownItem[];
+  };
+  fixed_vs_variable_comparison: {
+    fixed_baseline_monthly?: string | null;
+    fixed_baseline_method?: string | null;
+    fixed_baseline_label?: string | null;
+    observed_variable_net_settled?: string | null;
+    observed_weekly_mean?: string | null;
+    observed_weekly_median?: string | null;
+    observed_weekly_cv?: string | null;
+    optimistic_monthly_income?: string | null;
+    expected_monthly_income?: string | null;
+    stress_monthly_income?: string | null;
+    expected_residual_income?: string | null;
+    stress_residual_income?: string | null;
+    essential_monthly_expenses?: string | null;
+    discretionary_monthly_expenses?: string | null;
+    existing_monthly_obligations?: string | null;
+    eligible_liquid_reserves?: string | null;
+    required_minimum_liquidity_reserve?: string | null;
+    max_sustainable_emi_expected?: string | null;
+    max_sustainable_emi_stress?: string | null;
+    proposed_emi?: string | null;
+    affordability_classification?: string | null;
+  };
+  scenarios: Record<string, BackendScenarioDetail | null>;
+  affordability?: BackendAffordabilityAssessmentResponse | null;
+  explainability: {
+    classification?: string | null;
+    classification_explanation?: string | null;
+    positive_drivers: string[];
+    negative_drivers: string[];
+    evidence_sufficient?: boolean | null;
+    data_sufficiency?: string | null;
+    confidence_label?: string | null;
+  };
+  methodology_summary: string;
+  limitations: string[];
+}
+
+export interface BackendFlexiCreditDemoProfileSummary {
+  applicant_profile_id: string;
+  email: string;
+  applicant_segment: string;
+  gig_work_type?: string | null;
+  source_count: number;
+  latest_simulation_id?: string | null;
+  latest_affordability_id?: string | null;
+  is_synthetic_demo: boolean;
+}
+
+export interface BackendFlexiCreditReviewerRunRequest {
+  proposed_emi: string | number;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+  horizon?: string;
+  granularity?: string;
+  seed?: number;
+}
+
+export interface BackendFlexiCreditReviewerRunResponse {
+  was_newly_generated: boolean;
+  simulation_run_id: string;
+  affordability_assessment_id: string;
+  comparison: BackendFlexiCreditComparisonResponse;
+}
+
 // --- FlexiCredit Dedicated Affordability Engine (Priority 4) ---
 
 export type BackendAffordabilityClassification =
@@ -1077,4 +1177,104 @@ export interface BackendAffordabilityAssessmentResponse {
   explanation: string;
   limitations?: string[] | null;
   created_at: string;
+}
+
+// --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+export interface BackendFlexiCreditComparisonResponse {
+  report_contract_version: string;
+  title: string;
+  generated_at_utc: string;
+  business_timezone: string;
+  applicant_reference: string;
+  applicant_segment: string;
+  is_synthetic_demo: boolean;
+  synthetic_label: string;
+  currency: string;
+  source_identifiers: {
+    simulation_run_id?: string | null;
+    simulation_created_at?: string | null;
+    simulation_engine_version?: string | null;
+    simulation_assumption_version?: string | null;
+    affordability_assessment_id?: string | null;
+    affordability_created_at?: string | null;
+    affordability_policy_version?: string | null;
+  };
+  income_profile_summary: {
+    recurrence_classification?: string | null;
+    recurrence_rationale?: string | null;
+    distinct_active_source_count?: number | null;
+    verified_source_count?: number | null;
+    pending_payout_amount?: string | null;
+    delayed_payout_amount?: string | null;
+    weekly_totals?: Array<{ week_start: string; net_settled: string; pending_amount: string }>;
+    monthly_totals?: Array<{ month: string; net_settled: string; pending_amount: string }>;
+    source_breakdown?: BackendIncomeSourceBreakdownItem[];
+  };
+  fixed_vs_variable_comparison: {
+    fixed_baseline_monthly?: string | null;
+    fixed_baseline_method?: string | null;
+    fixed_baseline_label?: string | null;
+    observed_variable_net_settled?: string | null;
+    observed_weekly_mean?: string | null;
+    observed_weekly_median?: string | null;
+    observed_weekly_cv?: string | null;
+    optimistic_monthly_income?: string | null;
+    expected_monthly_income?: string | null;
+    stress_monthly_income?: string | null;
+    expected_residual_income?: string | null;
+    stress_residual_income?: string | null;
+    essential_monthly_expenses?: string | null;
+    discretionary_monthly_expenses?: string | null;
+    existing_monthly_obligations?: string | null;
+    eligible_liquid_reserves?: string | null;
+    required_minimum_liquidity_reserve?: string | null;
+    max_sustainable_emi_expected?: string | null;
+    max_sustainable_emi_stress?: string | null;
+    proposed_emi?: string | null;
+    affordability_classification?: string | null;
+  };
+  scenarios: Record<string, BackendScenarioDetail | null>;
+  affordability?: BackendAffordabilityAssessmentResponse | null;
+  explainability: {
+    classification?: string | null;
+    classification_explanation?: string | null;
+    positive_drivers: string[];
+    negative_drivers: string[];
+    evidence_sufficient?: boolean | null;
+    data_sufficiency?: string | null;
+    confidence_label?: string | null;
+  };
+  methodology_summary: string;
+  limitations: string[];
+}
+
+export interface BackendFlexiCreditDemoProfileSummary {
+  applicant_profile_id: string;
+  email: string;
+  applicant_segment: string;
+  gig_work_type?: string | null;
+  source_count: number;
+  latest_simulation_id?: string | null;
+  latest_affordability_id?: string | null;
+  is_synthetic_demo: boolean;
+}
+
+export interface BackendFlexiCreditReviewerRunRequest {
+  proposed_emi: string | number;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+  horizon?: string;
+  granularity?: string;
+  seed?: number;
+}
+
+export interface BackendFlexiCreditReviewerRunResponse {
+  was_newly_generated: boolean;
+  simulation_run_id: string;
+  affordability_assessment_id: string;
+  comparison: BackendFlexiCreditComparisonResponse;
 }

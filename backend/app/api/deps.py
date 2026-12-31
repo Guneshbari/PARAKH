@@ -21,6 +21,7 @@ from app.services.audit import AuditService
 from app.services.consent import ConsentService
 from app.services.document_request import DocumentRequestService
 from app.services.financial_signal import FinancialSignalService
+from app.services.flexicredit_report import FlexiCreditReportService
 from app.services.income_aggregation import IncomeAggregationService
 from app.services.simulation import IncomeSimulationService
 from app.services.model_version import ModelVersionService
@@ -51,6 +52,7 @@ __all__ = [
     "get_application_service",
     "get_consent_service",
     "get_financial_signal_service",
+    "get_flexicredit_report_service",
     "get_income_aggregation_service",
     "get_income_simulation_service",
     "get_assessment_service",
@@ -118,6 +120,13 @@ def get_affordability_service(
 ) -> AffordabilityService:
     """Dependency providing an AffordabilityService instance with consent verification."""
     return AffordabilityService(db=db, consent_service=consent_service)
+
+
+def get_flexicredit_report_service(
+    db: Session = Depends(get_db),
+) -> FlexiCreditReportService:
+    """Dependency providing a FlexiCreditReportService instance."""
+    return FlexiCreditReportService(db=db)
 
 
 def get_assessment_service(

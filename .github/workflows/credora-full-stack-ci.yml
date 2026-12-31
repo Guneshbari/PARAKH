@@ -47,6 +47,7 @@ jobs:
             tests/test_priority02_income_aggregation.py \
             tests/test_priority03_income_simulation.py \
             tests/test_priority04_affordability.py \
+            tests/test_priority05_comparison_and_report.py \
             tests/test_repositories.py \
             tests/test_schemas.py \
             tests/test_segment01_security.py \
