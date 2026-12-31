@@ -162,8 +162,9 @@ Default seeded administrator:
 
 ---
 
-## 8. Applicant Workflow
+## 8. Applicant Workflows (Gig Workers & Students)
 
+### Gig Worker Workflow
 1. **Registration & Auth**: Applicant registers (`POST /api/v1/users`), authenticates (`POST /api/v1/auth/login`), and validates session (`GET /api/v1/auth/me`).
 2. **Profile Submission**: Enters gig details (work type, active days, platform experience) via `POST /api/v1/applicants`.
 3. **Application Creation**: Specifies requested loan amount and purpose via `POST /api/v1/applications`.
@@ -171,6 +172,13 @@ Default seeded administrator:
 5. **Financial Telemetry Ingestion**: Platform data (earnings, platform rating, active days) ingested via `POST /api/v1/applications/{id}/financial-signals`.
 6. **Assessment Generation**: Invokes `POST /api/v1/applications/{id}/assess`. The engine computes credit score and risk level, persisting the record to PostgreSQL.
 7. **Result Retrieval**: View assessment dossier via `GET /api/v1/applications/{id}/assessments/latest`. Browser refreshes retrieve persisted data from PostgreSQL without reverting.
+
+### Student Workflow
+1. **Segment Selection & Academic Profile**: Student registers and sets `applicant_segment: "STUDENT"`, then creates their academic profile via `/user/student` (`POST /api/v1/students/profile`).
+2. **Structured Evidence Submission**: Adds recurring funding/support (`POST /api/v1/students/funding`), living/education expenses (`POST /api/v1/students/expenses`), and fresh liquid reserves (`POST /api/v1/students/liquidity`).
+3. **Deterministic Assessment (`credora-student-deterministic v1.2.0`)**: After application creation and DPDP consent, `POST /api/v1/applications/{id}/assess` routes `STUDENT` applications exclusively to the deterministic student engine (never the gig-worker ML pipeline).
+
+> **FlexiCredit Evolution Programme:** See [docs/implementation-priorities/README.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/README.md) for the eight-priority architecture and audit foundation.
 
 ---
 

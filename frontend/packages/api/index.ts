@@ -1089,6 +1089,310 @@ export class ParakhApiClient {
       }),
     });
   }
+
+  // --- FlexiCredit Multi-Source Income Aggregation (Priority 2) ---
+
+  async listIncomeSources(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendIncomeSourceResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/sources${query}`, { method: 'GET' });
+  }
+
+  async createIncomeSource(
+    payload: import('./types').BackendIncomeSourceCreate
+  ): Promise<import('./types').BackendIncomeSourceResponse> {
+    return this.request('/api/v1/income/sources', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateIncomeSource(
+    sourceId: string,
+    payload: import('./types').BackendIncomeSourceUpdate
+  ): Promise<import('./types').BackendIncomeSourceResponse> {
+    return this.request(`/api/v1/income/sources/${encodeURIComponent(sourceId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listIncomeEvents(
+    sourceId: string,
+    limit = 100
+  ): Promise<import('./types').BackendIncomeEventResponse[]> {
+    return this.request(
+      `/api/v1/income/sources/${encodeURIComponent(sourceId)}/events?limit=${limit}`,
+      { method: 'GET' }
+    );
+  }
+
+  async ingestIncomeEvent(
+    sourceId: string,
+    payload: import('./types').BackendIncomeEventCreate
+  ): Promise<import('./types').BackendIncomeEventIngestResult> {
+    return this.request(`/api/v1/income/sources/${encodeURIComponent(sourceId)}/events`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getIncomeSummary(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendIncomeSummaryResponse> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/summary${query}`, { method: 'GET' });
+  }
+
+  // --- FlexiCredit Income Scenario Simulation (Priority 3) ---
+
+  async createIncomeSimulation(
+    payload: import('./types').BackendSimulationRequest
+  ): Promise<import('./types').BackendSimulationRunResponse> {
+    return this.request('/api/v1/income/simulations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listIncomeSimulations(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendSimulationRunResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/simulations${query}`, { method: 'GET' });
+  }
+
+  async getIncomeSimulation(
+    simulationId: string
+  ): Promise<import('./types').BackendSimulationRunResponse> {
+    return this.request(`/api/v1/income/simulations/${encodeURIComponent(simulationId)}`, {
+      method: 'GET',
+    });
+  }
+
+  // --- FlexiCredit Dedicated Affordability Engine (Priority 4) ---
+
+  async createAffordabilityAssessment(
+    payload: import('./types').BackendAffordabilityAssessmentRequest
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse> {
+    return this.request('/api/v1/affordability/assessments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listAffordabilityAssessments(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/affordability/assessments${query}`, { method: 'GET' });
+  }
+
+  async getAffordabilityAssessment(
+    assessmentId: string
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse> {
+    return this.request(`/api/v1/affordability/assessments/${encodeURIComponent(assessmentId)}`, {
+      method: 'GET',
+    });
+  }
+
+  // --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+  async getFlexiCreditComparison(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendFlexiCreditComparisonResponse> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/flexicredit/comparison${query}`, { method: 'GET' });
+  }
+
+  async getFlexiCreditReport(
+    assessmentId: string
+  ): Promise<import('./types').BackendFlexiCreditComparisonResponse> {
+    return this.request(`/api/v1/flexicredit/reports/${encodeURIComponent(assessmentId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async downloadFlexiCreditReportPdf(assessmentId: string): Promise<Blob> {
+    const url = `${this.baseUrl}/api/v1/flexicredit/reports/${encodeURIComponent(assessmentId)}/download`;
+    const headers: Record<string, string> = {};
+    if (this.token) {
+      headers['Authorization'] = `Bearer ${this.token}`;
+    }
+    const res = await fetch(url, { method: 'GET', headers });
+    if (!res.ok) {
+      throw new ApiError('Failed to download FlexiCredit PDF report.', res.status);
+    }
+    return res.blob();
+  }
+
+  async listFlexiCreditDemoProfiles(): Promise<import('./types').BackendFlexiCreditDemoProfileSummary[]> {
+    return this.request('/api/v1/flexicredit/demo-profiles', { method: 'GET' });
+  }
+
+  async provisionFlexiCreditDemoProfiles(): Promise<import('./types').BackendFlexiCreditDemoProfileSummary[]> {
+    return this.request('/api/v1/flexicredit/demo-profiles/provision', { method: 'POST' });
+  }
+
+  async runReviewerFlexiCreditAnalysis(
+    applicantProfileId: string,
+    payload: import('./types').BackendFlexiCreditReviewerRunRequest
+  ): Promise<import('./types').BackendFlexiCreditReviewerRunResponse> {
+    return this.request(
+      `/api/v1/flexicredit/demo-profiles/${encodeURIComponent(applicantProfileId)}/run-analysis`,
+      {
+        method: 'POST',
+        body: JSON.stringify(payload),
+      }
+    );
+  }
+
+  // --- FlexiCredit Adaptive Repayment Optimization (Priority 6) ---
+
+  async createRepaymentOptimization(
+    payload: import('./types').BackendRepaymentOptimizationRequest
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse> {
+    return this.request('/api/v1/repayment/optimizations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listRepaymentOptimizations(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse[]> {
+    const q = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/repayment/optimizations${q}`, { method: 'GET' });
+  }
+
+  async getRepaymentOptimization(
+    optimizationId: string
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse> {
+    return this.request(`/api/v1/repayment/optimizations/${encodeURIComponent(optimizationId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async getRepaymentPlanDetail(
+    optimizationId: string,
+    planId: string
+  ): Promise<import('./types').BackendRepaymentPlanDetail> {
+    return this.request(
+      `/api/v1/repayment/optimizations/${encodeURIComponent(optimizationId)}/plans/${encodeURIComponent(planId)}`,
+      { method: 'GET' }
+    );
+  }
+
+  // --- FlexiCredit Early-Warning & Stress Monitoring (Priority 7) ---
+
+  async runMonitoringEvaluation(payload: {
+    applicant_profile_id?: string;
+    as_of_date?: string;
+    currency?: string;
+  }): Promise<import('./types').BackendMonitoringEvaluationResponse> {
+    return this.request('/api/v1/monitoring/evaluations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getMonitoringSummary(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendMonitoringSummaryResponse> {
+    const q = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/monitoring/summary${q}`, { method: 'GET' });
+  }
+
+  async listMonitoringWarnings(params?: {
+    applicant_profile_id?: string;
+    signal_code?: import('./types').BackendSignalCode;
+    severity?: import('./types').BackendWarningSeverity;
+    status?: import('./types').BackendWarningStatus;
+  }): Promise<import('./types').BackendFinancialWarningResponse[]> {
+    const qs = new URLSearchParams();
+    if (params?.applicant_profile_id) qs.set('applicant_profile_id', params.applicant_profile_id);
+    if (params?.signal_code) qs.set('signal_code', params.signal_code);
+    if (params?.severity) qs.set('severity', params.severity);
+    if (params?.status) qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/api/v1/monitoring/warnings${suffix}`, { method: 'GET' });
+  }
+
+  async getWarningHistory(
+    warningId: string
+  ): Promise<import('./types').BackendFinancialWarningEventResponse[]> {
+    return this.request(`/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/history`, {
+      method: 'GET',
+    });
+  }
+
+  async acknowledgeMonitoringWarning(
+    warningId: string,
+    note?: string
+  ): Promise<import('./types').BackendFinancialWarningResponse> {
+    return this.request(
+      `/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/acknowledge`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note: note || null }),
+      }
+    );
+  }
+
+  async resolveMonitoringWarning(
+    warningId: string,
+    note?: string
+  ): Promise<import('./types').BackendFinancialWarningResponse> {
+    return this.request(
+      `/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note: note || null }),
+      }
+    );
+  }
+
+  // --- FlexiCredit Multilingual Explanations & Worker Fairness (Priority 8) ---
+
+  async getLocalizedExplanation(
+    domain: import('./types').BackendExplanationDomain,
+    sourceId: string,
+    locale: import('./types').BackendSupportedLocale = 'en'
+  ): Promise<import('./types').BackendLocalizedExplanationResponse> {
+    return this.request(
+      `/api/v1/explanations/${encodeURIComponent(domain)}/${encodeURIComponent(sourceId)}?locale=${encodeURIComponent(locale)}`,
+      { method: 'GET' }
+    );
+  }
+
+  async createFairnessEvaluation(payload: {
+    dataset_origin: 'REAL_PRODUCTION' | 'SYNTHETIC_BENCHMARK';
+    min_sample_size?: number;
+  }): Promise<import('./types').BackendFairnessEvaluationResponse> {
+    return this.request('/api/v1/fairness/evaluations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listFairnessEvaluations(): Promise<import('./types').BackendFairnessEvaluationResponse[]> {
+    return this.request('/api/v1/fairness/evaluations', { method: 'GET' });
+  }
 }
 
 // Singleton instance & factory

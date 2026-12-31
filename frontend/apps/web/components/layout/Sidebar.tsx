@@ -12,6 +12,8 @@ import {
   User,
   History,
   GraduationCap,
+  Wallet,
+  Layers,
   LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -108,6 +110,7 @@ export function Sidebar({ portal }: SidebarProps) {
 
   const gigWorkerLinks: NavLinkItem[] = [
     { href: '/user/dashboard', label: 'Applicant Dashboard', icon: Home },
+    { href: '/user/income', label: 'Income Sources', icon: Wallet },
     { href: '/user/applications', label: 'My Applications', icon: FileText },
     { href: '/user/applications/new', label: 'New Application', icon: PlusCircle, highlight: true },
     {
@@ -127,6 +130,7 @@ export function Sidebar({ portal }: SidebarProps) {
       badge: pendingCount !== null ? `${pendingCount} Pending` : undefined,
     },
     { href: '/admin/students', label: 'Student Dossiers', icon: GraduationCap },
+    { href: '/admin/flexicredit', label: 'FlexiCredit Demo', icon: Layers },
     { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { href: '/admin/model-insights', label: 'Model Insights', icon: Sparkles },
     { href: '/admin/audit-logs', label: 'Audit Logs', icon: History },

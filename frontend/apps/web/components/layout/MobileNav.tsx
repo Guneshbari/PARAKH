@@ -3,7 +3,7 @@
 import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { Home, FileText, Plus, BarChart3, User, GraduationCap, LucideIcon } from 'lucide-react';
+import { Home, FileText, Plus, BarChart3, User, GraduationCap, Wallet, LucideIcon } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useAuth } from '@/components/auth/AuthContext';
 import { api } from '@parakh/api';
@@ -60,7 +60,7 @@ export function MobileNav() {
 
   const userNavItems: NavItem[] = [
     { href: '/user/dashboard', label: 'Home', icon: Home },
-    { href: '/user/applications', label: 'Applications', icon: FileText },
+    { href: '/user/income', label: 'Income', icon: Wallet },
     { href: '/user/applications/new', label: 'Assess', icon: Plus, isAction: true },
     { href: '/user/results', label: 'Report', icon: BarChart3 },
     { href: '/user/profile', label: 'Profile', icon: User },

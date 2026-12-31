@@ -27,7 +27,7 @@ jobs:
           pytest tests/test_assessment_engine.py tests/test_consent_privacy.py \
             tests/test_database.py tests/test_migrations.py tests/test_ml_boundary.py \
             tests/test_ml_integration.py tests/test_mock_assessment_engine.py \
-            tests/test_models.py tests/test_persistence.py tests/test_repositories.py \
+            tests/test_models.py tests/test_persistence.py tests/test_priority02_income_aggregation.py tests/test_priority03_income_simulation.py tests/test_priority04_affordability.py tests/test_priority05_comparison_and_report.py tests/test_priority06_repayment_optimization.py tests/test_priority07_early_warning_monitoring.py tests/test_priority08_multilingual_fairness.py tests/test_repositories.py \
             tests/test_schemas.py tests/test_segment01_security.py \
             tests/test_segment02_database.py tests/test_segment03_api_business_logic.py \
             tests/test_segment04_student_engine.py tests/test_segment05_ml_pipeline.py \

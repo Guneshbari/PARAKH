@@ -1,4 +1,5 @@
 """Models package exposing all SQLAlchemy domain entities and enums."""
+from app.models.affordability import AffordabilityAssessment
 from app.models.applicant import ApplicantProfile, ApplicantSegment
 from app.models.application import Application, ApplicationStatus
 from app.models.assessment import CreditAssessment, RiskLevel
@@ -11,8 +12,32 @@ from app.models.document_request import (
     DocumentRequestStatus,
     DocumentType,
 )
+from app.models.fairness import WorkerFairnessEvaluation
 from app.models.financial_signal import FinancialSignal, SignalSource
+from app.models.income import (
+    IncomeEvent,
+    IncomeEventStatus,
+    IncomeEventType,
+    IncomeRecurrenceClassification,
+    IncomeSource,
+    IncomeSourceCategory,
+    IncomeSourceStatus,
+)
 from app.models.model_version import ModelVersion
+from app.models.monitoring import (
+    FinancialWarning,
+    FinancialWarningEvent,
+    MonitoringEvaluationRun,
+    WarningNotification,
+)
+from app.models.repayment import (
+    FeasibilityStatus,
+    FeeTreatment,
+    OptimizationOutcomeStatus,
+    RepaymentFrequency,
+    RepaymentOptimizationRun,
+    RepaymentPlanCandidate,
+)
 from app.models.operational_alert import (
     OperationalAlert,
     OperationalAlertSeverity,
@@ -20,6 +45,14 @@ from app.models.operational_alert import (
     OperationalAlertType,
 )
 from app.models.review import ReviewOutcome, ReviewOutcomeType
+from app.models.simulation import (
+    DataSufficiencyTier,
+    IncomeSimulationRun,
+    ProjectionGranularity,
+    ScenarioConfidenceLabel,
+    SimulationHorizon,
+    SimulationStatus,
+)
 from app.models.student import (
     EvidenceProvenance,
     ExpenseCategory,
@@ -39,6 +72,7 @@ __all__ = [
     "Base",
     "TimestampMixin",
     "UUIDPrimaryKeyMixin",
+    "AffordabilityAssessment",
     "User",
     "UserRole",
     "ApplicantProfile",
@@ -65,6 +99,13 @@ __all__ = [
     "SubmittedDocument",
     "FinancialSignal",
     "SignalSource",
+    "IncomeSource",
+    "IncomeEvent",
+    "IncomeSourceCategory",
+    "IncomeSourceStatus",
+    "IncomeEventType",
+    "IncomeEventStatus",
+    "IncomeRecurrenceClassification",
     "ModelVersion",
     "OperationalAlert",
     "OperationalAlertType",
@@ -74,5 +115,11 @@ __all__ = [
     "RiskLevel",
     "ReviewOutcome",
     "ReviewOutcomeType",
+    "IncomeSimulationRun",
+    "SimulationStatus",
+    "SimulationHorizon",
+    "ProjectionGranularity",
+    "DataSufficiencyTier",
+    "ScenarioConfidenceLabel",
     "AuditLog",
 ]

@@ -870,3 +870,56 @@ Hardened `backend/app/core/config.py` (normalizing `postgres://` and `postgresql
 - [CREDORA_POST_DEPLOYMENT_VERIFICATION_README.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/CREDORA_POST_DEPLOYMENT_VERIFICATION_README.md)
 
 Audited all remaining non-`VERIFIED_RESOLVED` findings and non-`VERIFIED` `VERIFY-*` items. Hardened `SEC-03` (`_sanitize_content_disposition_filename` with path-traversal, CRLF, quote, empty-name, and RFC 5987 UTF-8 handling) and `ML-08` (`Settings.ML_MODEL_PATH` + `AuditAction.MODEL_SHAP_COMPUTED`), and added regression + live PostgreSQL 16 tests in `backend/tests/test_segment14c_closure_remediation.py` (`SEC-01`, `SEC-03`, `ST-07`, `BE-05`, `ML-08`). Promoted `SEC-03`, `ST-07`, `BE-05`, `FE-05`, `FE-07`, `ML-08`, and `OPS-02` to `VERIFIED_RESOLVED` (`35/46` resolved; `14/19` `VERIFY-*` verified). `ML-05` (`OPEN`, governance) and `OPS-03`/`VERIFY-S09-02` (production backend not yet deployed) remain preserved.
+
+---
+
+## 41. Priority 1 Audit Addendum — FlexiCredit Evolution Foundation
+
+**Starting Commit:** `aa9a1c0`  
+**Programme Index:** [docs/implementation-priorities/README.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/README.md)  
+**Priority 1 Report:** [COMPLETED_PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md)
+
+Completed the full repository audit and integration blueprint for the **FlexiCredit Evolution (Priorities 2–8)** programme without modifying Student policy (`credora-student-deterministic v1.2.0`), frozen ML artifacts (`models/artifacts/*`), database migrations (head `b2c3d4e5f6a7`), or public API contracts. Recorded baseline verification (`196 passed, 14 skipped` in CI offline backend subset; `286 passed, 1 failed` in local Py3.9 ML/data due to `ML-04` local `sklearn 1.6.1` vs `1.9.1`; frontend `eslint 0E/0W`, `tsc --noEmit` 0 errors, `next build` 20/20 routes; all 6 frozen ML artifact SHA256 hashes verified unchanged). All historical remediation findings (`ML-05`, `OPS-03`, `VERIFY-S09-02`, etc.) remain preserved.
+
+---
+
+## 42. Priority 2 Addendum — Multi-Source Income Aggregation Engine
+
+**Starting Commit:** `952de72`  
+**Specification:** [PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md)  
+**Completion Report:** [COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md)
+
+Implemented normalized `IncomeSource` and `IncomeEvent` models (Alembic head `c3d4e5f6a7b8`), deterministic `backend/app/flexicredit/` aggregation/idempotency/classification modules, `/api/v1/income/*` endpoints, synthetic multi-source worker profiles (`src/data/synthetic/income_profiles.py`), and the `/user/income` frontend workflow. Verified `27 passed, 1 skipped` in Priority 2 + model/migration tests, frontend `eslint 0E/0W` + `tsc` + `next build` (21/21 routes), and all 6 frozen ML artifact hashes unchanged.
+
+---
+
+## 43. Priority 3 Addendum — Income Scenario Simulation Engine
+
+**Starting Commit:** `7ada237`  
+**Specification:** [PRIORITY_03_INCOME_SCENARIO_SIMULATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_03_INCOME_SCENARIO_SIMULATION.md)  
+**Completion Report:** [COMPLETED_PRIORITY_03_INCOME_SCENARIO_SIMULATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_03_INCOME_SCENARIO_SIMULATION.md)
+
+Implemented deterministic `OPTIMISTIC`, `EXPECTED`, `STRESS`, and `FIXED_MONTHLY_INCOME_BASELINE` income simulation (`backend/app/flexicredit/{scenario_assumptions,simulation}.py`), persisted `IncomeSimulationRun` (Alembic head `d4e5f6a7b8c9`), `/api/v1/income/simulations*` endpoints, `ScenarioComparisonPanel.tsx` on `/user/income`, and all 20 `SIM-BENCH-001`–`020` benchmarks (`10 passed, 1 skipped` locally). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.
+
+### 43.1 Priority 3 CI Remediation (`VERIFY-S02-04`)
+In `CREDORA Full-Stack CI` run `52924364015`, 6/7 jobs passed and `postgresql-16-integration` failed (`128 passed, 2 failed`) because `backend/tests/test_segment13_postgresql_verification.py:148` still asserted the pre-Priority-2 head `b2c3d4e5f6a7` after `alembic upgrade head` instead of `d4e5f6a7b8c9`. Remediated by resolving the single Alembic head dynamically (`expected_head == "d4e5f6a7b8c9"`), expanding post-upgrade table checks to include `income_sources`, `income_events`, and `income_simulation_runs`, and adding offline lineage regression test `test_alembic_single_head_and_lineage_chain_through_priority3`.
+
+---
+
+## 44. Priority 4 Addendum — Dedicated Affordability Assessment Engine
+
+**Starting Commit:** `6f7320a`  
+**Specification:** [PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md)  
+**Completion Report:** [COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md)
+
+Implemented `credora-affordability-v1.0.0` (`backend/app/flexicredit/affordability/`), `AffordabilityAssessment` persistence (Alembic head `e5f6a7b8c9d0`), `/api/v1/affordability/*` endpoints, `AffordabilityAssessmentCard.tsx`, and `AFF-BENCH-001`–`024` (`15 passed, 1 skipped` locally). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.
+
+---
+
+## 45. Priority 5 Addendum — Fixed-vs-Variable Comparison Dashboard & Explainable Report
+
+**Starting Commit:** `de60de8`  
+**Specification:** [PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md)  
+**Completion Report:** [COMPLETED_PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_05_FIXED_VARIABLE_INCOME_COMPARISON_AND_EXPLAINABLE_REPORT.md)
+
+Implemented deterministic `flexicredit-report/v1.0.0` comparison & pure-Python PDF 1.4 report generation (`backend/app/flexicredit/{reporting,report_pdf}.py`), `/api/v1/flexicredit/*` endpoints, `FlexiCreditComparisonDashboard.tsx` (5 charts + HTML modal + PDF download), and `/admin/flexicredit` Reviewer synthetic demo workspace (`REP-BENCH-001`–`020` `22 passed`). No database migration required (`e5f6a7b8c9d0` preserved). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.

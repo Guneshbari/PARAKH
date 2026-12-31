@@ -747,3 +747,846 @@ export interface BackendStudentDossierResponse {
   liquidity_records: BackendStudentLiquidityRecordResponse[];
   financial_summary: BackendStudentFinancialSummary;
 }
+
+// --- FlexiCredit Multi-Source Income Aggregation (Priority 2) ---
+
+export type BackendIncomeSourceCategory =
+  | 'DELIVERY_PLATFORM'
+  | 'RIDE_HAILING'
+  | 'FREELANCE'
+  | 'DAILY_WAGE'
+  | 'PART_TIME_EMPLOYMENT'
+  | 'OTHER_PLATFORM'
+  | 'OTHER';
+
+export type BackendIncomeSourceStatus = 'ACTIVE' | 'INACTIVE';
+
+export type BackendIncomeEventType =
+  | 'PAYOUT'
+  | 'BONUS'
+  | 'INCENTIVE'
+  | 'ADJUSTMENT'
+  | 'REVERSAL'
+  | 'REFUND';
+
+export type BackendIncomeEventStatus =
+  | 'PENDING'
+  | 'SETTLED'
+  | 'DELAYED'
+  | 'FAILED'
+  | 'REVERSED'
+  | 'REFUNDED';
+
+export interface BackendIncomeSourceCreate {
+  application_id?: string | null;
+  display_name: string;
+  source_identifier: string;
+  category: BackendIncomeSourceCategory;
+  currency?: string;
+  provenance?: BackendEvidenceProvenance;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+}
+
+export interface BackendIncomeSourceUpdate {
+  display_name?: string;
+  status?: BackendIncomeSourceStatus;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+}
+
+export interface BackendIncomeSourceResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  display_name: string;
+  source_identifier: string;
+  category: BackendIncomeSourceCategory;
+  currency: string;
+  status: BackendIncomeSourceStatus;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+  observation_metadata?: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendIncomeEventCreate {
+  external_event_id?: string | null;
+  sequence_discriminator?: string | null;
+  event_type?: BackendIncomeEventType;
+  status?: BackendIncomeEventStatus;
+  gross_amount: string | number;
+  currency?: string;
+  occurred_at: string;
+  settled_at?: string | null;
+  earning_period_start?: string | null;
+  earning_period_end?: string | null;
+  provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendIncomeEventResponse {
+  id: string;
+  income_source_id: string;
+  applicant_profile_id: string;
+  external_event_id?: string | null;
+  idempotency_key: string;
+  event_type: BackendIncomeEventType;
+  status: BackendIncomeEventStatus;
+  gross_amount: string;
+  currency: string;
+  normalized_amount?: string | null;
+  normalized_currency?: string | null;
+  occurred_at_utc: string;
+  settled_at_utc?: string | null;
+  original_timezone_offset?: string | null;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  data_quality_flags?: string[] | null;
+  created_at: string;
+}
+
+export interface BackendIncomeEventIngestResult {
+  event: BackendIncomeEventResponse;
+  is_duplicate: boolean;
+  idempotency_key: string;
+}
+
+export interface BackendIncomeSourceBreakdownItem {
+  source_id: string;
+  display_name: string;
+  category: BackendIncomeSourceCategory;
+  status: BackendIncomeSourceStatus;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  settled_gross: string;
+  reversals_and_refunds: string;
+  net_settled: string;
+  pending_amount: string;
+  delayed_amount: string;
+  event_count: number;
+  contribution_percentage: string;
+  recurrence_classification: string;
+}
+
+export interface BackendIncomeCurrencySummary {
+  currency: string;
+  income_basis: string;
+  total_settled_gross: string;
+  total_reversals_and_refunds: string;
+  net_settled_income: string;
+  pending_payout_amount: string;
+  delayed_payout_amount: string;
+  failed_payout_amount: string;
+  income_event_count: number;
+  data_completeness_score: string;
+  largest_source_contribution_pct: string;
+  source_concentration_hhi: string;
+  meaningful_source_count: number;
+  single_source_dependency_flag: boolean;
+  weekly_totals: Array<{
+    week_start: string;
+    settled_gross: string;
+    reversals_and_refunds: string;
+    net_settled: string;
+    pending_amount: string;
+    delayed_amount: string;
+  }>;
+  monthly_totals: Array<{
+    month: string;
+    settled_gross: string;
+    reversals_and_refunds: string;
+    net_settled: string;
+    pending_amount: string;
+    delayed_amount: string;
+  }>;
+  source_breakdown: BackendIncomeSourceBreakdownItem[];
+  data_quality_warnings: Array<{
+    code: string;
+    source_id?: string;
+    event_id?: string;
+    message: string;
+  }>;
+}
+
+export interface BackendIncomeSummaryResponse {
+  contract_version: string;
+  observation_window_start: string;
+  observation_window_end: string;
+  observation_days: number;
+  business_timezone: string;
+  primary_currency: string;
+  currencies_present: string[];
+  currency_limitation?: string | null;
+  distinct_active_source_count: number;
+  total_source_count: number;
+  verified_source_count: number;
+  recurrence_classification: string;
+  recurrence_confidence?: string | null;
+  recurrence_rationale: string;
+  recurrence_evidence_basis: Record<string, unknown>;
+  primary_summary: BackendIncomeCurrencySummary;
+  currency_summaries: Record<string, BackendIncomeCurrencySummary>;
+}
+
+// --- FlexiCredit Income Scenario Simulation (Priority 3) ---
+
+export type BackendSimulationHorizon = '1_MONTH' | '3_MONTHS' | '6_MONTHS';
+export type BackendProjectionGranularity = 'WEEKLY' | 'MONTHLY';
+
+export interface BackendSimulationRequest {
+  application_id?: string | null;
+  horizon?: BackendSimulationHorizon;
+  granularity?: BackendProjectionGranularity;
+  seed?: number;
+  fixed_baseline_monthly_override?: string | number | null;
+}
+
+export interface BackendScenarioPeriod {
+  period_index: number;
+  period_label: string;
+  projected_earned: string;
+  projected_cash_receipts: string;
+  cumulative_earned: string;
+  cumulative_cash_receipts: string;
+  is_gap_period?: boolean;
+}
+
+export interface BackendScenarioDetail {
+  scenario_type: 'OPTIMISTIC' | 'EXPECTED' | 'STRESS';
+  assumption_profile_id: string;
+  assumption_version: string;
+  seasonal_evidence_basis: string;
+  total_projected_earned: string;
+  total_projected_cash_receipts: string;
+  earned_but_delayed_beyond_horizon: string;
+  average_monthly_projected_earned: string;
+  payout_delay_days: number;
+  income_gaps: Array<{ week_index: number; gap_start: string; gap_end: string; duration_days: number; reason: string }>;
+  periods: BackendScenarioPeriod[];
+  weekly_periods: BackendScenarioPeriod[];
+  monthly_periods: BackendScenarioPeriod[];
+  source_projections: Array<{
+    source_id: string;
+    display_name: string;
+    baseline_weekly: string;
+    projected_earned: string;
+    projected_cash_receipts: string;
+  }>;
+  explanation: string;
+}
+
+export interface BackendSimulationRunResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  status: 'COMPLETED' | 'FAILED';
+  horizon: BackendSimulationHorizon;
+  granularity: BackendProjectionGranularity;
+  seed: number;
+  random_algorithm: string;
+  engine_version: string;
+  assumption_version: string;
+  currency: string;
+  business_timezone: string;
+  observation_window_start: string;
+  observation_window_end: string;
+  data_sufficiency: 'INSUFFICIENT_DATA' | 'LIMITED_DATA' | 'ADEQUATE_DATA' | 'STRONG_DATA';
+  confidence_label: 'LOW' | 'MODERATE' | 'HIGH';
+  fixed_baseline_monthly?: string | null;
+  optimistic_total_earned?: string | null;
+  expected_total_earned?: string | null;
+  stress_total_earned?: string | null;
+  result_payload?: {
+    fixed_monthly_income_baseline: {
+      label: string;
+      method: string;
+      monthly_amount: string;
+      horizon_total: string;
+      comparisons_vs_scenarios: Record<
+        string,
+        {
+          scenario_total_earned: string;
+          fixed_baseline_total: string;
+          absolute_difference: string;
+          percentage_difference?: string | null;
+        }
+      >;
+    };
+    scenarios: Record<'OPTIMISTIC' | 'EXPECTED' | 'STRESS', BackendScenarioDetail>;
+    limitations: string[];
+  } | null;
+  limitations?: string[] | null;
+  created_at: string;
+}
+
+// --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+export interface BackendFlexiCreditComparisonResponse {
+  report_contract_version: string;
+  title: string;
+  generated_at_utc: string;
+  business_timezone: string;
+  applicant_reference: string;
+  applicant_segment: string;
+  is_synthetic_demo: boolean;
+  synthetic_label: string;
+  currency: string;
+  source_identifiers: {
+    simulation_run_id?: string | null;
+    simulation_created_at?: string | null;
+    simulation_engine_version?: string | null;
+    simulation_assumption_version?: string | null;
+    affordability_assessment_id?: string | null;
+    affordability_created_at?: string | null;
+    affordability_policy_version?: string | null;
+  };
+  income_profile_summary: {
+    recurrence_classification?: string | null;
+    recurrence_rationale?: string | null;
+    distinct_active_source_count?: number | null;
+    verified_source_count?: number | null;
+    pending_payout_amount?: string | null;
+    delayed_payout_amount?: string | null;
+    weekly_totals?: Array<{ week_start: string; net_settled: string; pending_amount: string }>;
+    monthly_totals?: Array<{ month: string; net_settled: string; pending_amount: string }>;
+    source_breakdown?: BackendIncomeSourceBreakdownItem[];
+  };
+  fixed_vs_variable_comparison: {
+    fixed_baseline_monthly?: string | null;
+    fixed_baseline_method?: string | null;
+    fixed_baseline_label?: string | null;
+    observed_variable_net_settled?: string | null;
+    observed_weekly_mean?: string | null;
+    observed_weekly_median?: string | null;
+    observed_weekly_cv?: string | null;
+    optimistic_monthly_income?: string | null;
+    expected_monthly_income?: string | null;
+    stress_monthly_income?: string | null;
+    expected_residual_income?: string | null;
+    stress_residual_income?: string | null;
+    essential_monthly_expenses?: string | null;
+    discretionary_monthly_expenses?: string | null;
+    existing_monthly_obligations?: string | null;
+    eligible_liquid_reserves?: string | null;
+    required_minimum_liquidity_reserve?: string | null;
+    max_sustainable_emi_expected?: string | null;
+    max_sustainable_emi_stress?: string | null;
+    proposed_emi?: string | null;
+    affordability_classification?: string | null;
+  };
+  scenarios: Record<string, BackendScenarioDetail | null>;
+  affordability?: BackendAffordabilityAssessmentResponse | null;
+  explainability: {
+    classification?: string | null;
+    classification_explanation?: string | null;
+    positive_drivers: string[];
+    negative_drivers: string[];
+    evidence_sufficient?: boolean | null;
+    data_sufficiency?: string | null;
+    confidence_label?: string | null;
+  };
+  methodology_summary: string;
+  limitations: string[];
+}
+
+export interface BackendFlexiCreditDemoProfileSummary {
+  applicant_profile_id: string;
+  email: string;
+  applicant_segment: string;
+  gig_work_type?: string | null;
+  source_count: number;
+  latest_simulation_id?: string | null;
+  latest_affordability_id?: string | null;
+  is_synthetic_demo: boolean;
+}
+
+export interface BackendFlexiCreditReviewerRunRequest {
+  proposed_emi: string | number;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+  horizon?: string;
+  granularity?: string;
+  seed?: number;
+}
+
+export interface BackendFlexiCreditReviewerRunResponse {
+  was_newly_generated: boolean;
+  simulation_run_id: string;
+  affordability_assessment_id: string;
+  comparison: BackendFlexiCreditComparisonResponse;
+}
+
+// --- FlexiCredit Dedicated Affordability Engine (Priority 4) ---
+
+export type BackendAffordabilityClassification =
+  | 'AFFORDABLE_ALL_SCENARIOS'
+  | 'EXPECTED_AFFORDABLE_STRESS_VULNERABLE'
+  | 'UNAFFORDABLE_EXPECTED'
+  | 'INSUFFICIENT_EVIDENCE';
+
+export interface BackendAffordabilityAssessmentRequest {
+  application_id?: string | null;
+  simulation_run_id?: string | null;
+  proposed_emi: string | number;
+  currency?: string;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+}
+
+export interface BackendAffordabilityScenarioResult {
+  scenario: 'OPTIMISTIC' | 'EXPECTED' | 'STRESS';
+  monthly_income: string;
+  essential_monthly_expenses: string;
+  discretionary_monthly_expenses: string;
+  existing_monthly_obligations: string;
+  reserve_replenishment_deduction: string;
+  residual_after_essential_and_debt: string;
+  effective_residual_income: string;
+  max_sustainable_emi: string;
+  proposed_emi: string;
+  total_debt_to_income_ratio?: string | null;
+  is_affordable: boolean;
+  breach_reasons: string[];
+}
+
+export interface BackendAffordabilityAssessmentResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  simulation_run_id?: string | null;
+  applicant_segment: BackendApplicantSegment;
+  classification: BackendAffordabilityClassification;
+  evidence_sufficient: boolean;
+  policy_version: string;
+  currency: string;
+  proposed_emi: string;
+  max_sustainable_emi_expected?: string | null;
+  max_sustainable_emi_stress?: string | null;
+  required_minimum_liquidity_reserve?: string | null;
+  eligible_liquid_reserves?: string | null;
+  scenario_breakdown?: Record<string, BackendAffordabilityScenarioResult> | null;
+  explanation: string;
+  limitations?: string[] | null;
+  created_at: string;
+}
+
+// --- FlexiCredit Comparison Dashboard & Explainable Reports (Priority 5) ---
+
+export interface BackendFlexiCreditComparisonResponse {
+  report_contract_version: string;
+  title: string;
+  generated_at_utc: string;
+  business_timezone: string;
+  applicant_reference: string;
+  applicant_segment: string;
+  is_synthetic_demo: boolean;
+  synthetic_label: string;
+  currency: string;
+  source_identifiers: {
+    simulation_run_id?: string | null;
+    simulation_created_at?: string | null;
+    simulation_engine_version?: string | null;
+    simulation_assumption_version?: string | null;
+    affordability_assessment_id?: string | null;
+    affordability_created_at?: string | null;
+    affordability_policy_version?: string | null;
+  };
+  income_profile_summary: {
+    recurrence_classification?: string | null;
+    recurrence_rationale?: string | null;
+    distinct_active_source_count?: number | null;
+    verified_source_count?: number | null;
+    pending_payout_amount?: string | null;
+    delayed_payout_amount?: string | null;
+    weekly_totals?: Array<{ week_start: string; net_settled: string; pending_amount: string }>;
+    monthly_totals?: Array<{ month: string; net_settled: string; pending_amount: string }>;
+    source_breakdown?: BackendIncomeSourceBreakdownItem[];
+  };
+  fixed_vs_variable_comparison: {
+    fixed_baseline_monthly?: string | null;
+    fixed_baseline_method?: string | null;
+    fixed_baseline_label?: string | null;
+    observed_variable_net_settled?: string | null;
+    observed_weekly_mean?: string | null;
+    observed_weekly_median?: string | null;
+    observed_weekly_cv?: string | null;
+    optimistic_monthly_income?: string | null;
+    expected_monthly_income?: string | null;
+    stress_monthly_income?: string | null;
+    expected_residual_income?: string | null;
+    stress_residual_income?: string | null;
+    essential_monthly_expenses?: string | null;
+    discretionary_monthly_expenses?: string | null;
+    existing_monthly_obligations?: string | null;
+    eligible_liquid_reserves?: string | null;
+    required_minimum_liquidity_reserve?: string | null;
+    max_sustainable_emi_expected?: string | null;
+    max_sustainable_emi_stress?: string | null;
+    proposed_emi?: string | null;
+    affordability_classification?: string | null;
+  };
+  scenarios: Record<string, BackendScenarioDetail | null>;
+  affordability?: BackendAffordabilityAssessmentResponse | null;
+  explainability: {
+    classification?: string | null;
+    classification_explanation?: string | null;
+    positive_drivers: string[];
+    negative_drivers: string[];
+    evidence_sufficient?: boolean | null;
+    data_sufficiency?: string | null;
+    confidence_label?: string | null;
+  };
+  methodology_summary: string;
+  limitations: string[];
+}
+
+export interface BackendFlexiCreditDemoProfileSummary {
+  applicant_profile_id: string;
+  email: string;
+  applicant_segment: string;
+  gig_work_type?: string | null;
+  source_count: number;
+  latest_simulation_id?: string | null;
+  latest_affordability_id?: string | null;
+  is_synthetic_demo: boolean;
+}
+
+export interface BackendFlexiCreditReviewerRunRequest {
+  proposed_emi: string | number;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+  horizon?: string;
+  granularity?: string;
+  seed?: number;
+}
+
+export interface BackendFlexiCreditReviewerRunResponse {
+  was_newly_generated: boolean;
+  simulation_run_id: string;
+  affordability_assessment_id: string;
+  comparison: BackendFlexiCreditComparisonResponse;
+}
+
+// --- FlexiCredit Adaptive Repayment Optimization (Priority 6) ---
+
+export type BackendRepaymentFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
+export type BackendFeeTreatment = 'UPFRONT' | 'FINANCED';
+export type BackendFeasibilityStatus = 'FEASIBLE' | 'INFEASIBLE' | 'INSUFFICIENT_EVIDENCE';
+export type BackendOptimizationOutcomeStatus =
+  | 'FEASIBLE_PLANS_FOUND'
+  | 'NO_FEASIBLE_PLAN'
+  | 'INSUFFICIENT_EVIDENCE';
+
+export interface BackendRepaymentOptimizationRequest {
+  applicant_profile_id?: string | null;
+  affordability_assessment_id?: string | null;
+  simulation_run_id?: string | null;
+  currency?: string;
+  principals: Array<string | number>;
+  annual_interest_rates_pct: Array<string | number>;
+  flat_fee?: string | number;
+  percentage_fee_pct?: string | number;
+  fee_treatments?: BackendFeeTreatment[];
+  tenures_months: number[];
+  frequencies: BackendRepaymentFrequency[];
+  start_dates: string[];
+  preferred_tenure_months?: number | null;
+  preferred_frequency?: BackendRepaymentFrequency | null;
+  preferred_start_date?: string | null;
+  max_acceptable_total_repayment?: string | number | null;
+  max_acceptable_total_interest?: string | number | null;
+  preferred_max_installment?: string | number | null;
+}
+
+export interface BackendRepaymentConstraintCheck {
+  code: string;
+  name: string;
+  passed: boolean;
+  is_missing_evidence: boolean;
+  actual_value?: string | null;
+  threshold_value?: string | null;
+  unit: string;
+  message: string;
+}
+
+export interface BackendRepaymentPlanSummary {
+  id: string;
+  optimization_run_id: string;
+  candidate_id: string;
+  feasibility_status: BackendFeasibilityStatus;
+  rank_position?: number | null;
+  ranking_score?: string | null;
+  is_user_preferred: boolean;
+  principal: string;
+  annual_interest_rate_pct: string;
+  effective_annual_rate_pct: string;
+  flat_fee: string;
+  percentage_fee_pct: string;
+  fee_treatment: BackendFeeTreatment;
+  total_fees: string;
+  tenure_months: number;
+  tenure_periods: number;
+  repayment_frequency: BackendRepaymentFrequency;
+  start_date: string;
+  periodic_installment: string;
+  monthly_equivalent_installment: string;
+  total_interest: string;
+  total_repayment: string;
+  expected_installment_to_income?: string | null;
+  stress_installment_to_income?: string | null;
+  expected_total_dti?: string | null;
+  stress_total_dti?: string | null;
+  expected_headroom?: string | null;
+  stress_headroom?: string | null;
+  liquidity_reserve_headroom?: string | null;
+  constraints_snapshot: BackendRepaymentConstraintCheck[];
+  ranking_breakdown?: Record<string, string> | null;
+  explanation: string;
+}
+
+export interface BackendRepaymentScheduleEntry {
+  installment_number: number;
+  repayment_date: string;
+  opening_principal: string;
+  accrued_interest: string;
+  fees_due: string;
+  installment_amount: string;
+  principal_repaid: string;
+  interest_paid: string;
+  closing_principal: string;
+}
+
+export interface BackendRepaymentPlanDetail extends BackendRepaymentPlanSummary {
+  schedule_entries: BackendRepaymentScheduleEntry[];
+}
+
+export interface BackendRepaymentOptimizationResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  affordability_assessment_id: string;
+  simulation_run_id?: string | null;
+  applicant_segment: string;
+  outcome_status: BackendOptimizationOutcomeStatus;
+  policy_version: string;
+  ranking_policy_version: string;
+  currency: string;
+  total_candidates: number;
+  feasible_count: number;
+  infeasible_count: number;
+  insufficient_evidence_count: number;
+  search_space_snapshot: Record<string, unknown>;
+  policy_snapshot: Record<string, unknown>;
+  summary: string;
+  created_at: string;
+  plans: BackendRepaymentPlanSummary[];
+}
+
+// --- FlexiCredit Early-Warning & Financial Stress Monitoring (Priority 7) ---
+
+export type BackendSignalCode =
+  | 'PAYOUT_DECLINE'
+  | 'INCOME_GAP'
+  | 'REDUCED_WORK_ACTIVITY'
+  | 'ESSENTIAL_EXPENSE_INCREASE'
+  | 'OBLIGATION_INCREASE'
+  | 'LIQUIDITY_BUFFER_DECLINE'
+  | 'REPEATED_SCENARIO_SHORTFALL';
+
+export type BackendWarningSeverity = 'INFO' | 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+export type BackendWarningStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SUPERSEDED' | 'EXPIRED';
+
+export interface BackendMonitoringEvaluationResponse {
+  id: string;
+  applicant_profile_id: string;
+  applicant_segment: string;
+  monitoring_policy_version: string;
+  severity_policy_version: string;
+  deduplication_policy_version: string;
+  currency: string;
+  as_of_date: string;
+  execution_status: string;
+  triggered_count: number;
+  normal_count: number;
+  insufficient_evidence_count: number;
+  signals_snapshot: Array<{
+    signal_code: BackendSignalCode;
+    status: 'TRIGGERED' | 'NORMAL' | 'INSUFFICIENT_EVIDENCE';
+    severity: BackendWarningSeverity;
+    observed_value?: string | null;
+    baseline_value?: string | null;
+    threshold_value?: string | null;
+    percentage_change?: string | null;
+    unit: string;
+    window_start: string;
+    window_end: string;
+    source_context: string;
+    source_identifiers: string[];
+    evidence_fresh: boolean;
+    explanation: string;
+  }>;
+  summary: string;
+  created_at: string;
+}
+
+export interface BackendFinancialWarningResponse {
+  id: string;
+  applicant_profile_id: string;
+  latest_evaluation_id?: string | null;
+  applicant_segment: string;
+  signal_code: BackendSignalCode;
+  severity: BackendWarningSeverity;
+  status: BackendWarningStatus;
+  deduplication_key: string;
+  source_context: string;
+  observed_value?: string | null;
+  baseline_value?: string | null;
+  threshold_value?: string | null;
+  percentage_change?: string | null;
+  unit: string;
+  window_start: string;
+  window_end: string;
+  evidence_fresh: boolean;
+  monitoring_policy_version: string;
+  source_identifiers: string[];
+  explanation: string;
+  acknowledged_at?: string | null;
+  resolved_at?: string | null;
+  resolution_note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendFinancialWarningEventResponse {
+  id: string;
+  warning_id: string;
+  event_type: string;
+  previous_severity?: BackendWarningSeverity | null;
+  new_severity: BackendWarningSeverity;
+  previous_status?: BackendWarningStatus | null;
+  new_status: BackendWarningStatus;
+  evidence_fingerprint: string;
+  note: string;
+  created_at: string;
+}
+
+export interface BackendMonitoringSummaryResponse {
+  applicant_profile_id: string;
+  applicant_segment: string;
+  last_evaluated_at?: string | null;
+  is_monitoring_fresh: boolean;
+  active_warning_count: number;
+  acknowledged_warning_count: number;
+  resolved_warning_count: number;
+  unread_notification_count: number;
+  highest_active_severity?: BackendWarningSeverity | null;
+  insufficient_evidence_signals: number;
+  informational_disclaimer: string;
+}
+
+// --- FlexiCredit Multilingual Explanations & Worker Fairness (Priority 8) ---
+
+export type BackendSupportedLocale = 'en' | 'hi';
+
+export type BackendExplanationDomain =
+  | 'STUDENT_ASSESSMENT'
+  | 'GIG_WORKER_ASSESSMENT'
+  | 'INCOME_AGGREGATION'
+  | 'SCENARIO_SIMULATION'
+  | 'AFFORDABILITY'
+  | 'REPAYMENT_OPTIMIZATION'
+  | 'FINANCIAL_MONITORING';
+
+export interface BackendLocalizedExplanationResponse {
+  explanation_code: string;
+  domain: BackendExplanationDomain;
+  locale: string;
+  catalog_version: string;
+  contract_version: string;
+  terminology_version: string;
+  source_entity_type: string;
+  source_entity_id: string;
+  calculation_policy_version: string;
+  classification_code: string;
+  template_id: string;
+  parameters: Record<string, unknown>;
+  rendered_title: string;
+  rendered_summary: string;
+  rendered_details: string[];
+  limitations: string[];
+  fallback_used: boolean;
+  fallback_reason?: string | null;
+  generated_at: string;
+}
+
+export interface BackendFairnessMetricRate {
+  numerator: number;
+  denominator: number;
+  rate?: number | null;
+  ci_lower?: number | null;
+  ci_upper?: number | null;
+  is_small_sample: boolean;
+  unit: string;
+}
+
+export interface BackendFairnessCohortRow {
+  worker_category: string;
+  sample_count: number;
+  eligible_count: number;
+  insufficient_evidence_count: number;
+  is_small_sample: boolean;
+  small_sample_note?: string | null;
+  provenance_breakdown: string[];
+  policy_versions_observed: string[];
+  metrics: {
+    insufficient_evidence_rate: BackendFairnessMetricRate;
+    evidence_freshness_rate: BackendFairnessMetricRate;
+    simulation_coverage_rate: BackendFairnessMetricRate;
+    repayment_coverage_rate: BackendFairnessMetricRate;
+    stress_affordable_rate_among_eligible: BackendFairnessMetricRate;
+    stress_vulnerable_rate_among_eligible: BackendFairnessMetricRate;
+    unaffordable_expected_rate_among_eligible: BackendFairnessMetricRate;
+    no_feasible_plan_rate: BackendFairnessMetricRate;
+    max_sustainable_emi_stress_ci: {
+      sample_count: number;
+      mean?: number | null;
+      ci_lower?: number | null;
+      ci_upper?: number | null;
+      is_small_sample: boolean;
+    };
+    stress_headroom_ci: {
+      sample_count: number;
+      mean?: number | null;
+      ci_lower?: number | null;
+      ci_upper?: number | null;
+      is_small_sample: boolean;
+    };
+    mean_repayment_feasible_rate?: number | null;
+  };
+}
+
+export interface BackendFairnessEvaluationResponse {
+  id: string;
+  dataset_origin: 'REAL_PRODUCTION' | 'SYNTHETIC_BENCHMARK';
+  fairness_evaluation_version: string;
+  cohort_definition_version: string;
+  metric_contract_version: string;
+  min_sample_size: number;
+  total_samples: number;
+  cohorts_payload: BackendFairnessCohortRow[];
+  limitations: string[];
+  governance_disclaimer: string;
+  created_at: string;
+}

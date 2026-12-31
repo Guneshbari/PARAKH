@@ -8,8 +8,12 @@ from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 
 if TYPE_CHECKING:
+    from app.models.affordability import AffordabilityAssessment
     from app.models.application import Application
     from app.models.consent import Consent
+    from app.models.income import IncomeSource
+    from app.models.repayment import RepaymentOptimizationRun
+    from app.models.simulation import IncomeSimulationRun
     from app.models.student import StudentProfile
     from app.models.user import User
 
@@ -79,5 +83,25 @@ class ApplicantProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "StudentProfile",
         back_populates="applicant_profile",
         uselist=False,
+        cascade="all, delete-orphan",
+    )
+    income_sources: Mapped[List["IncomeSource"]] = relationship(
+        "IncomeSource",
+        back_populates="applicant_profile",
+        cascade="all, delete-orphan",
+    )
+    simulation_runs: Mapped[List["IncomeSimulationRun"]] = relationship(
+        "IncomeSimulationRun",
+        back_populates="applicant_profile",
+        cascade="all, delete-orphan",
+    )
+    affordability_assessments: Mapped[List["AffordabilityAssessment"]] = relationship(
+        "AffordabilityAssessment",
+        back_populates="applicant_profile",
+        cascade="all, delete-orphan",
+    )
+    repayment_optimization_runs: Mapped[List["RepaymentOptimizationRun"]] = relationship(
+        "RepaymentOptimizationRun",
+        back_populates="applicant_profile",
         cascade="all, delete-orphan",
     )

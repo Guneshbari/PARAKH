@@ -67,7 +67,7 @@ def test_alembic_has_single_head_after_merge():
     cfg = Config(str(backend_dir / "alembic.ini"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["b2c3d4e5f6a7"], f"Expected single head b2c3d4e5f6a7, got {heads}"
+    assert heads == ["b8c9d0e1f2a3"], f"Expected single head b8c9d0e1f2a3, got {heads}"
 
 
 def test_alembic_offline_sql_includes_all_tables_and_consent_check():

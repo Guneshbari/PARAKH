@@ -13,15 +13,25 @@ from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
+from app.services.affordability import AffordabilityService
 from app.services.applicant import ApplicantService
 from app.services.application import ApplicationService
 from app.services.assessment import AssessmentService
 from app.services.audit import AuditService
 from app.services.consent import ConsentService
 from app.services.document_request import DocumentRequestService
+from app.services.explanations_fairness import (
+    MultilingualExplanationService,
+    WorkerFairnessService,
+)
 from app.services.financial_signal import FinancialSignalService
+from app.services.flexicredit_report import FlexiCreditReportService
+from app.services.income_aggregation import IncomeAggregationService
+from app.services.simulation import IncomeSimulationService
 from app.services.model_version import ModelVersionService
+from app.services.monitoring import MonitoringService
 from app.services.operational_alert import OperationalAlertService
+from app.services.repayment import RepaymentOptimizationService
 from app.services.review import ReviewService
 from app.services.storage import DocumentStorageService
 from app.services.user import UserService
@@ -43,10 +53,18 @@ __all__ = [
     "check_application_ownership",
     "get_assessment_engine",
     "get_user_service",
+    "get_affordability_service",
     "get_applicant_service",
     "get_application_service",
     "get_consent_service",
     "get_financial_signal_service",
+    "get_flexicredit_report_service",
+    "get_monitoring_service",
+    "get_multilingual_explanation_service",
+    "get_repayment_optimization_service",
+    "get_worker_fairness_service",
+    "get_income_aggregation_service",
+    "get_income_simulation_service",
     "get_assessment_service",
     "get_model_version_service",
     "get_review_service",
@@ -88,6 +106,67 @@ def get_financial_signal_service(
 ) -> FinancialSignalService:
     """Dependency providing a FinancialSignalService instance with consent verification capability."""
     return FinancialSignalService(db=db, consent_service=consent_service)
+
+
+def get_income_aggregation_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> IncomeAggregationService:
+    """Dependency providing an IncomeAggregationService instance with consent verification."""
+    return IncomeAggregationService(db=db, consent_service=consent_service)
+
+
+def get_income_simulation_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> IncomeSimulationService:
+    """Dependency providing an IncomeSimulationService instance with consent verification."""
+    return IncomeSimulationService(db=db, consent_service=consent_service)
+
+
+def get_affordability_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> AffordabilityService:
+    """Dependency providing an AffordabilityService instance with consent verification."""
+    return AffordabilityService(db=db, consent_service=consent_service)
+
+
+def get_flexicredit_report_service(
+    db: Session = Depends(get_db),
+) -> FlexiCreditReportService:
+    """Dependency providing a FlexiCreditReportService instance."""
+    return FlexiCreditReportService(db=db)
+
+
+def get_repayment_optimization_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> RepaymentOptimizationService:
+    """Dependency providing a RepaymentOptimizationService instance."""
+    return RepaymentOptimizationService(db=db, consent_service=consent_service)
+
+
+def get_monitoring_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> MonitoringService:
+    """Dependency providing a MonitoringService instance."""
+    return MonitoringService(db=db, consent_service=consent_service)
+
+
+def get_multilingual_explanation_service(
+    db: Session = Depends(get_db),
+) -> MultilingualExplanationService:
+    """Dependency providing a MultilingualExplanationService instance."""
+    return MultilingualExplanationService(db=db)
+
+
+def get_worker_fairness_service(
+    db: Session = Depends(get_db),
+) -> WorkerFairnessService:
+    """Dependency providing a WorkerFairnessService instance."""
+    return WorkerFairnessService(db=db)
 
 
 def get_assessment_service(
