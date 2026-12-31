@@ -12,6 +12,7 @@ from app.models.document_request import (
     DocumentRequestStatus,
     DocumentType,
 )
+from app.models.fairness import WorkerFairnessEvaluation
 from app.models.financial_signal import FinancialSignal, SignalSource
 from app.models.income import (
     IncomeEvent,

@@ -1495,3 +1495,98 @@ export interface BackendMonitoringSummaryResponse {
   insufficient_evidence_signals: number;
   informational_disclaimer: string;
 }
+
+// --- FlexiCredit Multilingual Explanations & Worker Fairness (Priority 8) ---
+
+export type BackendSupportedLocale = 'en' | 'hi';
+
+export type BackendExplanationDomain =
+  | 'STUDENT_ASSESSMENT'
+  | 'GIG_WORKER_ASSESSMENT'
+  | 'INCOME_AGGREGATION'
+  | 'SCENARIO_SIMULATION'
+  | 'AFFORDABILITY'
+  | 'REPAYMENT_OPTIMIZATION'
+  | 'FINANCIAL_MONITORING';
+
+export interface BackendLocalizedExplanationResponse {
+  explanation_code: string;
+  domain: BackendExplanationDomain;
+  locale: string;
+  catalog_version: string;
+  contract_version: string;
+  terminology_version: string;
+  source_entity_type: string;
+  source_entity_id: string;
+  calculation_policy_version: string;
+  classification_code: string;
+  template_id: string;
+  parameters: Record<string, unknown>;
+  rendered_title: string;
+  rendered_summary: string;
+  rendered_details: string[];
+  limitations: string[];
+  fallback_used: boolean;
+  fallback_reason?: string | null;
+  generated_at: string;
+}
+
+export interface BackendFairnessMetricRate {
+  numerator: number;
+  denominator: number;
+  rate?: number | null;
+  ci_lower?: number | null;
+  ci_upper?: number | null;
+  is_small_sample: boolean;
+  unit: string;
+}
+
+export interface BackendFairnessCohortRow {
+  worker_category: string;
+  sample_count: number;
+  eligible_count: number;
+  insufficient_evidence_count: number;
+  is_small_sample: boolean;
+  small_sample_note?: string | null;
+  provenance_breakdown: string[];
+  policy_versions_observed: string[];
+  metrics: {
+    insufficient_evidence_rate: BackendFairnessMetricRate;
+    evidence_freshness_rate: BackendFairnessMetricRate;
+    simulation_coverage_rate: BackendFairnessMetricRate;
+    repayment_coverage_rate: BackendFairnessMetricRate;
+    stress_affordable_rate_among_eligible: BackendFairnessMetricRate;
+    stress_vulnerable_rate_among_eligible: BackendFairnessMetricRate;
+    unaffordable_expected_rate_among_eligible: BackendFairnessMetricRate;
+    no_feasible_plan_rate: BackendFairnessMetricRate;
+    max_sustainable_emi_stress_ci: {
+      sample_count: number;
+      mean?: number | null;
+      ci_lower?: number | null;
+      ci_upper?: number | null;
+      is_small_sample: boolean;
+    };
+    stress_headroom_ci: {
+      sample_count: number;
+      mean?: number | null;
+      ci_lower?: number | null;
+      ci_upper?: number | null;
+      is_small_sample: boolean;
+    };
+    mean_repayment_feasible_rate?: number | null;
+  };
+}
+
+export interface BackendFairnessEvaluationResponse {
+  id: string;
+  dataset_origin: 'REAL_PRODUCTION' | 'SYNTHETIC_BENCHMARK';
+  fairness_evaluation_version: string;
+  cohort_definition_version: string;
+  metric_contract_version: string;
+  min_sample_size: number;
+  total_samples: number;
+  cohorts_payload: BackendFairnessCohortRow[];
+  limitations: string[];
+  governance_disclaimer: string;
+  created_at: string;
+}

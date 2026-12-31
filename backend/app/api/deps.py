@@ -20,6 +20,10 @@ from app.services.assessment import AssessmentService
 from app.services.audit import AuditService
 from app.services.consent import ConsentService
 from app.services.document_request import DocumentRequestService
+from app.services.explanations_fairness import (
+    MultilingualExplanationService,
+    WorkerFairnessService,
+)
 from app.services.financial_signal import FinancialSignalService
 from app.services.flexicredit_report import FlexiCreditReportService
 from app.services.income_aggregation import IncomeAggregationService
@@ -56,7 +60,9 @@ __all__ = [
     "get_financial_signal_service",
     "get_flexicredit_report_service",
     "get_monitoring_service",
+    "get_multilingual_explanation_service",
     "get_repayment_optimization_service",
+    "get_worker_fairness_service",
     "get_income_aggregation_service",
     "get_income_simulation_service",
     "get_assessment_service",
@@ -147,6 +153,20 @@ def get_monitoring_service(
 ) -> MonitoringService:
     """Dependency providing a MonitoringService instance."""
     return MonitoringService(db=db, consent_service=consent_service)
+
+
+def get_multilingual_explanation_service(
+    db: Session = Depends(get_db),
+) -> MultilingualExplanationService:
+    """Dependency providing a MultilingualExplanationService instance."""
+    return MultilingualExplanationService(db=db)
+
+
+def get_worker_fairness_service(
+    db: Session = Depends(get_db),
+) -> WorkerFairnessService:
+    """Dependency providing a WorkerFairnessService instance."""
+    return WorkerFairnessService(db=db)
 
 
 def get_assessment_service(

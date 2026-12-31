@@ -7,6 +7,7 @@ from app.api.v1.audit import router as audit_router
 from app.api.v1.auth import router as auth_router
 from app.api.v1.consents import router as consents_router
 from app.api.v1.document_requests import router as document_requests_router
+from app.api.v1.explanations_fairness import explanations_router, fairness_router
 from app.api.v1.financial_signals import router as signals_router
 from app.api.v1.flexicredit_reports import router as flexicredit_reports_router
 from app.api.v1.income import router as income_router
@@ -39,6 +40,8 @@ v1_router.include_router(affordability_router)
 v1_router.include_router(flexicredit_reports_router)
 v1_router.include_router(repayment_router)
 v1_router.include_router(monitoring_router)
+v1_router.include_router(explanations_router)
+v1_router.include_router(fairness_router)
 v1_router.include_router(assessments_router)
 v1_router.include_router(model_versions_router)
 v1_router.include_router(reviews_router)

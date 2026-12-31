@@ -16,6 +16,7 @@ import { Input } from '@/components/ui/input';
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
 import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
 import { FinancialMonitoringPanel } from '@/components/shared/FinancialMonitoringPanel';
+import { WorkerFairnessReportPanel } from '@/components/shared/WorkerFairnessReportPanel';
 
 export default function AdminFlexiCreditDemoPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -244,6 +245,8 @@ export default function AdminFlexiCreditDemoPage() {
           isReviewer={true}
         />
       )}
+
+      <WorkerFairnessReportPanel />
     </div>
   );
 }

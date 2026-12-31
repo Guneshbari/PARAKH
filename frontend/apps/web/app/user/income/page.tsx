@@ -28,6 +28,7 @@ import { AffordabilityAssessmentCard } from '@/components/shared/AffordabilityAs
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
 import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
 import { FinancialMonitoringPanel } from '@/components/shared/FinancialMonitoringPanel';
+import { LocalizedExplanationBanner } from '@/components/shared/LocalizedExplanationBanner';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -290,6 +291,10 @@ export default function UserIncomePage() {
         onEvaluate={handleEvaluateAffordability}
         isEvaluating={isEvaluatingAffordability}
       />
+
+      {affordability && (
+        <LocalizedExplanationBanner domain="AFFORDABILITY" sourceId={affordability.id} />
+      )}
 
       {comparison && (
         <FlexiCreditComparisonDashboard

@@ -1366,6 +1366,33 @@ export class ParakhApiClient {
       }
     );
   }
+
+  // --- FlexiCredit Multilingual Explanations & Worker Fairness (Priority 8) ---
+
+  async getLocalizedExplanation(
+    domain: import('./types').BackendExplanationDomain,
+    sourceId: string,
+    locale: import('./types').BackendSupportedLocale = 'en'
+  ): Promise<import('./types').BackendLocalizedExplanationResponse> {
+    return this.request(
+      `/api/v1/explanations/${encodeURIComponent(domain)}/${encodeURIComponent(sourceId)}?locale=${encodeURIComponent(locale)}`,
+      { method: 'GET' }
+    );
+  }
+
+  async createFairnessEvaluation(payload: {
+    dataset_origin: 'REAL_PRODUCTION' | 'SYNTHETIC_BENCHMARK';
+    min_sample_size?: number;
+  }): Promise<import('./types').BackendFairnessEvaluationResponse> {
+    return this.request('/api/v1/fairness/evaluations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listFairnessEvaluations(): Promise<import('./types').BackendFairnessEvaluationResponse[]> {
+    return this.request('/api/v1/fairness/evaluations', { method: 'GET' });
+  }
 }
 
 // Singleton instance & factory
