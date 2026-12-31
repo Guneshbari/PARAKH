@@ -334,7 +334,18 @@ export function RepaymentOptimizerPanel({
                         <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                         <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                         <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--popover)',
+                            borderColor: 'var(--border)',
+                            borderRadius: '8px',
+                            color: 'var(--popover-foreground)',
+                            fontSize: '12px',
+                          }}
+                          itemStyle={{ color: 'var(--popover-foreground)' }}
+                          labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                          cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                        />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
                         <Bar dataKey="monthlyInstallment" name="Monthly Equiv. Installment" fill="#2563eb" />
                         <Bar dataKey="totalInterest" name="Total Interest" fill="#f59e0b" />
@@ -352,7 +363,18 @@ export function RepaymentOptimizerPanel({
                         <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
                         <XAxis dataKey="name" tick={{ fontSize: 10 }} />
                         <YAxis tick={{ fontSize: 10 }} />
-                        <Tooltip />
+                        <Tooltip
+                          contentStyle={{
+                            backgroundColor: 'var(--popover)',
+                            borderColor: 'var(--border)',
+                            borderRadius: '8px',
+                            color: 'var(--popover-foreground)',
+                            fontSize: '12px',
+                          }}
+                          itemStyle={{ color: 'var(--popover-foreground)' }}
+                          labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                          cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                        />
                         <Legend wrapperStyle={{ fontSize: 11 }} />
                         <Bar dataKey="expectedHeadroom" name="Expected Headroom" fill="#10b981" />
                         <Bar dataKey="stressHeadroom" name="Stress Headroom" fill="#ef4444" />

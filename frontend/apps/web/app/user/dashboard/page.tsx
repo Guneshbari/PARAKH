@@ -17,6 +17,7 @@ import {
   FileText,
 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { parseUtcDate } from '@/lib/utils';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
 import { PageTransition } from '@/components/motion/PageTransition';
@@ -228,7 +229,11 @@ export default function UserDashboardPage() {
     );
   }
 
-  const displayName = profile?.fullName || user?.name || 'Applicant';
+  const rawFullName = profile?.fullName?.trim();
+  const displayName =
+    rawFullName && rawFullName !== 'Gig Worker Applicant' && rawFullName !== 'Gig Worker'
+      ? rawFullName
+      : user?.name || rawFullName || 'Applicant';
   const displayCity = profile?.city || 'India';
   const workType = rawProfileData?.work_type || 'Gig Worker Partner';
   const expMonths = rawProfileData?.experience_months ? `${rawProfileData.experience_months} mos` : 'Active';
@@ -242,9 +247,6 @@ export default function UserDashboardPage() {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
               Welcome back, {displayName}
             </h1>
-            <Badge variant="secondary" className="text-xs py-0.5 px-2">
-              Verified Account
-            </Badge>
           </div>
           <div className="flex flex-wrap items-center gap-2 text-sm text-foreground-secondary">
             <span>{workType} ({expMonths})</span>
@@ -291,7 +293,7 @@ export default function UserDashboardPage() {
               <p className="text-xs text-foreground-secondary whitespace-pre-line">{req.notes}</p>
               <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
                 <span className="text-[11px] text-foreground-muted">
-                  Requested: {new Date(req.createdAt).toLocaleString()}
+                  Requested: {parseUtcDate(req.createdAt).toLocaleString()}
                 </span>
                 <Link href={`/user/applications/${req.applicationId}`}>
                   <Button

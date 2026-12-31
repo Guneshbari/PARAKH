@@ -130,7 +130,7 @@ export function Sidebar({ portal }: SidebarProps) {
       badge: pendingCount !== null ? `${pendingCount} Pending` : undefined,
     },
     { href: '/admin/students', label: 'Student Dossiers', icon: GraduationCap },
-    { href: '/admin/flexicredit', label: 'FlexiCredit Demo', icon: Layers },
+    { href: '/admin/flexicredit', label: 'CREDORA Evaluation', icon: Layers },
     { href: '/admin/analytics', label: 'Analytics', icon: BarChart3 },
     { href: '/admin/model-insights', label: 'Model Insights', icon: Sparkles },
     { href: '/admin/audit-logs', label: 'Audit Logs', icon: History },
@@ -200,7 +200,7 @@ export function Sidebar({ portal }: SidebarProps) {
                 )}
 
                 {link.highlight && (
-                  <span className="size-2 rounded-full bg-[#472393] dark:bg-foreground shadow-xs animate-pulse shrink-0 ml-1.5" />
+                  <span className="size-1.5 rounded-full bg-primary shrink-0 ml-1.5" />
                 )}
               </Link>
             );
@@ -226,11 +226,6 @@ export function Sidebar({ portal }: SidebarProps) {
             </div>
           </div>
           <span className="size-1.5 rounded-full bg-emerald-500 shrink-0 ml-1.5" title="Active Session" />
-        </div>
-
-        <div className="px-2 py-1.5 rounded-lg bg-surface-highlight/30 border border-border/40 text-xs text-foreground-secondary flex items-center gap-1.5">
-          <Sparkles className="size-3.5 text-foreground-secondary shrink-0" />
-          <span className="truncate">Human-in-the-Loop Governance</span>
         </div>
       </div>
     </aside>

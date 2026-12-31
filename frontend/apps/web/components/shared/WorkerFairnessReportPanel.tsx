@@ -126,13 +126,31 @@ export function WorkerFairnessReportPanel() {
                 <BarChart3 className="size-3.5 text-primary" />
                 Stress-Affordable Rate (Eligible) vs Insufficient-Evidence Rate (%)
               </div>
-              <div className="h-56 w-full">
+              <div className="h-64 w-full">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={chartData}>
+                  <BarChart data={chartData} margin={{ top: 8, right: 12, left: 16, bottom: 28 }}>
                     <CartesianGrid strokeDasharray="3 3" opacity={0.2} />
-                    <XAxis dataKey="category" tick={{ fontSize: 10 }} />
-                    <YAxis domain={[0, 100]} tick={{ fontSize: 10 }} />
-                    <Tooltip />
+                    <XAxis
+                      dataKey="category"
+                      interval={0}
+                      tick={{ fontSize: 11, fill: 'var(--foreground-muted)' }}
+                      angle={-25}
+                      textAnchor="end"
+                      height={64}
+                    />
+                    <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: 'var(--foreground-muted)' }} />
+                    <Tooltip
+                      contentStyle={{
+                        backgroundColor: 'var(--popover)',
+                        borderColor: 'var(--border)',
+                        borderRadius: '8px',
+                        color: 'var(--popover-foreground)',
+                        fontSize: '12px',
+                      }}
+                      itemStyle={{ color: 'var(--popover-foreground)' }}
+                      labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                      cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                    />
                     <Legend wrapperStyle={{ fontSize: 11 }} />
                     <Bar dataKey="stressAffordablePct" name="Stress Affordable (%)" fill="#10b981" />
                     <Bar dataKey="insufficientPct" name="Insufficient Evidence (%)" fill="#f59e0b" />
@@ -146,11 +164,11 @@ export function WorkerFairnessReportPanel() {
             <table className="w-full text-xs text-left">
               <thead className="bg-surface-muted text-foreground-muted uppercase">
                 <tr>
-                  <th className="p-2.5">Worker Category</th>
-                  <th className="p-2.5">Samples (Eligible)</th>
-                  <th className="p-2.5">Insufficient Rate (95% CI)</th>
-                  <th className="p-2.5">Stress Affordable (95% CI)</th>
-                  <th className="p-2.5">Mean Max Stress EMI (CI)</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Worker Category</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Samples (Eligible)</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Insufficient Rate (95% CI)</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Stress Affordable (95% CI)</th>
+                  <th className="px-3 py-2.5 whitespace-nowrap">Mean Max Stress EMI (CI)</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">

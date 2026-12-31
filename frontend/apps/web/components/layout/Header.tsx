@@ -222,21 +222,13 @@ export function Header() {
       <div className="mx-auto flex h-full max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         {/* Brand / Logo */}
         <div className="flex items-center gap-3">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-2xs transition-transform group-hover:scale-105">
+          <Link href="/" className="flex items-center gap-2.5 group whitespace-nowrap">
+            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-2xs transition-transform group-hover:scale-105">
               <Sparkles className="size-4" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                CREDORA
-                <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
-                  AI
-                </span>
-              </span>
-              <span className="text-xs text-foreground-secondary -mt-0.5 font-medium">
-                Credit for the invisible.
-              </span>
-            </div>
+            <span className="text-base sm:text-lg font-semibold tracking-tight text-foreground">
+              CREDORA
+            </span>
           </Link>
 
           {/* Role-specific Active Portal Label */}

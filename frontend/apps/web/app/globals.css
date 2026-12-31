@@ -5,8 +5,8 @@
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
-  --font-sans: var(--font-sans), -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-  --font-mono: var(--font-geist-mono), monospace;
+  --font-sans: var(--font-sans), "Noto Sans Devanagari", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --font-mono: var(--font-mono), ui-monospace, SFMono-Regular, Menlo, monospace;
 
   --color-background: var(--background);
   --color-background-secondary: var(--background-secondary);
@@ -73,30 +73,30 @@
    Matches LEFT SIDE of reference
    ========================================================== */
 :root {
-  --background: #F7F8FC;
-  --background-secondary: #EEF2F8;
+  --background: #F7F8FA;
+  --background-secondary: #EEF1F6;
 
   --surface: #FFFFFF;
-  --surface-elevated: #F8FAFC;
-  --surface-highlight: #EEF2F6;
+  --surface-elevated: #F4F6FA;
+  --surface-highlight: #EAEEF5;
 
   --foreground: #0F172A;
   --foreground-secondary: #334155;
   --foreground-muted: #475569;
 
-  --border: rgba(15, 23, 42, 0.09);
-  --border-strong: rgba(15, 23, 42, 0.18);
+  --border: rgba(15, 23, 42, 0.10);
+  --border-strong: rgba(15, 23, 42, 0.20);
 
-  --primary: #472393;
+  --primary: #3B288A;
   --primary-foreground: #FFFFFF;
-  --primary-hover: #3B1B7A;
-  --primary-active: #321565;
-  --primary-soft: #F1ECFF;
-  --primary-border: rgba(71, 35, 147, 0.22);
-  --primary-border-hover: rgba(71, 35, 147, 0.35);
+  --primary-hover: #2E1E70;
+  --primary-active: #25175B;
+  --primary-soft: #EFEBF9;
+  --primary-border: rgba(59, 40, 138, 0.22);
+  --primary-border-hover: rgba(59, 40, 138, 0.36);
 
   --secondary: #FFFFFF;
-  --secondary-foreground: #472393;
+  --secondary-foreground: #3B288A;
 
   --accent: rgba(71, 35, 147, 0.05);
   --accent-secondary: rgba(71, 35, 147, 0.03);

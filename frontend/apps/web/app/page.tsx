@@ -146,14 +146,6 @@ export default function HomePage() {
 
         {/* Hero Content Container */}
         <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center pt-5 sm:pt-8 space-y-4 sm:space-y-5">
-          {/* Eyebrow Badge */}
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-surface-highlight border border-[rgba(15,23,42,0.08)] dark:border-border text-[#101828] dark:text-foreground text-xs font-semibold tracking-wide shadow-2xs">
-            <Sparkles className="size-3.5 text-[#6366F1] dark:text-foreground-secondary" />
-            <span className="font-mono uppercase tracking-widest text-xs">
-              AI-Powered Credit Assessment
-            </span>
-          </div>
-
           {/* Main Editorial Heading */}
           <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#101828] dark:text-foreground leading-[1.1]">
             Credit assessment <br />

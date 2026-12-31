@@ -23,6 +23,7 @@ import {
   UserCheck,
   ExternalLink,
 } from 'lucide-react';
+import { parseUtcDate } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Card } from '@/components/ui/card';
@@ -175,8 +176,14 @@ export default function AdminAuditLogsPage() {
       }
     }
     void load();
+    const interval = setInterval(() => {
+      if (typeof document === 'undefined' || document.visibilityState === 'visible') {
+        void load();
+      }
+    }, 15000);
     return () => {
       cancelled = true;
+      clearInterval(interval);
     };
   }, [page, actionFilter, entityFilter, applicationIdInput, userIdInput]);
 
@@ -248,7 +255,7 @@ export default function AdminAuditLogsPage() {
   const formatTimestamp = (isoString?: string) => {
     if (!isoString) return { formatted: '—', iso: '—' };
     try {
-      const date = new Date(isoString);
+      const date = parseUtcDate(isoString);
       return {
         formatted: date.toLocaleString('en-IN', {
           year: 'numeric',

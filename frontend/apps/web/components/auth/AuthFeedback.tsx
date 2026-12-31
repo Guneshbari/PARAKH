@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import { motion, AnimatePresence, useReducedMotion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { ArrowRight, AlertCircle } from 'lucide-react';
@@ -160,22 +160,19 @@ export function AuthAlert({
 
   if (status === 'success') {
     return (
-      <motion.div
+      <div
         role="status"
         aria-live="polite"
-        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: 'easeOut' }}
         className={cn(
-          'mb-4 flex items-center gap-2.5 p-3 rounded-xl bg-[#34C759]/10 border border-[#34C759]/25 text-foreground text-xs font-medium',
+          'mb-4 flex items-center gap-2.5 p-3 rounded-xl bg-primary/10 border border-primary/20 text-foreground text-xs font-medium',
           className
         )}
       >
-        <SuccessCheckRing size={16} />
-        <span className="text-[#34C759] font-semibold">
-          {successMessage || 'Credentials verified. Redirecting to workspace...'}
+        <span className="size-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+        <span className="text-foreground font-medium">
+          {successMessage || 'Redirecting to workspace...'}
         </span>
-      </motion.div>
+      </div>
     );
   }
 
@@ -205,69 +202,29 @@ export function AuthSubmitButton({
   className?: string;
   type?: 'submit' | 'button';
 }) {
-  const shouldReduceMotion = useReducedMotion();
-
   return (
     <Button
       type={type}
       disabled={disabled || status === 'submitting' || status === 'success'}
       className={cn(
-        'w-full h-10 mt-2 text-xs font-semibold gap-2 transition-all duration-300 cursor-pointer overflow-hidden relative',
-        status === 'success' &&
-          'bg-[#34C759] hover:bg-[#34C759] text-white dark:text-zinc-950 border-[#34C759] shadow-sm',
+        'w-full h-10 mt-2 text-xs sm:text-sm font-semibold gap-2 transition-colors duration-200 cursor-pointer relative disabled:opacity-90',
         className
       )}
     >
-      <AnimatePresence mode="wait">
-        {status === 'submitting' && (
-          <motion.div
-            key="submitting"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15 }}
-            className="flex items-center justify-center gap-2 w-full"
-          >
-            <span
-              className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"
-              aria-hidden="true"
-            />
-            <span>{submittingText}</span>
-          </motion.div>
-        )}
-
-        {status === 'success' && (
-          <motion.div
-            key="success"
-            initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.94 }}
-            animate={{ opacity: 1, scale: 1 }}
-            exit={{ opacity: 0 }}
-            transition={
-              shouldReduceMotion
-                ? { duration: 0.15 }
-                : { type: 'spring', stiffness: 500, damping: 35 }
-            }
-            className="flex items-center justify-center gap-2 w-full font-bold"
-          >
-            <SuccessCheckRing size={16} className="text-white dark:text-zinc-950" />
-            <span>{successText}</span>
-          </motion.div>
-        )}
-
-        {(status === 'idle' || status === 'error') && (
-          <motion.div
-            key="idle"
-            initial={{ opacity: 0, y: 4 }}
-            animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, y: -4 }}
-            transition={{ duration: 0.15 }}
-            className="flex items-center justify-center gap-2 w-full"
-          >
-            <span>{idleText}</span>
-            {idleIcon || <ArrowRight className="size-3.5" />}
-          </motion.div>
-        )}
-      </AnimatePresence>
+      {status === 'submitting' || status === 'success' ? (
+        <span className="flex items-center justify-center gap-2 w-full">
+          <span
+            className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"
+            aria-hidden="true"
+          />
+          <span>{status === 'success' ? successText : submittingText}</span>
+        </span>
+      ) : (
+        <span className="flex items-center justify-center gap-2 w-full">
+          <span>{idleText}</span>
+          {idleIcon || <ArrowRight className="size-3.5" />}
+        </span>
+      )}
     </Button>
   );
 }
@@ -279,9 +236,6 @@ export function getAuthInputClassName(
   status: AuthStatus,
   hasSpecificError?: boolean
 ): string {
-  if (status === 'success') {
-    return 'border-[#34C759]/70 focus:border-[#34C759] focus-visible:ring-[#34C759]/25 transition-colors duration-200';
-  }
   if (status === 'error' || hasSpecificError) {
     return 'border-destructive/60 focus:border-destructive focus-visible:ring-destructive/20 transition-colors duration-200';
   }

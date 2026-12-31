@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useCallback, useEffect, useState } from 'react';
-import { Layers, Play, RefreshCw, Sparkles, AlertCircle } from 'lucide-react';
+import { Layers, Play, RefreshCw, AlertCircle } from 'lucide-react';
 import {
   api,
   ApiError,
@@ -112,7 +112,7 @@ export default function AdminFlexiCreditDemoPage() {
       setComparison(res.comparison);
       setWasNewlyGenerated(res.was_newly_generated);
     } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Failed to execute FlexiCredit analysis.');
+      setError(err instanceof ApiError ? err.message : 'Failed to execute CREDORA analysis.');
     } finally {
       setRunning(false);
     }
@@ -144,7 +144,7 @@ export default function AdminFlexiCreditDemoPage() {
         <div>
           <h1 className="text-2xl font-bold text-foreground flex items-center gap-2">
             <Layers className="size-6 text-primary" />
-            FlexiCredit Reviewer Demonstration &amp; Report
+            CREDORA Reviewer Evaluation &amp; Report
           </h1>
           <p className="text-sm text-foreground-muted">
             Select a synthetic Gig Worker profile, run scenario &amp; affordability analysis, and inspect the explainable report.
@@ -152,7 +152,6 @@ export default function AdminFlexiCreditDemoPage() {
         </div>
         <div className="flex gap-2">
           <Button size="sm" variant="outline" onClick={handleProvisionDemos} disabled={loading}>
-            <Sparkles className="size-4 mr-1.5" />
             Provision Synthetic Gig Workers
           </Button>
           <Button size="sm" variant="outline" onClick={loadProfiles} disabled={loading}>

@@ -228,34 +228,16 @@ function LoginFormContent() {
 
   return (
     <div className="relative min-h-screen w-full flex flex-col justify-between bg-background text-foreground transition-colors duration-200 overflow-x-hidden">
-      {/* Subtle Background Silk Line Motifs */}
-      <div className="pointer-events-none absolute inset-0 overflow-hidden opacity-35 dark:opacity-20">
-        <div className="absolute -top-32 -left-32 w-96 h-96 rounded-full bg-gradient-to-br from-blue-400/20 to-indigo-500/10 blur-3xl" />
-        <div className="absolute top-1/2 -right-32 w-96 h-96 rounded-full bg-gradient-to-bl from-purple-400/15 to-transparent blur-3xl" />
-        <svg
-          className="absolute inset-0 w-full h-full stroke-foreground/[0.04] dark:stroke-white/[0.04]"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path d="M-100,100 C300,50 600,250 1200,150 S1800,400 2400,200" fill="none" strokeWidth="1" />
-          <path d="M-100,250 C400,180 700,400 1300,280 S1700,500 2400,380" fill="none" strokeWidth="1" />
-        </svg>
-      </div>
-
       {/* Top Header Bar */}
-      <header className="relative z-10 w-full border-b border-border bg-surface/80 backdrop-blur-md">
+      <header className="relative z-10 w-full border-b border-border bg-surface/95 backdrop-blur-md">
         <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
-          <Link href="/" className="flex items-center gap-2.5 group">
-            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-[#472393] text-white dark:bg-foreground dark:text-background font-black shadow-xs transition-transform group-hover:scale-105">
+          <Link href="/" className="flex items-center gap-2.5 group whitespace-nowrap">
+            <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-xs transition-transform group-hover:scale-105">
               <Sparkles className="size-4" />
             </div>
-            <div className="flex flex-col">
-              <span className="text-base sm:text-lg font-black tracking-tight text-foreground flex items-center gap-1.5">
-                CREDORA
-                <span className="text-xs font-mono uppercase tracking-wider text-foreground-secondary px-1.5 py-0.5 rounded-full bg-surface-elevated border border-border">
-                  Access Control
-                </span>
-              </span>
-            </div>
+            <span className="text-base sm:text-lg font-semibold tracking-tight text-foreground">
+              CREDORA
+            </span>
           </Link>
 
           <div className="flex items-center gap-3">
@@ -280,7 +262,7 @@ function LoginFormContent() {
       <main className="relative z-10 flex-1 flex items-center justify-center px-4 py-10 sm:px-6 lg:px-8">
         <div className="w-full max-w-5xl grid grid-cols-1 lg:grid-cols-12 gap-6 lg:gap-8 items-start">
           {/* Left Column: Role Switcher + Sign-In Form */}
-          <div className="lg:col-span-6 w-full max-w-md mx-auto lg:max-w-none space-y-5">
+          <div className="lg:col-span-6 w-full min-w-0 max-w-md mx-auto lg:max-w-none space-y-5">
           {/* Role Switcher Pills */}
           <div className="flex p-1 rounded-2xl bg-surface-elevated border border-border shadow-xs">
             <button
@@ -512,7 +494,7 @@ function LoginFormContent() {
           </div>
 
           {/* Right Column: Demo Mode • Pre-provisioned Credentials */}
-          <div className="lg:col-span-6 w-full rounded-2xl border border-border bg-surface-elevated p-5 sm:p-6 shadow-xs space-y-4 transition-colors duration-200">
+          <div className="lg:col-span-6 w-full min-w-0 rounded-2xl border border-border bg-surface-elevated p-5 sm:p-6 shadow-xs space-y-4 transition-colors duration-200">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5 min-w-0">
                 <div className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background">
@@ -522,30 +504,22 @@ function LoginFormContent() {
                   Demo Mode • Pre-provisioned Credentials
                 </h2>
               </div>
-              <Badge variant="outline" className="text-xs font-mono shrink-0">
-                Validated Auth
-              </Badge>
             </div>
-            <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-              Test authentication using the registered demo credentials below. Every action passes through full credential and role verification.
+            <p className="text-xs text-foreground-secondary">
+              Pre-provisioned accounts (Password: <span className="font-mono text-foreground">Password123!</span>)
             </p>
 
-            <div className="flex flex-col gap-3 pt-1">
-              {/* Gig Worker Demo Card */}
-              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-foreground">
-                        Gig Worker Demo
-                      </span>
-                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                        Gig Worker
-                      </Badge>
-                    </div>
-                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+            <div className="divide-y divide-border">
+              {/* Gig Worker Demo Row */}
+              <div className="flex flex-col gap-2 py-3.5 first:pt-1 last:pb-1 text-left">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold text-foreground block">
                       {DEMO_PRESETS.applicant.name}
-                    </p>
+                    </span>
+                    <span className="text-xs font-mono text-foreground-secondary block mt-0.5">
+                      {DEMO_PRESETS.applicant.email}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Button
@@ -568,27 +542,18 @@ function LoginFormContent() {
                     </Button>
                   </div>
                 </div>
-                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.applicant.email}</span>
-                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.applicant.password}</span>
-                </div>
               </div>
 
-              {/* Student Demo Card */}
-              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-foreground">
-                        Student Demo
-                      </span>
-                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                        Student
-                      </Badge>
-                    </div>
-                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+              {/* Student Demo Row */}
+              <div className="flex flex-col gap-2 py-3.5 text-left">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold text-foreground block">
                       {DEMO_PRESETS.student.name}
-                    </p>
+                    </span>
+                    <span className="text-xs font-mono text-foreground-secondary block mt-0.5">
+                      {DEMO_PRESETS.student.email}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Button
@@ -611,27 +576,18 @@ function LoginFormContent() {
                     </Button>
                   </div>
                 </div>
-                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.student.email}</span>
-                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.student.password}</span>
-                </div>
               </div>
 
-              {/* Reviewer Demo Card */}
-              <div className="flex flex-col gap-3 p-4 rounded-xl border border-border bg-surface text-left">
-                <div className="flex flex-wrap items-start justify-between gap-2">
-                  <div>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="text-sm font-bold text-foreground">
-                        Credit Reviewer Demo
-                      </span>
-                      <Badge variant="outline" className="text-xs py-0 px-2 shrink-0">
-                        Reviewer
-                      </Badge>
-                    </div>
-                    <p className="text-xs sm:text-sm text-foreground-secondary mt-0.5 font-medium">
+              {/* Reviewer Demo Row */}
+              <div className="flex flex-col gap-2 py-3.5 last:pb-1 text-left">
+                <div className="flex flex-wrap sm:flex-nowrap items-start justify-between gap-2">
+                  <div className="min-w-0">
+                    <span className="text-sm font-semibold text-foreground block">
                       {DEMO_PRESETS.reviewer.name}
-                    </p>
+                    </span>
+                    <span className="text-xs font-mono text-foreground-secondary block mt-0.5">
+                      {DEMO_PRESETS.reviewer.email}
+                    </span>
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <Button
@@ -653,10 +609,6 @@ function LoginFormContent() {
                       Authenticate
                     </Button>
                   </div>
-                </div>
-                <div className="text-xs font-mono text-foreground-secondary bg-surface-highlight/50 px-3 py-2 rounded-lg border border-border flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1">
-                  <span><span className="font-semibold text-foreground">Email:</span> {DEMO_PRESETS.reviewer.email}</span>
-                  <span><span className="font-semibold text-foreground">Pass:</span> {DEMO_PRESETS.reviewer.password}</span>
                 </div>
               </div>
             </div>
@@ -680,7 +632,7 @@ export default function LoginPage() {
       fallback={
         <div className="min-h-screen w-full flex items-center justify-center bg-background text-foreground">
           <div className="flex items-center gap-2 text-xs font-mono text-foreground-muted">
-            <Sparkles className="size-4 animate-spin text-foreground" />
+            <span className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin" />
             Loading authentication station...
           </div>
         </div>
