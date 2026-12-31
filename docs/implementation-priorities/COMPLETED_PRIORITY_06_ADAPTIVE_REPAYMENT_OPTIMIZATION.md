@@ -34,3 +34,6 @@
 - **Priority 6 Benchmark & Integration Suite (`tests/test_priority06_repayment_optimization.py`):** `25 passed, 1 skipped` locally (`REP-OPT-BENCH-001`–`035`, 9 monotonicity/reconciliation property tests, and service persistence/audit test; HTTP `TestClient` test skipped locally due to missing `python-multipart` and executed in CI).
 - **Combined Backend Regression (`P6 + P5 + P4 + P3 + P2 + Segment 13 + Segment 02 + Segment 09 + Migrations + Models + Student Workflow + Segment 04`):** `131 passed, 9 skipped in 26.53s`.
 - **Frozen ML Artifact Hashes:** All 6 SHA256 hashes under `models/artifacts/` verified unchanged.
+- **GitHub Actions (Commit `7de201395f9dae6babbc3f5d90effea8ab38eadc`, following feature commit `85fc96ffe35f6ddcdbddf1ae4900b201fcdef21d`):**
+  - `Backend Regression & Integrity CI` (run `52932899896`): `completed` / `success`
+  - `CREDORA Full-Stack CI` (run `52932899756`): `completed` / `success` (7/7 jobs: `postgresql-16-integration`, `frontend-lint-typecheck-build`, `authenticated-playwright-e2e`, `ml-regression-and-benchmarks`, `playwright-public-responsive-smoke`, `docker-production-smoke`, `backend-unit-security-api`)
