@@ -249,6 +249,11 @@ export default function AdminDashboardPage() {
     e.preventDefault();
     if (!selectedCase) return;
 
+    if (reviewNotes.trim().length > 0 && reviewNotes.trim().length < 10) {
+      setReviewError('Reviewer decision notes must contain at least 10 characters.');
+      return;
+    }
+
     try {
       setIsSubmitting(true);
       setReviewError(null);
@@ -1084,6 +1089,7 @@ export default function AdminDashboardPage() {
                 </label>
                 <textarea
                   required
+                  minLength={10}
                   rows={4}
                   value={reviewNotes}
                   onChange={(e) => setReviewNotes(e.target.value)}

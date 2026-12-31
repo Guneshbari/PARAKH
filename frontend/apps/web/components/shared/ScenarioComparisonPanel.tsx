@@ -80,7 +80,7 @@ export function ScenarioComparisonPanel({
         <div>
           <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
             <Activity className="size-5 text-primary" />
-            FlexiCredit Income Scenario Simulation (Projected)
+            CREDORA Income Scenario Simulation (Projected)
           </h2>
           <p className="text-xs text-foreground-muted">
             Simulated projections only — NOT guaranteed earnings or a loan approval decision.
@@ -92,7 +92,7 @@ export function ScenarioComparisonPanel({
             aria-label="Simulation Horizon"
             value={horizon}
             onChange={(e) => setHorizon(e.target.value as BackendSimulationHorizon)}
-            className="h-9 rounded-md border border-border bg-background px-2.5 text-xs"
+            className="h-8 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
           >
             <option value="1_MONTH">1 Month</option>
             <option value="3_MONTHS">3 Months</option>
@@ -102,13 +102,14 @@ export function ScenarioComparisonPanel({
             aria-label="Projection Granularity"
             value={granularity}
             onChange={(e) => setGranularity(e.target.value as BackendProjectionGranularity)}
-            className="h-9 rounded-md border border-border bg-background px-2.5 text-xs"
+            className="h-8 rounded-md border border-border bg-background px-2.5 text-xs text-foreground"
           >
             <option value="MONTHLY">Monthly</option>
             <option value="WEEKLY">Weekly</option>
           </select>
           <Button
             size="sm"
+            className="h-8"
             disabled={isRunning}
             onClick={() => onRunSimulation({ horizon, granularity, seed: 42 })}
           >
@@ -203,7 +204,17 @@ export function ScenarioComparisonPanel({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="period" fontSize={11} />
                 <YAxis fontSize={11} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                  labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                />
                 <Legend />
                 <Line type="monotone" dataKey="OPTIMISTIC" stroke="#10B981" strokeWidth={2} />
                 <Line type="monotone" dataKey="EXPECTED" stroke="#472393" strokeWidth={2} />

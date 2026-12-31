@@ -82,7 +82,7 @@ export function IncomeSourceTimeline({ summary }: IncomeSourceTimelineProps) {
               </span>
             )}
           </div>
-          <p className="text-xs text-foreground-muted line-clamp-2">
+          <p className="text-xs text-foreground-muted leading-relaxed">
             {summary.recurrence_rationale}
           </p>
         </Card>
@@ -123,7 +123,18 @@ export function IncomeSourceTimeline({ summary }: IncomeSourceTimelineProps) {
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="week" fontSize={11} tickLine={false} />
                 <YAxis fontSize={11} tickLine={false} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                  labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                  cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                />
                 <Bar dataKey="netSettled" name="Net Settled" fill="#472393" radius={[4, 4, 0, 0]} />
                 <Bar dataKey="pending" name="Pending" fill="#94A3B8" radius={[4, 4, 0, 0]} />
               </BarChart>

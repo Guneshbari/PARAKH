@@ -196,7 +196,17 @@ export function FlexiCreditComparisonDashboard({
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                   <XAxis dataKey="period" fontSize={10} />
                   <YAxis fontSize={10} />
-                  <Tooltip />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--popover)',
+                      borderColor: 'var(--border)',
+                      borderRadius: '8px',
+                      color: 'var(--popover-foreground)',
+                      fontSize: '12px',
+                    }}
+                    itemStyle={{ color: 'var(--popover-foreground)' }}
+                    labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                  />
                   <Area type="monotone" dataKey="netSettled" name="Net Settled" stroke="#472393" fill="#472393" fillOpacity={0.18} />
                 </AreaChart>
               </ResponsiveContainer>
@@ -216,7 +226,18 @@ export function FlexiCreditComparisonDashboard({
                   <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                   <XAxis dataKey="name" fontSize={10} />
                   <YAxis fontSize={10} />
-                  <Tooltip />
+                  <Tooltip
+                    contentStyle={{
+                      backgroundColor: 'var(--popover)',
+                      borderColor: 'var(--border)',
+                      borderRadius: '8px',
+                      color: 'var(--popover-foreground)',
+                      fontSize: '12px',
+                    }}
+                    itemStyle={{ color: 'var(--popover-foreground)' }}
+                    labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                    cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                  />
                   <Bar dataKey="netSettled" name={`Net Settled (${cur})`} fill="#0EA5E9" radius={[4, 4, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
@@ -235,7 +256,18 @@ export function FlexiCreditComparisonDashboard({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="name" fontSize={10} />
                 <YAxis fontSize={10} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                  labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                  cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                />
                 <Bar dataKey="amount" name={`Monthly (${cur})`} fill="#472393" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -251,7 +283,18 @@ export function FlexiCreditComparisonDashboard({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="name" fontSize={10} />
                 <YAxis fontSize={10} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                  labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                  cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                />
                 <Bar dataKey="amount" name={`Amount (${cur})`} fill="#10B981" radius={[4, 4, 0, 0]} />
               </BarChart>
             </ResponsiveContainer>
@@ -269,7 +312,18 @@ export function FlexiCreditComparisonDashboard({
                 <CartesianGrid strokeDasharray="3 3" opacity={0.15} />
                 <XAxis dataKey="name" fontSize={10} />
                 <YAxis fontSize={10} />
-                <Tooltip />
+                <Tooltip
+                  contentStyle={{
+                    backgroundColor: 'var(--popover)',
+                    borderColor: 'var(--border)',
+                    borderRadius: '8px',
+                    color: 'var(--popover-foreground)',
+                    fontSize: '12px',
+                  }}
+                  itemStyle={{ color: 'var(--popover-foreground)' }}
+                  labelStyle={{ color: 'var(--popover-foreground)', fontWeight: 600 }}
+                  cursor={{ fill: 'var(--accent)', opacity: 0.25 }}
+                />
                 <Legend />
                 <Bar dataKey="amount" name={`Monthly / Balance (${cur})`} fill="#F59E0B" radius={[4, 4, 0, 0]} />
               </BarChart>
@@ -322,7 +376,7 @@ export function FlexiCreditComparisonDashboard({
           className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Explainable FlexiCredit Report"
+          aria-label="Explainable CREDORA Report"
         >
           <Card className="w-full max-w-3xl max-h-[85vh] overflow-y-auto p-6 space-y-4 bg-background">
             <div className="flex items-start justify-between gap-2 border-b border-border pb-3">
