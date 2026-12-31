@@ -81,10 +81,38 @@ def _run_alembic(db_url: str, *args: str) -> subprocess.CompletedProcess[str]:
     )
 
 
+def _get_single_alembic_head() -> str:
+    """Resolve the single authoritative Alembic head from alembic.ini."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    heads = ScriptDirectory.from_config(cfg).get_heads()
+    assert len(heads) == 1, f"Expected exactly 1 Alembic head, got: {heads}"
+    return heads[0]
+
+
+def test_alembic_single_head_and_lineage_chain_through_priority3() -> None:
+    """Offline regression test: verify single head and unbroken chain from predecessors through Priority 3."""
+    from alembic.config import Config
+    from alembic.script import ScriptDirectory
+
+    cfg = Config(str(BACKEND_DIR / "alembic.ini"))
+    script = ScriptDirectory.from_config(cfg)
+    heads = script.get_heads()
+    assert heads == ["d4e5f6a7b8c9"], f"Expected single head d4e5f6a7b8c9, got: {heads}"
+
+    revs = [rev.revision for rev in script.walk_revisions()]
+    for expected in ("e7f5b0c34d16", "f1a2b3c4d5e6", "a1b2c3d4e5f6", "b2c3d4e5f6a7", "c3d4e5f6a7b8", "d4e5f6a7b8c9"):
+        assert expected in revs, f"Missing expected revision {expected} in Alembic walk_revisions"
+
+
 @requires_live_postgres
 @pytest.mark.parametrize("predecessor_rev", ["e7f5b0c34d16", "f1a2b3c4d5e6"])
 def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor_rev: str) -> None:
-    """VERIFY-S02-04: Upgrade disposable PG 16 DB from each predecessor head to b2c3d4e5f6a7."""
+    """VERIFY-S02-04: Upgrade disposable PG 16 DB from each predecessor head to current single head."""
+    expected_head = _get_single_alembic_head()
+    assert expected_head == "d4e5f6a7b8c9"
     base_dsn = _sync_psycopg_dsn(settings.DATABASE_URL)
     temp_db = f"credora_s13_{predecessor_rev}_{uuid.uuid4().hex[:8]}"
     temp_sa_url = _replace_db_name(settings.DATABASE_URL, temp_db)
@@ -138,14 +166,14 @@ def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor
                 )
             conn.commit()
 
-        # 3. Upgrade from predecessor -> head (b2c3d4e5f6a7)
+        # 3. Upgrade from predecessor -> current single head (d4e5f6a7b8c9)
         res_head = _run_alembic(temp_sa_url, "upgrade", "head")
         assert res_head.returncode == 0, f"Upgrade head from {predecessor_rev} failed:\n{res_head.stderr}"
 
-        # 4. Verify single head revision b2c3d4e5f6a7
+        # 4. Verify single head revision matches current Alembic head
         res_cur = _run_alembic(temp_sa_url, "current")
         assert res_cur.returncode == 0
-        assert "b2c3d4e5f6a7" in res_cur.stdout, f"Expected b2c3d4e5f6a7, got: {res_cur.stdout}"
+        assert expected_head in res_cur.stdout, f"Expected {expected_head}, got: {res_cur.stdout}"
 
         # 5. Verify seeded records survived intact and schema constraints/tables are present
         with psycopg.connect(temp_dsn) as conn:
@@ -161,7 +189,8 @@ def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor
                 cur.execute(
                     "SELECT table_name FROM information_schema.tables "
                     "WHERE table_schema = 'public' AND table_name IN "
-                    "('document_requests', 'submitted_documents', 'student_profiles', 'operational_alerts')"
+                    "('document_requests', 'submitted_documents', 'student_profiles', 'operational_alerts', "
+                    "'income_sources', 'income_events', 'income_simulation_runs')"
                 )
                 tables = {r[0] for r in cur.fetchall()}
                 assert tables == {
@@ -169,6 +198,9 @@ def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor
                     "submitted_documents",
                     "student_profiles",
                     "operational_alerts",
+                    "income_sources",
+                    "income_events",
+                    "income_simulation_runs",
                 }
 
                 # Verify check_consent_has_owner is enforced post-upgrade

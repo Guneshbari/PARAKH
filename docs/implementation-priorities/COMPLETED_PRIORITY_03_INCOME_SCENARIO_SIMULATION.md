@@ -13,6 +13,7 @@
 
 - `52923215443` (`Backend Regression & Integrity CI`): `completed -> success`.
 - `52923215454` (`CREDORA Full-Stack CI`): `ml-regression-and-benchmarks`, `frontend-lint-typecheck-build`, `backend-unit-security-api` all `completed -> success`; `postgresql-16-integration` failed (remediated in `IncomeAggregationService.ingest_event` by using `source_id` instead of expired `source.id` after `db.rollback()`).
+- **Priority 3 CI Remediation:** Run `52924364015` (`postgresql-16-integration`) failed on `VERIFY-S02-04` stale head assertion `b2c3d4e5f6a7` -> `d4e5f6a7b8c9`; see [COMPLETED_PRIORITY_03_CI_REMEDIATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_03_CI_REMEDIATION.md).
 
 ---
 
