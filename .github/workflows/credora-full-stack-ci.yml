@@ -114,7 +114,7 @@ jobs:
           alembic upgrade head
           CURRENT=$(alembic current | awk '{print $1}' | tail -n 1)
           echo "Alembic current revision: $CURRENT"
-          test "$CURRENT" = "e5f6a7b8c9d0"
+          test "$CURRENT" = "f6a7b8c9d0e1"
       - name: Verify live PostgreSQL check_consent_has_owner constraint
         run: |
           python - <<'EOF'
