@@ -91,7 +91,7 @@ class TestContainerAndReadinessContracts:
                 for d in re.findall(r"['\"]([a-f0-9]{12})['\"]", dm.group(1)):
                     downs.add(d)
         heads = sorted(revs - downs)
-        assert heads == ["d4e5f6a7b8c9"]
+        assert heads == ["e5f6a7b8c9d0"]
 
 
 def test_live_readiness_endpoint_returns_200_and_503():

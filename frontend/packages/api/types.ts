@@ -1021,3 +1021,60 @@ export interface BackendSimulationRunResponse {
   limitations?: string[] | null;
   created_at: string;
 }
+
+// --- FlexiCredit Dedicated Affordability Engine (Priority 4) ---
+
+export type BackendAffordabilityClassification =
+  | 'AFFORDABLE_ALL_SCENARIOS'
+  | 'EXPECTED_AFFORDABLE_STRESS_VULNERABLE'
+  | 'UNAFFORDABLE_EXPECTED'
+  | 'INSUFFICIENT_EVIDENCE';
+
+export interface BackendAffordabilityAssessmentRequest {
+  application_id?: string | null;
+  simulation_run_id?: string | null;
+  proposed_emi: string | number;
+  currency?: string;
+  essential_monthly_expenses?: string | number | null;
+  discretionary_monthly_expenses?: string | number | null;
+  existing_monthly_obligations?: string | number | null;
+  liquid_reserves?: string | number | null;
+  liquidity_as_of_date?: string | null;
+}
+
+export interface BackendAffordabilityScenarioResult {
+  scenario: 'OPTIMISTIC' | 'EXPECTED' | 'STRESS';
+  monthly_income: string;
+  essential_monthly_expenses: string;
+  discretionary_monthly_expenses: string;
+  existing_monthly_obligations: string;
+  reserve_replenishment_deduction: string;
+  residual_after_essential_and_debt: string;
+  effective_residual_income: string;
+  max_sustainable_emi: string;
+  proposed_emi: string;
+  total_debt_to_income_ratio?: string | null;
+  is_affordable: boolean;
+  breach_reasons: string[];
+}
+
+export interface BackendAffordabilityAssessmentResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  simulation_run_id?: string | null;
+  applicant_segment: BackendApplicantSegment;
+  classification: BackendAffordabilityClassification;
+  evidence_sufficient: boolean;
+  policy_version: string;
+  currency: string;
+  proposed_emi: string;
+  max_sustainable_emi_expected?: string | null;
+  max_sustainable_emi_stress?: string | null;
+  required_minimum_liquidity_reserve?: string | null;
+  eligible_liquid_reserves?: string | null;
+  scenario_breakdown?: Record<string, BackendAffordabilityScenarioResult> | null;
+  explanation: string;
+  limitations?: string[] | null;
+  created_at: string;
+}

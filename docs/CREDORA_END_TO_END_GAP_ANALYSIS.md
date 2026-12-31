@@ -903,3 +903,13 @@ Implemented deterministic `OPTIMISTIC`, `EXPECTED`, `STRESS`, and `FIXED_MONTHLY
 
 ### 43.1 Priority 3 CI Remediation (`VERIFY-S02-04`)
 In `CREDORA Full-Stack CI` run `52924364015`, 6/7 jobs passed and `postgresql-16-integration` failed (`128 passed, 2 failed`) because `backend/tests/test_segment13_postgresql_verification.py:148` still asserted the pre-Priority-2 head `b2c3d4e5f6a7` after `alembic upgrade head` instead of `d4e5f6a7b8c9`. Remediated by resolving the single Alembic head dynamically (`expected_head == "d4e5f6a7b8c9"`), expanding post-upgrade table checks to include `income_sources`, `income_events`, and `income_simulation_runs`, and adding offline lineage regression test `test_alembic_single_head_and_lineage_chain_through_priority3`.
+
+---
+
+## 44. Priority 4 Addendum — Dedicated Affordability Assessment Engine
+
+**Starting Commit:** `6f7320a`  
+**Specification:** [PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md)  
+**Completion Report:** [COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_04_DEDICATED_AFFORDABILITY_ENGINE.md)
+
+Implemented `credora-affordability-v1.0.0` (`backend/app/flexicredit/affordability/`), `AffordabilityAssessment` persistence (Alembic head `e5f6a7b8c9d0`), `/api/v1/affordability/*` endpoints, `AffordabilityAssessmentCard.tsx`, and `AFF-BENCH-001`–`024` (`15 passed, 1 skipped` locally). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.

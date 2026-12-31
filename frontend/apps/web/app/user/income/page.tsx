@@ -5,6 +5,8 @@ import { Plus, RefreshCw, AlertCircle, CheckCircle2, Wallet } from 'lucide-react
 import {
   api,
   ApiError,
+  type BackendAffordabilityAssessmentRequest,
+  type BackendAffordabilityAssessmentResponse,
   type BackendIncomeEventResponse,
   type BackendIncomeEventStatus,
   type BackendIncomeEventType,
@@ -21,6 +23,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IncomeSourceTimeline } from '@/components/shared/IncomeSourceTimeline';
 import { ScenarioComparisonPanel } from '@/components/shared/ScenarioComparisonPanel';
+import { AffordabilityAssessmentCard } from '@/components/shared/AffordabilityAssessmentCard';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -41,6 +44,8 @@ export default function UserIncomePage() {
   const [simulations, setSimulations] = useState<BackendSimulationRunResponse[]>([]);
   const [activeSimulation, setActiveSimulation] = useState<BackendSimulationRunResponse | null>(null);
   const [isSimulating, setIsSimulating] = useState(false);
+  const [affordability, setAffordability] = useState<BackendAffordabilityAssessmentResponse | null>(null);
+  const [isEvaluatingAffordability, setIsEvaluatingAffordability] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -61,16 +66,20 @@ export default function UserIncomePage() {
     setLoading(true);
     setError(null);
     try {
-      const [srcList, sum, simList] = await Promise.all([
+      const [srcList, sum, simList, affList] = await Promise.all([
         api.listIncomeSources(),
         api.getIncomeSummary(),
         api.listIncomeSimulations().catch(() => []),
+        api.listAffordabilityAssessments().catch(() => []),
       ]);
       setSources(srcList);
       setSummary(sum);
       setSimulations(simList);
       if (simList.length > 0) {
         setActiveSimulation((prev) => prev || simList[0]);
+      }
+      if (affList.length > 0) {
+        setAffordability((prev) => prev || affList[0]);
       }
       if (srcList.length > 0) {
         const activeId = selectedSourceId || srcList[0].id;
@@ -187,6 +196,22 @@ export default function UserIncomePage() {
     }
   };
 
+  const handleEvaluateAffordability = async (req: BackendAffordabilityAssessmentRequest) => {
+    setIsEvaluatingAffordability(true);
+    setError(null);
+    try {
+      const created = await api.createAffordabilityAssessment({
+        ...req,
+        simulation_run_id: activeSimulation?.id || null,
+      });
+      setAffordability(created);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to evaluate affordability.');
+    } finally {
+      setIsEvaluatingAffordability(false);
+    }
+  };
+
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -227,6 +252,12 @@ export default function UserIncomePage() {
         onSelectRun={setActiveSimulation}
         onRunSimulation={handleRunSimulation}
         isRunning={isSimulating}
+      />
+
+      <AffordabilityAssessmentCard
+        assessment={affordability}
+        onEvaluate={handleEvaluateAffordability}
+        isEvaluating={isEvaluatingAffordability}
       />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

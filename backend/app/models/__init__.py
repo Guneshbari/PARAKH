@@ -1,4 +1,5 @@
 """Models package exposing all SQLAlchemy domain entities and enums."""
+from app.models.affordability import AffordabilityAssessment
 from app.models.applicant import ApplicantProfile, ApplicantSegment
 from app.models.application import Application, ApplicationStatus
 from app.models.assessment import CreditAssessment, RiskLevel
@@ -56,6 +57,7 @@ __all__ = [
     "Base",
     "TimestampMixin",
     "UUIDPrimaryKeyMixin",
+    "AffordabilityAssessment",
     "User",
     "UserRole",
     "ApplicantProfile",

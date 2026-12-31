@@ -1176,6 +1176,34 @@ export class ParakhApiClient {
       method: 'GET',
     });
   }
+
+  // --- FlexiCredit Dedicated Affordability Engine (Priority 4) ---
+
+  async createAffordabilityAssessment(
+    payload: import('./types').BackendAffordabilityAssessmentRequest
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse> {
+    return this.request('/api/v1/affordability/assessments', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listAffordabilityAssessments(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/affordability/assessments${query}`, { method: 'GET' });
+  }
+
+  async getAffordabilityAssessment(
+    assessmentId: string
+  ): Promise<import('./types').BackendAffordabilityAssessmentResponse> {
+    return this.request(`/api/v1/affordability/assessments/${encodeURIComponent(assessmentId)}`, {
+      method: 'GET',
+    });
+  }
 }
 
 // Singleton instance & factory

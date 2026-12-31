@@ -13,6 +13,7 @@ from app.core.database import get_db
 from app.core.security import decode_access_token
 from app.models.user import User, UserRole
 from app.repositories.user import UserRepository
+from app.services.affordability import AffordabilityService
 from app.services.applicant import ApplicantService
 from app.services.application import ApplicationService
 from app.services.assessment import AssessmentService
@@ -45,6 +46,7 @@ __all__ = [
     "check_application_ownership",
     "get_assessment_engine",
     "get_user_service",
+    "get_affordability_service",
     "get_applicant_service",
     "get_application_service",
     "get_consent_service",
@@ -108,6 +110,14 @@ def get_income_simulation_service(
 ) -> IncomeSimulationService:
     """Dependency providing an IncomeSimulationService instance with consent verification."""
     return IncomeSimulationService(db=db, consent_service=consent_service)
+
+
+def get_affordability_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> AffordabilityService:
+    """Dependency providing an AffordabilityService instance with consent verification."""
+    return AffordabilityService(db=db, consent_service=consent_service)
 
 
 def get_assessment_service(
