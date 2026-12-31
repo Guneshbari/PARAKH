@@ -29,3 +29,6 @@
 - **Priority 7 Suite (`tests/test_priority07_early_warning_monitoring.py`):** `27 passed` (covering all 7 signal families, severity boundaries, lifecycle/deduplication, consent, audit, notifications, and synthetic false-positive evaluation: `0 / 35` false positives across 5 benign/missing streams and `7 / 7` injected/derived stress signals detected).
 - **Frontend ESLint, Typecheck & Build:** Passed (`22` Next.js routes).
 - **Frozen ML Artifact Hashes:** All 6 SHA256 hashes under `models/artifacts/` verified unchanged.
+- **GitHub Actions (Commit `b7eb06d070599e7c009248f2f48b5253d70702b6`):**
+  - `Backend Regression & Integrity CI` (run `52935050726`): `completed` / `success`
+  - `CREDORA Full-Stack CI` (run `52935050791`): `completed` / `success` (7/7 jobs: `ml-regression-and-benchmarks`, `backend-unit-security-api`, `frontend-lint-typecheck-build`, `authenticated-playwright-e2e`, `postgresql-16-integration`, `playwright-public-responsive-smoke`, `docker-production-smoke`)
