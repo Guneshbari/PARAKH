@@ -1295,6 +1295,77 @@ export class ParakhApiClient {
       { method: 'GET' }
     );
   }
+
+  // --- FlexiCredit Early-Warning & Stress Monitoring (Priority 7) ---
+
+  async runMonitoringEvaluation(payload: {
+    applicant_profile_id?: string;
+    as_of_date?: string;
+    currency?: string;
+  }): Promise<import('./types').BackendMonitoringEvaluationResponse> {
+    return this.request('/api/v1/monitoring/evaluations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getMonitoringSummary(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendMonitoringSummaryResponse> {
+    const q = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/monitoring/summary${q}`, { method: 'GET' });
+  }
+
+  async listMonitoringWarnings(params?: {
+    applicant_profile_id?: string;
+    signal_code?: import('./types').BackendSignalCode;
+    severity?: import('./types').BackendWarningSeverity;
+    status?: import('./types').BackendWarningStatus;
+  }): Promise<import('./types').BackendFinancialWarningResponse[]> {
+    const qs = new URLSearchParams();
+    if (params?.applicant_profile_id) qs.set('applicant_profile_id', params.applicant_profile_id);
+    if (params?.signal_code) qs.set('signal_code', params.signal_code);
+    if (params?.severity) qs.set('severity', params.severity);
+    if (params?.status) qs.set('status', params.status);
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/api/v1/monitoring/warnings${suffix}`, { method: 'GET' });
+  }
+
+  async getWarningHistory(
+    warningId: string
+  ): Promise<import('./types').BackendFinancialWarningEventResponse[]> {
+    return this.request(`/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/history`, {
+      method: 'GET',
+    });
+  }
+
+  async acknowledgeMonitoringWarning(
+    warningId: string,
+    note?: string
+  ): Promise<import('./types').BackendFinancialWarningResponse> {
+    return this.request(
+      `/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/acknowledge`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note: note || null }),
+      }
+    );
+  }
+
+  async resolveMonitoringWarning(
+    warningId: string,
+    note?: string
+  ): Promise<import('./types').BackendFinancialWarningResponse> {
+    return this.request(
+      `/api/v1/monitoring/warnings/${encodeURIComponent(warningId)}/resolve`,
+      {
+        method: 'POST',
+        body: JSON.stringify({ note: note || null }),
+      }
+    );
+  }
 }
 
 // Singleton instance & factory

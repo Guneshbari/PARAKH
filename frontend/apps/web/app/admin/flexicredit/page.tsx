@@ -15,6 +15,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
 import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
+import { FinancialMonitoringPanel } from '@/components/shared/FinancialMonitoringPanel';
 
 export default function AdminFlexiCreditDemoPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -232,6 +233,14 @@ export default function AdminFlexiCreditDemoPage() {
           affordabilityAssessmentId={comparison.source_identifiers.affordability_assessment_id}
           simulationRunId={comparison.source_identifiers.simulation_run_id}
           currency={comparison.currency}
+          isReviewer={true}
+        />
+      )}
+
+      {selectedProfileId && (
+        <FinancialMonitoringPanel
+          applicantProfileId={selectedProfileId}
+          currency={comparison?.currency || 'INR'}
           isReviewer={true}
         />
       )}

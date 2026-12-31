@@ -1393,3 +1393,105 @@ export interface BackendRepaymentOptimizationResponse {
   created_at: string;
   plans: BackendRepaymentPlanSummary[];
 }
+
+// --- FlexiCredit Early-Warning & Financial Stress Monitoring (Priority 7) ---
+
+export type BackendSignalCode =
+  | 'PAYOUT_DECLINE'
+  | 'INCOME_GAP'
+  | 'REDUCED_WORK_ACTIVITY'
+  | 'ESSENTIAL_EXPENSE_INCREASE'
+  | 'OBLIGATION_INCREASE'
+  | 'LIQUIDITY_BUFFER_DECLINE'
+  | 'REPEATED_SCENARIO_SHORTFALL';
+
+export type BackendWarningSeverity = 'INFO' | 'LOW' | 'MODERATE' | 'HIGH' | 'CRITICAL';
+export type BackendWarningStatus = 'ACTIVE' | 'ACKNOWLEDGED' | 'RESOLVED' | 'SUPERSEDED' | 'EXPIRED';
+
+export interface BackendMonitoringEvaluationResponse {
+  id: string;
+  applicant_profile_id: string;
+  applicant_segment: string;
+  monitoring_policy_version: string;
+  severity_policy_version: string;
+  deduplication_policy_version: string;
+  currency: string;
+  as_of_date: string;
+  execution_status: string;
+  triggered_count: number;
+  normal_count: number;
+  insufficient_evidence_count: number;
+  signals_snapshot: Array<{
+    signal_code: BackendSignalCode;
+    status: 'TRIGGERED' | 'NORMAL' | 'INSUFFICIENT_EVIDENCE';
+    severity: BackendWarningSeverity;
+    observed_value?: string | null;
+    baseline_value?: string | null;
+    threshold_value?: string | null;
+    percentage_change?: string | null;
+    unit: string;
+    window_start: string;
+    window_end: string;
+    source_context: string;
+    source_identifiers: string[];
+    evidence_fresh: boolean;
+    explanation: string;
+  }>;
+  summary: string;
+  created_at: string;
+}
+
+export interface BackendFinancialWarningResponse {
+  id: string;
+  applicant_profile_id: string;
+  latest_evaluation_id?: string | null;
+  applicant_segment: string;
+  signal_code: BackendSignalCode;
+  severity: BackendWarningSeverity;
+  status: BackendWarningStatus;
+  deduplication_key: string;
+  source_context: string;
+  observed_value?: string | null;
+  baseline_value?: string | null;
+  threshold_value?: string | null;
+  percentage_change?: string | null;
+  unit: string;
+  window_start: string;
+  window_end: string;
+  evidence_fresh: boolean;
+  monitoring_policy_version: string;
+  source_identifiers: string[];
+  explanation: string;
+  acknowledged_at?: string | null;
+  resolved_at?: string | null;
+  resolution_note?: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendFinancialWarningEventResponse {
+  id: string;
+  warning_id: string;
+  event_type: string;
+  previous_severity?: BackendWarningSeverity | null;
+  new_severity: BackendWarningSeverity;
+  previous_status?: BackendWarningStatus | null;
+  new_status: BackendWarningStatus;
+  evidence_fingerprint: string;
+  note: string;
+  created_at: string;
+}
+
+export interface BackendMonitoringSummaryResponse {
+  applicant_profile_id: string;
+  applicant_segment: string;
+  last_evaluated_at?: string | null;
+  is_monitoring_fresh: boolean;
+  active_warning_count: number;
+  acknowledged_warning_count: number;
+  resolved_warning_count: number;
+  unread_notification_count: number;
+  highest_active_severity?: BackendWarningSeverity | null;
+  insufficient_evidence_signals: number;
+  informational_disclaimer: string;
+}

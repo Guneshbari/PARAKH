@@ -23,6 +23,12 @@ from app.models.income import (
     IncomeSourceStatus,
 )
 from app.models.model_version import ModelVersion
+from app.models.monitoring import (
+    FinancialWarning,
+    FinancialWarningEvent,
+    MonitoringEvaluationRun,
+    WarningNotification,
+)
 from app.models.repayment import (
     FeasibilityStatus,
     FeeTreatment,

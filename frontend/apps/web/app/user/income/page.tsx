@@ -27,6 +27,7 @@ import { ScenarioComparisonPanel } from '@/components/shared/ScenarioComparisonP
 import { AffordabilityAssessmentCard } from '@/components/shared/AffordabilityAssessmentCard';
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
 import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
+import { FinancialMonitoringPanel } from '@/components/shared/FinancialMonitoringPanel';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -306,6 +307,8 @@ export default function UserIncomePage() {
           isReviewer={false}
         />
       )}
+
+      <FinancialMonitoringPanel currency={affordability?.currency || 'INR'} isReviewer={false} />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Add Income Source */}

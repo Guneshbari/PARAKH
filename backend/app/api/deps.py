@@ -25,6 +25,7 @@ from app.services.flexicredit_report import FlexiCreditReportService
 from app.services.income_aggregation import IncomeAggregationService
 from app.services.simulation import IncomeSimulationService
 from app.services.model_version import ModelVersionService
+from app.services.monitoring import MonitoringService
 from app.services.operational_alert import OperationalAlertService
 from app.services.repayment import RepaymentOptimizationService
 from app.services.review import ReviewService
@@ -54,6 +55,7 @@ __all__ = [
     "get_consent_service",
     "get_financial_signal_service",
     "get_flexicredit_report_service",
+    "get_monitoring_service",
     "get_repayment_optimization_service",
     "get_income_aggregation_service",
     "get_income_simulation_service",
@@ -137,6 +139,14 @@ def get_repayment_optimization_service(
 ) -> RepaymentOptimizationService:
     """Dependency providing a RepaymentOptimizationService instance."""
     return RepaymentOptimizationService(db=db, consent_service=consent_service)
+
+
+def get_monitoring_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> MonitoringService:
+    """Dependency providing a MonitoringService instance."""
+    return MonitoringService(db=db, consent_service=consent_service)
 
 
 def get_assessment_service(
