@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import {
+  Sparkles,
   ArrowRight,
   ShieldCheck,
   Activity,
@@ -19,6 +20,7 @@ import { MotionCard } from '@/components/motion/MotionCard';
 import { PageTransition } from '@/components/motion/PageTransition';
 import { StaggerList, StaggerItem } from '@/components/motion/StaggerList';
 import { CashflowVolatilityChart, type CashflowDataPoint } from '@/components/shared/CashflowVolatilityChart';
+import { HeroWaveSystem } from '@/components/landing/HeroWaveSystem';
 import { HeroProductPreview } from '@/components/landing/HeroProductPreview';
 import { LandingNavbar } from '@/components/landing/LandingNavbar';
 
@@ -124,18 +126,39 @@ export default function HomePage() {
 
   return (
     <PageTransition className="space-y-12 sm:space-y-16 pb-12">
-      {/* 1. HERO SECTION */}
-      <section className="relative w-full bg-[#F7F8FA] dark:bg-background overflow-hidden pt-2 pb-14 sm:pb-18 transition-colors">
+      {/* 1. HERO SECTION (REFERENCE-BASED FINTECH HERO WITH FLOWING SILK WAVES) */}
+      <section className="relative w-full bg-[#F7F8FC] dark:bg-background overflow-hidden pt-2 pb-14 sm:pb-18 transition-colors">
+        {/* Subtle light-mode center illumination */}
+        <div
+          className="absolute inset-0 pointer-events-none -z-5 dark:hidden"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 42%, rgba(255, 255, 255, 0.92) 0%, rgba(247, 248, 252, 0.72) 48%, rgba(239, 243, 249, 0.92) 100%)',
+          }}
+          aria-hidden="true"
+        />
+
+        {/* Animated Silk Wave System */}
+        <HeroWaveSystem />
+
         {/* Public Landing Navigation Bar */}
         <LandingNavbar />
 
         {/* Hero Content Container */}
-        <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center pt-8 sm:pt-10 space-y-4 sm:space-y-5">
+        <div className="relative z-10 mx-auto max-w-5xl px-4 sm:px-6 lg:px-8 text-center pt-5 sm:pt-8 space-y-4 sm:space-y-5">
+          {/* Eyebrow Badge */}
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white dark:bg-surface-highlight border border-[rgba(15,23,42,0.08)] dark:border-border text-[#101828] dark:text-foreground text-xs font-semibold tracking-wide shadow-2xs">
+            <Sparkles className="size-3.5 text-[#6366F1] dark:text-foreground-secondary" />
+            <span className="font-mono uppercase tracking-widest text-xs">
+              AI-Powered Credit Assessment
+            </span>
+          </div>
+
           {/* Main Editorial Heading */}
-          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-foreground leading-[1.1]">
+          <h1 className="text-4xl sm:text-5xl lg:text-6xl font-bold tracking-tight text-[#101828] dark:text-foreground leading-[1.1]">
             Credit assessment <br />
             for the{' '}
-            <span className="text-foreground-secondary font-semibold">
+            <span className="text-[#475467] dark:text-foreground-secondary font-semibold italic">
               invisible.
             </span>
           </h1>
@@ -196,10 +219,11 @@ export default function HomePage() {
             </div>
           </div>
 
-          {/* Right statement */}
-          <span className="text-xs text-foreground-secondary font-medium">
-            Volatility-Aware Cashflow Intelligence
-          </span>
+          {/* Right pill badge */}
+          <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white dark:bg-surface-highlight border border-[rgba(15,23,42,0.08)] dark:border-border text-[#334155] dark:text-foreground-secondary text-xs font-semibold shadow-2xs">
+            <Sparkles className="size-3 opacity-70" />
+            <span>More people. Real incomes. Better credit.</span>
+          </div>
         </div>
       </section>
 

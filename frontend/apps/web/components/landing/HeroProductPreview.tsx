@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { motion, useReducedMotion, type TargetAndTransition } from 'framer-motion';
 import {
+  Sparkles,
   TrendingUp,
   Activity,
   ArrowRight,
@@ -162,10 +163,10 @@ export function HeroProductPreview() {
               className="relative w-full h-full rounded-[36px] bg-[#F8FAFC] dark:bg-[#090A0B] border border-[rgba(15,23,42,0.08)] dark:border-white/[0.08] overflow-hidden text-[#0F172A] dark:text-foreground flex flex-col pt-2.5 pb-2 px-3.5 sm:px-4 shadow-[inset_0_1px_2px_rgba(255,255,255,0.8),inset_0_-2px_4px_rgba(0,0,0,0.1)] dark:shadow-[inset_0_1px_2px_rgba(255,255,255,0.08),inset_0_-2px_4px_rgba(0,0,0,0.4)] transition-colors duration-200"
             >
               {/* 1. Dynamic Island Notch & Status Bar (~20px) */}
-              <div className="w-full flex items-center justify-between text-[11px] font-semibold text-[#64748B] dark:text-foreground-muted pb-0.5 px-0.5 shrink-0">
+              <div className="w-full flex items-center justify-between text-[10px] font-semibold text-[#64748B] dark:text-foreground-muted pb-0.5 px-0.5 shrink-0">
                 <span className="font-mono">9:41</span>
                 <div className="h-4.5 w-20 rounded-full bg-black border border-white/10 flex items-center justify-end px-2 gap-1.5 shadow-xs">
-                  <span className="size-1.5 rounded-full bg-emerald-400" />
+                  <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   <span className="size-1.5 rounded-full bg-zinc-500" />
                 </div>
                 <div className="flex items-center gap-1.5">
@@ -177,8 +178,8 @@ export function HeroProductPreview() {
               {/* 2. In-App Header (~24px) */}
               <div className="pt-0.5 pb-1.5 flex items-center justify-between border-b border-[rgba(15,23,42,0.08)] dark:border-border/80 shrink-0">
                 <div className="flex items-center gap-1.5">
-                  <div className="size-5 rounded-md bg-primary text-primary-foreground flex items-center justify-center font-semibold text-[11px]">
-                    C
+                  <div className="size-5 rounded-md bg-[#472393] text-white dark:bg-foreground dark:text-background flex items-center justify-center font-black text-[10px]">
+                    <Sparkles className="size-3" />
                   </div>
                   <span className="text-[11px] font-extrabold tracking-tight font-mono text-[#0F172A] dark:text-foreground">
                     CREDORA
@@ -429,15 +430,15 @@ export function HeroProductPreview() {
           >
             <div className="flex items-center justify-between pb-0.5">
               <div className="flex items-center gap-2">
-                <div className="size-7 rounded-lg bg-[#F6F2FF] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground">
-                  <Activity className="size-3.5" />
+                <div className="size-7 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground shadow-2xs transition-colors">
+                  <Sparkles className="size-3.5" />
                 </div>
                 <span className="text-xs sm:text-sm font-bold text-[#172033] dark:text-foreground tracking-wide font-mono">
                   Trends & Insight
                 </span>
               </div>
               <span className="text-xs font-mono px-2 py-0.5 rounded bg-[#F6F2FF] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border text-[#472393] dark:text-foreground-secondary font-semibold">
-                SHAP
+                AI
               </span>
             </div>
 
@@ -459,6 +460,15 @@ export function HeroProductPreview() {
               <span className="text-xs text-[#334155] dark:text-foreground-secondary font-mono font-medium">Explainable AI</span>
             </div>
 
+            {/* Corner diamond sparkle glint */}
+            <div
+              className="absolute -bottom-2 -right-2 size-5 pointer-events-none text-[#7C8DB5] dark:text-foreground opacity-80"
+              aria-hidden="true"
+            >
+              <svg viewBox="0 0 24 24" fill="currentColor" className="size-full">
+                <path d="M 12 0 Q 12 12 24 12 Q 12 12 12 24 Q 12 12 0 12 Q 12 12 12 0 Z" />
+              </svg>
+            </div>
           </motion.div>
         </motion.div>
       </div>
@@ -486,8 +496,8 @@ export function HeroProductPreview() {
 
         <div className="flex-1 rounded-2xl bg-white/96 dark:bg-[#121416] border border-[rgba(71,85,105,0.14)] dark:border-white/[0.12] p-3.5 shadow-[0_8px_24px_rgba(15,23,42,0.06),0_2px_6px_rgba(15,23,42,0.04)] dark:shadow-sm flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="size-8 rounded-lg bg-[#F6F2FF] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground shrink-0">
-              <Activity className="size-4" />
+            <div className="size-8 rounded-xl bg-[#F6F2FF] hover:bg-[#EDE9FE] dark:bg-surface-elevated border border-[rgba(71,35,147,0.22)] dark:border-border flex items-center justify-center text-[#472393] dark:text-foreground shrink-0 transition-colors">
+              <Sparkles className="size-4" />
             </div>
             <div>
               <span className="text-xs sm:text-sm text-[#172033] dark:text-foreground font-bold block font-mono">

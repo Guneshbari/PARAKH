@@ -160,22 +160,19 @@ export function AuthAlert({
 
   if (status === 'success') {
     return (
-      <motion.div
+      <div
         role="status"
         aria-live="polite"
-        initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: -4 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.25, ease: 'easeOut' }}
         className={cn(
-          'mb-4 flex items-center gap-2.5 p-3 rounded-xl bg-[#34C759]/10 border border-[#34C759]/25 text-foreground text-xs font-medium',
+          'mb-4 flex items-center gap-2.5 p-3 rounded-xl bg-primary/10 border border-primary/20 text-foreground text-xs font-medium',
           className
         )}
       >
-        <SuccessCheckRing size={16} />
-        <span className="text-[#34C759] font-semibold">
-          {successMessage || 'Credentials verified. Redirecting to workspace...'}
+        <span className="size-3.5 border-2 border-primary border-t-transparent rounded-full animate-spin shrink-0" />
+        <span className="text-foreground font-medium">
+          {successMessage || 'Redirecting to workspace...'}
         </span>
-      </motion.div>
+      </div>
     );
   }
 
@@ -211,23 +208,16 @@ export function AuthSubmitButton({
       disabled={disabled || status === 'submitting' || status === 'success'}
       className={cn(
         'w-full h-10 mt-2 text-xs sm:text-sm font-semibold gap-2 transition-colors duration-200 cursor-pointer relative disabled:opacity-90',
-        status === 'success' &&
-          'bg-emerald-600 hover:bg-emerald-600 text-white border-emerald-600',
         className
       )}
     >
-      {status === 'submitting' ? (
+      {status === 'submitting' || status === 'success' ? (
         <span className="flex items-center justify-center gap-2 w-full">
           <span
             className="size-3.5 border-2 border-current border-t-transparent rounded-full animate-spin"
             aria-hidden="true"
           />
-          <span>{submittingText}</span>
-        </span>
-      ) : status === 'success' ? (
-        <span className="flex items-center justify-center gap-2 w-full font-semibold">
-          <SuccessCheckRing size={16} className="text-white" />
-          <span>{successText}</span>
+          <span>{status === 'success' ? successText : submittingText}</span>
         </span>
       ) : (
         <span className="flex items-center justify-center gap-2 w-full">
@@ -246,9 +236,6 @@ export function getAuthInputClassName(
   status: AuthStatus,
   hasSpecificError?: boolean
 ): string {
-  if (status === 'success') {
-    return 'border-[#34C759]/70 focus:border-[#34C759] focus-visible:ring-[#34C759]/25 transition-colors duration-200';
-  }
   if (status === 'error' || hasSpecificError) {
     return 'border-destructive/60 focus:border-destructive focus-visible:ring-destructive/20 transition-colors duration-200';
   }

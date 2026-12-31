@@ -3,7 +3,7 @@
 import React, { useState, useRef, useEffect } from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { Bell, User, ShieldCheck, Sun, Moon, LogOut } from 'lucide-react';
+import { Sparkles, Bell, User, ShieldCheck, Sun, Moon, LogOut } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { useTheme } from '@/components/theme/ThemeProvider';
@@ -223,8 +223,8 @@ export function Header() {
         {/* Brand / Logo */}
         <div className="flex items-center gap-3">
           <Link href="/" className="flex items-center gap-2.5 group whitespace-nowrap">
-            <div className="flex h-8 w-8 items-center justify-center rounded-md bg-primary text-primary-foreground font-semibold text-sm tracking-tight">
-              C
+            <div className="flex h-8.5 w-8.5 items-center justify-center rounded-xl bg-primary text-primary-foreground font-black shadow-2xs transition-transform group-hover:scale-105">
+              <Sparkles className="size-4" />
             </div>
             <span className="text-base sm:text-lg font-semibold tracking-tight text-foreground">
               CREDORA

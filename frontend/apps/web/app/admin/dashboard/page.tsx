@@ -19,6 +19,7 @@ import {
   Loader2,
   ExternalLink,
 } from 'lucide-react';
+import { parseUtcDate } from '@/lib/utils';
 import {
   ResponsiveContainer,
   ComposedChart,
@@ -303,12 +304,6 @@ export default function AdminDashboardPage() {
             <h1 className="text-2xl sm:text-3xl font-bold text-foreground tracking-tight">
               Credit Review Dashboard
             </h1>
-            <Badge variant="secondary" className="text-xs py-0.5 px-2.5">
-              Portfolio Resilient
-            </Badge>
-            <Badge variant="outline" className="text-xs font-mono text-foreground-secondary border-border">
-              PostgreSQL Live
-            </Badge>
           </div>
           <p className="text-sm sm:text-base text-foreground-secondary">
             Portfolio alternative credit intelligence, cyclical income volatility monitoring, and priority human-in-the-loop review queue.
@@ -461,7 +456,7 @@ export default function AdminDashboardPage() {
               : 'bg-sky-500/10 text-sky-500 border-sky-500/20';
 
             const formattedTime = alert.createdAt
-              ? new Date(alert.createdAt).toLocaleString(undefined, {
+              ? parseUtcDate(alert.createdAt).toLocaleString(undefined, {
                   month: 'short',
                   day: 'numeric',
                   hour: '2-digit',
