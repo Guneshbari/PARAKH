@@ -20,11 +20,6 @@ from app.models.review import ReviewOutcome, ReviewOutcomeType
 from app.models.student import StudentProfile
 from app.models.user import User, UserRole
 
-DB_URL = os.environ.get("DATABASE_URL", "sqlite:////tmp/credora_local.db")
-_connect_args = {"check_same_thread": False} if DB_URL.startswith("sqlite") else {}
-engine = create_engine(DB_URL, connect_args=_connect_args)
-SessionLocal = sessionmaker(bind=engine, autoflush=False, autocommit=False)
-
 NOW = datetime.now(timezone.utc)
 
 # 10 Gig Worker Applicants + 6 Student Applicants = 16 realistic historical profiles
@@ -412,7 +407,13 @@ DEMO_APPLICANTS = [
 
 
 def seed() -> None:
-    db = SessionLocal()
+    db_url = os.environ.get("DATABASE_URL", "sqlite:////tmp/credora_local.db")
+    connect_args = {"check_same_thread": False} if db_url.startswith("sqlite") else {}
+    engine = create_engine(db_url, connect_args=connect_args)
+    session_local = sessionmaker(
+        bind=engine, autoflush=False, autocommit=False
+    )
+    db = session_local()
     try:
         # Locate reviewer user and active model version
         reviewer = db.scalar(select(User).where(User.email == "reviewer@parakh.internal"))
@@ -597,6 +598,7 @@ def seed() -> None:
         raise
     finally:
         db.close()
+        engine.dispose()
 
 
 if __name__ == "__main__":
