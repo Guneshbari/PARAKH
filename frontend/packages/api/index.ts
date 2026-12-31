@@ -1148,6 +1148,34 @@ export class ParakhApiClient {
       : '';
     return this.request(`/api/v1/income/summary${query}`, { method: 'GET' });
   }
+
+  // --- FlexiCredit Income Scenario Simulation (Priority 3) ---
+
+  async createIncomeSimulation(
+    payload: import('./types').BackendSimulationRequest
+  ): Promise<import('./types').BackendSimulationRunResponse> {
+    return this.request('/api/v1/income/simulations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listIncomeSimulations(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendSimulationRunResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/simulations${query}`, { method: 'GET' });
+  }
+
+  async getIncomeSimulation(
+    simulationId: string
+  ): Promise<import('./types').BackendSimulationRunResponse> {
+    return this.request(`/api/v1/income/simulations/${encodeURIComponent(simulationId)}`, {
+      method: 'GET',
+    });
+  }
 }
 
 // Singleton instance & factory

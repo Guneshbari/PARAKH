@@ -890,3 +890,13 @@ Completed the full repository audit and integration blueprint for the **FlexiCre
 **Completion Report:** [COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md)
 
 Implemented normalized `IncomeSource` and `IncomeEvent` models (Alembic head `c3d4e5f6a7b8`), deterministic `backend/app/flexicredit/` aggregation/idempotency/classification modules, `/api/v1/income/*` endpoints, synthetic multi-source worker profiles (`src/data/synthetic/income_profiles.py`), and the `/user/income` frontend workflow. Verified `27 passed, 1 skipped` in Priority 2 + model/migration tests, frontend `eslint 0E/0W` + `tsc` + `next build` (21/21 routes), and all 6 frozen ML artifact hashes unchanged.
+
+---
+
+## 43. Priority 3 Addendum — Income Scenario Simulation Engine
+
+**Starting Commit:** `7ada237`  
+**Specification:** [PRIORITY_03_INCOME_SCENARIO_SIMULATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_03_INCOME_SCENARIO_SIMULATION.md)  
+**Completion Report:** [COMPLETED_PRIORITY_03_INCOME_SCENARIO_SIMULATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_03_INCOME_SCENARIO_SIMULATION.md)
+
+Implemented deterministic `OPTIMISTIC`, `EXPECTED`, `STRESS`, and `FIXED_MONTHLY_INCOME_BASELINE` income simulation (`backend/app/flexicredit/{scenario_assumptions,simulation}.py`), persisted `IncomeSimulationRun` (Alembic head `d4e5f6a7b8c9`), `/api/v1/income/simulations*` endpoints, `ScenarioComparisonPanel.tsx` on `/user/income`, and all 20 `SIM-BENCH-001`–`020` benchmarks (`10 passed, 1 skipped` locally). Student `v1.2.0` and all 6 frozen ML artifact hashes remain unchanged.

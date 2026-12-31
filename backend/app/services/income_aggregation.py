@@ -269,7 +269,7 @@ class IncomeAggregationService:
             return event, False, idem_key
         except IntegrityError:
             self.db.rollback()
-            concurrent_existing = self.event_repo.get_by_idempotency_key(source.id, idem_key, db=self.db)
+            concurrent_existing = self.event_repo.get_by_idempotency_key(source_id, idem_key, db=self.db)
             if concurrent_existing is not None:
                 return concurrent_existing, True, idem_key
             raise

@@ -29,6 +29,14 @@ from app.models.operational_alert import (
     OperationalAlertType,
 )
 from app.models.review import ReviewOutcome, ReviewOutcomeType
+from app.models.simulation import (
+    DataSufficiencyTier,
+    IncomeSimulationRun,
+    ProjectionGranularity,
+    ScenarioConfidenceLabel,
+    SimulationHorizon,
+    SimulationStatus,
+)
 from app.models.student import (
     EvidenceProvenance,
     ExpenseCategory,
@@ -90,5 +98,11 @@ __all__ = [
     "RiskLevel",
     "ReviewOutcome",
     "ReviewOutcomeType",
+    "IncomeSimulationRun",
+    "SimulationStatus",
+    "SimulationHorizon",
+    "ProjectionGranularity",
+    "DataSufficiencyTier",
+    "ScenarioConfidenceLabel",
     "AuditLog",
 ]

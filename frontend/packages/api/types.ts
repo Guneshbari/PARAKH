@@ -930,3 +930,94 @@ export interface BackendIncomeSummaryResponse {
   primary_summary: BackendIncomeCurrencySummary;
   currency_summaries: Record<string, BackendIncomeCurrencySummary>;
 }
+
+// --- FlexiCredit Income Scenario Simulation (Priority 3) ---
+
+export type BackendSimulationHorizon = '1_MONTH' | '3_MONTHS' | '6_MONTHS';
+export type BackendProjectionGranularity = 'WEEKLY' | 'MONTHLY';
+
+export interface BackendSimulationRequest {
+  application_id?: string | null;
+  horizon?: BackendSimulationHorizon;
+  granularity?: BackendProjectionGranularity;
+  seed?: number;
+  fixed_baseline_monthly_override?: string | number | null;
+}
+
+export interface BackendScenarioPeriod {
+  period_index: number;
+  period_label: string;
+  projected_earned: string;
+  projected_cash_receipts: string;
+  cumulative_earned: string;
+  cumulative_cash_receipts: string;
+  is_gap_period?: boolean;
+}
+
+export interface BackendScenarioDetail {
+  scenario_type: 'OPTIMISTIC' | 'EXPECTED' | 'STRESS';
+  assumption_profile_id: string;
+  assumption_version: string;
+  seasonal_evidence_basis: string;
+  total_projected_earned: string;
+  total_projected_cash_receipts: string;
+  earned_but_delayed_beyond_horizon: string;
+  average_monthly_projected_earned: string;
+  payout_delay_days: number;
+  income_gaps: Array<{ week_index: number; gap_start: string; gap_end: string; duration_days: number; reason: string }>;
+  periods: BackendScenarioPeriod[];
+  weekly_periods: BackendScenarioPeriod[];
+  monthly_periods: BackendScenarioPeriod[];
+  source_projections: Array<{
+    source_id: string;
+    display_name: string;
+    baseline_weekly: string;
+    projected_earned: string;
+    projected_cash_receipts: string;
+  }>;
+  explanation: string;
+}
+
+export interface BackendSimulationRunResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  status: 'COMPLETED' | 'FAILED';
+  horizon: BackendSimulationHorizon;
+  granularity: BackendProjectionGranularity;
+  seed: number;
+  random_algorithm: string;
+  engine_version: string;
+  assumption_version: string;
+  currency: string;
+  business_timezone: string;
+  observation_window_start: string;
+  observation_window_end: string;
+  data_sufficiency: 'INSUFFICIENT_DATA' | 'LIMITED_DATA' | 'ADEQUATE_DATA' | 'STRONG_DATA';
+  confidence_label: 'LOW' | 'MODERATE' | 'HIGH';
+  fixed_baseline_monthly?: string | null;
+  optimistic_total_earned?: string | null;
+  expected_total_earned?: string | null;
+  stress_total_earned?: string | null;
+  result_payload?: {
+    fixed_monthly_income_baseline: {
+      label: string;
+      method: string;
+      monthly_amount: string;
+      horizon_total: string;
+      comparisons_vs_scenarios: Record<
+        string,
+        {
+          scenario_total_earned: string;
+          fixed_baseline_total: string;
+          absolute_difference: string;
+          percentage_difference?: string | null;
+        }
+      >;
+    };
+    scenarios: Record<'OPTIMISTIC' | 'EXPECTED' | 'STRESS', BackendScenarioDetail>;
+    limitations: string[];
+  } | null;
+  limitations?: string[] | null;
+  created_at: string;
+}

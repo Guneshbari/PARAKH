@@ -11,6 +11,8 @@ import {
   type BackendIncomeSourceCategory,
   type BackendIncomeSourceResponse,
   type BackendIncomeSummaryResponse,
+  type BackendSimulationRequest,
+  type BackendSimulationRunResponse,
 } from '@parakh/api';
 import { useAuth } from '@/components/auth/AuthContext';
 import { Card } from '@/components/ui/card';
@@ -18,6 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { IncomeSourceTimeline } from '@/components/shared/IncomeSourceTimeline';
+import { ScenarioComparisonPanel } from '@/components/shared/ScenarioComparisonPanel';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -35,6 +38,9 @@ export default function UserIncomePage() {
   const [summary, setSummary] = useState<BackendIncomeSummaryResponse | null>(null);
   const [selectedSourceId, setSelectedSourceId] = useState<string>('');
   const [events, setEvents] = useState<BackendIncomeEventResponse[]>([]);
+  const [simulations, setSimulations] = useState<BackendSimulationRunResponse[]>([]);
+  const [activeSimulation, setActiveSimulation] = useState<BackendSimulationRunResponse | null>(null);
+  const [isSimulating, setIsSimulating] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<string | null>(null);
@@ -55,12 +61,17 @@ export default function UserIncomePage() {
     setLoading(true);
     setError(null);
     try {
-      const [srcList, sum] = await Promise.all([
+      const [srcList, sum, simList] = await Promise.all([
         api.listIncomeSources(),
         api.getIncomeSummary(),
+        api.listIncomeSimulations().catch(() => []),
       ]);
       setSources(srcList);
       setSummary(sum);
+      setSimulations(simList);
+      if (simList.length > 0) {
+        setActiveSimulation((prev) => prev || simList[0]);
+      }
       if (srcList.length > 0) {
         const activeId = selectedSourceId || srcList[0].id;
         setSelectedSourceId(activeId);
@@ -162,6 +173,20 @@ export default function UserIncomePage() {
     }
   };
 
+  const handleRunSimulation = async (req: BackendSimulationRequest) => {
+    setIsSimulating(true);
+    setError(null);
+    try {
+      const created = await api.createIncomeSimulation(req);
+      setActiveSimulation(created);
+      setSimulations((prev) => [created, ...prev]);
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to run income simulation.');
+    } finally {
+      setIsSimulating(false);
+    }
+  };
+
   return (
     <div className="max-w-6xl mx-auto p-4 sm:p-6 space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -195,6 +220,14 @@ export default function UserIncomePage() {
       )}
 
       {summary && <IncomeSourceTimeline summary={summary} />}
+
+      <ScenarioComparisonPanel
+        runs={simulations}
+        activeRun={activeSimulation}
+        onSelectRun={setActiveSimulation}
+        onRunSimulation={handleRunSimulation}
+        isRunning={isSimulating}
+      />
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* Add Income Source */}
