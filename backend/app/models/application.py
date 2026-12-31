@@ -14,6 +14,7 @@ if TYPE_CHECKING:
     from app.models.consent import Consent
     from app.models.document_request import DocumentRequest
     from app.models.financial_signal import FinancialSignal
+    from app.models.income import IncomeSource
     from app.models.operational_alert import OperationalAlert
     from app.models.review import ReviewOutcome
     from app.models.submitted_document import SubmittedDocument
@@ -104,6 +105,11 @@ class Application(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     operational_alerts: Mapped[List["OperationalAlert"]] = relationship(
         "OperationalAlert",
+        back_populates="application",
+        passive_deletes=True,
+    )
+    income_sources: Mapped[List["IncomeSource"]] = relationship(
+        "IncomeSource",
         back_populates="application",
         passive_deletes=True,
     )

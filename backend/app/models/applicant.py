@@ -10,6 +10,7 @@ from app.models.base import Base, TimestampMixin, UUIDPrimaryKeyMixin
 if TYPE_CHECKING:
     from app.models.application import Application
     from app.models.consent import Consent
+    from app.models.income import IncomeSource
     from app.models.student import StudentProfile
     from app.models.user import User
 
@@ -79,5 +80,10 @@ class ApplicantProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
         "StudentProfile",
         back_populates="applicant_profile",
         uselist=False,
+        cascade="all, delete-orphan",
+    )
+    income_sources: Mapped[List["IncomeSource"]] = relationship(
+        "IncomeSource",
+        back_populates="applicant_profile",
         cascade="all, delete-orphan",
     )

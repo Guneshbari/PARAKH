@@ -27,7 +27,7 @@ Every priority in this programme MUST uphold the following invariants:
 | Priority | Title | Status | Dependencies | Specification | Completion Report |
 | :---: | :--- | :---: | :---: | :--- | :--- |
 | **1** | **System Audit & Integration Foundation** | `COMPLETED` *(with documented local env blockers)* | None | [PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md) | [COMPLETED_PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_01_SYSTEM_AUDIT_AND_FOUNDATION.md) |
-| **2** | **Multi-Source Income Aggregation** | `NOT_STARTED` | Priority 1 | *Planned* | *Pending* |
+| **2** | **Multi-Source Income Aggregation** | `COMPLETED` *(with documented local env blockers)* | Priority 1 | [PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md) | [COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md](file:///home/mandar/Desktop/mandar/Hackathons/PARAKH/docs/implementation-priorities/COMPLETED_PRIORITY_02_MULTI_SOURCE_INCOME_AGGREGATION.md) |
 | **3** | **Income Scenario Simulation** | `NOT_STARTED` | Priority 1, 2 | *Planned* | *Pending* |
 | **4** | **Dedicated Affordability Engine** | `NOT_STARTED` | Priority 1, 2, 3 | *Planned* | *Pending* |
 | **5** | **Comparison Dashboard & Explainable Report** | `NOT_STARTED` | Priority 1, 2, 3, 4 | *Planned* | *Pending* |

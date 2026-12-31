@@ -20,6 +20,7 @@ from app.services.audit import AuditService
 from app.services.consent import ConsentService
 from app.services.document_request import DocumentRequestService
 from app.services.financial_signal import FinancialSignalService
+from app.services.income_aggregation import IncomeAggregationService
 from app.services.model_version import ModelVersionService
 from app.services.operational_alert import OperationalAlertService
 from app.services.review import ReviewService
@@ -47,6 +48,7 @@ __all__ = [
     "get_application_service",
     "get_consent_service",
     "get_financial_signal_service",
+    "get_income_aggregation_service",
     "get_assessment_service",
     "get_model_version_service",
     "get_review_service",
@@ -88,6 +90,14 @@ def get_financial_signal_service(
 ) -> FinancialSignalService:
     """Dependency providing a FinancialSignalService instance with consent verification capability."""
     return FinancialSignalService(db=db, consent_service=consent_service)
+
+
+def get_income_aggregation_service(
+    db: Session = Depends(get_db),
+    consent_service: ConsentService = Depends(get_consent_service),
+) -> IncomeAggregationService:
+    """Dependency providing an IncomeAggregationService instance with consent verification."""
+    return IncomeAggregationService(db=db, consent_service=consent_service)
 
 
 def get_assessment_service(

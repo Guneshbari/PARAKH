@@ -12,6 +12,7 @@ import {
   User,
   History,
   GraduationCap,
+  Wallet,
   LucideIcon,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -108,6 +109,7 @@ export function Sidebar({ portal }: SidebarProps) {
 
   const gigWorkerLinks: NavLinkItem[] = [
     { href: '/user/dashboard', label: 'Applicant Dashboard', icon: Home },
+    { href: '/user/income', label: 'Income Sources', icon: Wallet },
     { href: '/user/applications', label: 'My Applications', icon: FileText },
     { href: '/user/applications/new', label: 'New Application', icon: PlusCircle, highlight: true },
     {

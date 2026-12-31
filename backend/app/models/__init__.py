@@ -12,6 +12,15 @@ from app.models.document_request import (
     DocumentType,
 )
 from app.models.financial_signal import FinancialSignal, SignalSource
+from app.models.income import (
+    IncomeEvent,
+    IncomeEventStatus,
+    IncomeEventType,
+    IncomeRecurrenceClassification,
+    IncomeSource,
+    IncomeSourceCategory,
+    IncomeSourceStatus,
+)
 from app.models.model_version import ModelVersion
 from app.models.operational_alert import (
     OperationalAlert,
@@ -65,6 +74,13 @@ __all__ = [
     "SubmittedDocument",
     "FinancialSignal",
     "SignalSource",
+    "IncomeSource",
+    "IncomeEvent",
+    "IncomeSourceCategory",
+    "IncomeSourceStatus",
+    "IncomeEventType",
+    "IncomeEventStatus",
+    "IncomeRecurrenceClassification",
     "ModelVersion",
     "OperationalAlert",
     "OperationalAlertType",

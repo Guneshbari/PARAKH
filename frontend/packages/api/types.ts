@@ -747,3 +747,186 @@ export interface BackendStudentDossierResponse {
   liquidity_records: BackendStudentLiquidityRecordResponse[];
   financial_summary: BackendStudentFinancialSummary;
 }
+
+// --- FlexiCredit Multi-Source Income Aggregation (Priority 2) ---
+
+export type BackendIncomeSourceCategory =
+  | 'DELIVERY_PLATFORM'
+  | 'RIDE_HAILING'
+  | 'FREELANCE'
+  | 'DAILY_WAGE'
+  | 'PART_TIME_EMPLOYMENT'
+  | 'OTHER_PLATFORM'
+  | 'OTHER';
+
+export type BackendIncomeSourceStatus = 'ACTIVE' | 'INACTIVE';
+
+export type BackendIncomeEventType =
+  | 'PAYOUT'
+  | 'BONUS'
+  | 'INCENTIVE'
+  | 'ADJUSTMENT'
+  | 'REVERSAL'
+  | 'REFUND';
+
+export type BackendIncomeEventStatus =
+  | 'PENDING'
+  | 'SETTLED'
+  | 'DELAYED'
+  | 'FAILED'
+  | 'REVERSED'
+  | 'REFUNDED';
+
+export interface BackendIncomeSourceCreate {
+  application_id?: string | null;
+  display_name: string;
+  source_identifier: string;
+  category: BackendIncomeSourceCategory;
+  currency?: string;
+  provenance?: BackendEvidenceProvenance;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+}
+
+export interface BackendIncomeSourceUpdate {
+  display_name?: string;
+  status?: BackendIncomeSourceStatus;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+}
+
+export interface BackendIncomeSourceResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  display_name: string;
+  source_identifier: string;
+  category: BackendIncomeSourceCategory;
+  currency: string;
+  status: BackendIncomeSourceStatus;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  expected_cadence_days?: number | null;
+  evidence_reference?: string | null;
+  observation_metadata?: Record<string, unknown> | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface BackendIncomeEventCreate {
+  external_event_id?: string | null;
+  sequence_discriminator?: string | null;
+  event_type?: BackendIncomeEventType;
+  status?: BackendIncomeEventStatus;
+  gross_amount: string | number;
+  currency?: string;
+  occurred_at: string;
+  settled_at?: string | null;
+  earning_period_start?: string | null;
+  earning_period_end?: string | null;
+  provenance?: BackendEvidenceProvenance;
+}
+
+export interface BackendIncomeEventResponse {
+  id: string;
+  income_source_id: string;
+  applicant_profile_id: string;
+  external_event_id?: string | null;
+  idempotency_key: string;
+  event_type: BackendIncomeEventType;
+  status: BackendIncomeEventStatus;
+  gross_amount: string;
+  currency: string;
+  normalized_amount?: string | null;
+  normalized_currency?: string | null;
+  occurred_at_utc: string;
+  settled_at_utc?: string | null;
+  original_timezone_offset?: string | null;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  data_quality_flags?: string[] | null;
+  created_at: string;
+}
+
+export interface BackendIncomeEventIngestResult {
+  event: BackendIncomeEventResponse;
+  is_duplicate: boolean;
+  idempotency_key: string;
+}
+
+export interface BackendIncomeSourceBreakdownItem {
+  source_id: string;
+  display_name: string;
+  category: BackendIncomeSourceCategory;
+  status: BackendIncomeSourceStatus;
+  provenance: BackendEvidenceProvenance;
+  verification_status: BackendVerificationStatus;
+  settled_gross: string;
+  reversals_and_refunds: string;
+  net_settled: string;
+  pending_amount: string;
+  delayed_amount: string;
+  event_count: number;
+  contribution_percentage: string;
+  recurrence_classification: string;
+}
+
+export interface BackendIncomeCurrencySummary {
+  currency: string;
+  income_basis: string;
+  total_settled_gross: string;
+  total_reversals_and_refunds: string;
+  net_settled_income: string;
+  pending_payout_amount: string;
+  delayed_payout_amount: string;
+  failed_payout_amount: string;
+  income_event_count: number;
+  data_completeness_score: string;
+  largest_source_contribution_pct: string;
+  source_concentration_hhi: string;
+  meaningful_source_count: number;
+  single_source_dependency_flag: boolean;
+  weekly_totals: Array<{
+    week_start: string;
+    settled_gross: string;
+    reversals_and_refunds: string;
+    net_settled: string;
+    pending_amount: string;
+    delayed_amount: string;
+  }>;
+  monthly_totals: Array<{
+    month: string;
+    settled_gross: string;
+    reversals_and_refunds: string;
+    net_settled: string;
+    pending_amount: string;
+    delayed_amount: string;
+  }>;
+  source_breakdown: BackendIncomeSourceBreakdownItem[];
+  data_quality_warnings: Array<{
+    code: string;
+    source_id?: string;
+    event_id?: string;
+    message: string;
+  }>;
+}
+
+export interface BackendIncomeSummaryResponse {
+  contract_version: string;
+  observation_window_start: string;
+  observation_window_end: string;
+  observation_days: number;
+  business_timezone: string;
+  primary_currency: string;
+  currencies_present: string[];
+  currency_limitation?: string | null;
+  distinct_active_source_count: number;
+  total_source_count: number;
+  verified_source_count: number;
+  recurrence_classification: string;
+  recurrence_confidence?: string | null;
+  recurrence_rationale: string;
+  recurrence_evidence_basis: Record<string, unknown>;
+  primary_summary: BackendIncomeCurrencySummary;
+  currency_summaries: Record<string, BackendIncomeCurrencySummary>;
+}

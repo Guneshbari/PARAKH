@@ -1089,6 +1089,65 @@ export class ParakhApiClient {
       }),
     });
   }
+
+  // --- FlexiCredit Multi-Source Income Aggregation (Priority 2) ---
+
+  async listIncomeSources(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendIncomeSourceResponse[]> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/sources${query}`, { method: 'GET' });
+  }
+
+  async createIncomeSource(
+    payload: import('./types').BackendIncomeSourceCreate
+  ): Promise<import('./types').BackendIncomeSourceResponse> {
+    return this.request('/api/v1/income/sources', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async updateIncomeSource(
+    sourceId: string,
+    payload: import('./types').BackendIncomeSourceUpdate
+  ): Promise<import('./types').BackendIncomeSourceResponse> {
+    return this.request(`/api/v1/income/sources/${encodeURIComponent(sourceId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listIncomeEvents(
+    sourceId: string,
+    limit = 100
+  ): Promise<import('./types').BackendIncomeEventResponse[]> {
+    return this.request(
+      `/api/v1/income/sources/${encodeURIComponent(sourceId)}/events?limit=${limit}`,
+      { method: 'GET' }
+    );
+  }
+
+  async ingestIncomeEvent(
+    sourceId: string,
+    payload: import('./types').BackendIncomeEventCreate
+  ): Promise<import('./types').BackendIncomeEventIngestResult> {
+    return this.request(`/api/v1/income/sources/${encodeURIComponent(sourceId)}/events`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async getIncomeSummary(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendIncomeSummaryResponse> {
+    const query = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/income/summary${query}`, { method: 'GET' });
+  }
 }
 
 // Singleton instance & factory

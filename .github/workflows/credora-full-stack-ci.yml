@@ -44,6 +44,7 @@ jobs:
             tests/test_mock_assessment_engine.py \
             tests/test_models.py \
             tests/test_persistence.py \
+            tests/test_priority02_income_aggregation.py \
             tests/test_repositories.py \
             tests/test_schemas.py \
             tests/test_segment01_security.py \
@@ -109,7 +110,7 @@ jobs:
           alembic upgrade head
           CURRENT=$(alembic current | awk '{print $1}' | tail -n 1)
           echo "Alembic current revision: $CURRENT"
-          test "$CURRENT" = "b2c3d4e5f6a7"
+          test "$CURRENT" = "c3d4e5f6a7b8"
       - name: Verify live PostgreSQL check_consent_has_owner constraint
         run: |
           python - <<'EOF'
@@ -168,6 +169,7 @@ jobs:
             tests/test_database.py \
             tests/test_repositories.py \
             tests/test_persistence.py \
+            tests/test_priority02_income_aggregation.py \
             tests/test_services.py \
             tests/test_consent_privacy.py \
             tests/test_document_requests.py \
