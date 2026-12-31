@@ -100,10 +100,10 @@ def test_alembic_single_head_and_lineage_chain_through_priority3() -> None:
     cfg = Config(str(BACKEND_DIR / "alembic.ini"))
     script = ScriptDirectory.from_config(cfg)
     heads = script.get_heads()
-    assert heads == ["e5f6a7b8c9d0"], f"Expected single head e5f6a7b8c9d0, got: {heads}"
+    assert heads == ["f6a7b8c9d0e1"], f"Expected single head f6a7b8c9d0e1, got: {heads}"
 
     revs = [rev.revision for rev in script.walk_revisions()]
-    for expected in ("e7f5b0c34d16", "f1a2b3c4d5e6", "a1b2c3d4e5f6", "b2c3d4e5f6a7", "c3d4e5f6a7b8", "d4e5f6a7b8c9", "e5f6a7b8c9d0"):
+    for expected in ("e7f5b0c34d16", "f1a2b3c4d5e6", "a1b2c3d4e5f6", "b2c3d4e5f6a7", "c3d4e5f6a7b8", "d4e5f6a7b8c9", "e5f6a7b8c9d0", "f6a7b8c9d0e1"):
         assert expected in revs, f"Missing expected revision {expected} in Alembic walk_revisions"
 
 
@@ -112,7 +112,7 @@ def test_alembic_single_head_and_lineage_chain_through_priority3() -> None:
 def test_verify_s02_04_historical_migration_upgrade_from_predecessor(predecessor_rev: str) -> None:
     """VERIFY-S02-04: Upgrade disposable PG 16 DB from each predecessor head to current single head."""
     expected_head = _get_single_alembic_head()
-    assert expected_head == "e5f6a7b8c9d0"
+    assert expected_head == "f6a7b8c9d0e1"
     base_dsn = _sync_psycopg_dsn(settings.DATABASE_URL)
     temp_db = f"credora_s13_{predecessor_rev}_{uuid.uuid4().hex[:8]}"
     temp_sa_url = _replace_db_name(settings.DATABASE_URL, temp_db)

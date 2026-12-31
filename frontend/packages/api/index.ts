@@ -1257,6 +1257,44 @@ export class ParakhApiClient {
       }
     );
   }
+
+  // --- FlexiCredit Adaptive Repayment Optimization (Priority 6) ---
+
+  async createRepaymentOptimization(
+    payload: import('./types').BackendRepaymentOptimizationRequest
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse> {
+    return this.request('/api/v1/repayment/optimizations', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async listRepaymentOptimizations(
+    applicantProfileId?: string
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse[]> {
+    const q = applicantProfileId
+      ? `?applicant_profile_id=${encodeURIComponent(applicantProfileId)}`
+      : '';
+    return this.request(`/api/v1/repayment/optimizations${q}`, { method: 'GET' });
+  }
+
+  async getRepaymentOptimization(
+    optimizationId: string
+  ): Promise<import('./types').BackendRepaymentOptimizationResponse> {
+    return this.request(`/api/v1/repayment/optimizations/${encodeURIComponent(optimizationId)}`, {
+      method: 'GET',
+    });
+  }
+
+  async getRepaymentPlanDetail(
+    optimizationId: string,
+    planId: string
+  ): Promise<import('./types').BackendRepaymentPlanDetail> {
+    return this.request(
+      `/api/v1/repayment/optimizations/${encodeURIComponent(optimizationId)}/plans/${encodeURIComponent(planId)}`,
+      { method: 'GET' }
+    );
+  }
 }
 
 // Singleton instance & factory

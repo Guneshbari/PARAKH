@@ -26,6 +26,7 @@ import { IncomeSourceTimeline } from '@/components/shared/IncomeSourceTimeline';
 import { ScenarioComparisonPanel } from '@/components/shared/ScenarioComparisonPanel';
 import { AffordabilityAssessmentCard } from '@/components/shared/AffordabilityAssessmentCard';
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
+import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
 
 const CATEGORIES: BackendIncomeSourceCategory[] = [
   'DELIVERY_PLATFORM',
@@ -294,6 +295,15 @@ export default function UserIncomePage() {
           comparison={comparison}
           onDownloadPdf={handleDownloadPdf}
           isDownloadingPdf={isDownloadingPdf}
+        />
+      )}
+
+      {affordability && (
+        <RepaymentOptimizerPanel
+          affordabilityAssessmentId={affordability.id}
+          simulationRunId={activeSimulation?.id || affordability.simulation_run_id}
+          currency={affordability.currency}
+          isReviewer={false}
         />
       )}
 

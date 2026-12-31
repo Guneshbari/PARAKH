@@ -1278,3 +1278,118 @@ export interface BackendFlexiCreditReviewerRunResponse {
   affordability_assessment_id: string;
   comparison: BackendFlexiCreditComparisonResponse;
 }
+
+// --- FlexiCredit Adaptive Repayment Optimization (Priority 6) ---
+
+export type BackendRepaymentFrequency = 'MONTHLY' | 'BIWEEKLY' | 'WEEKLY';
+export type BackendFeeTreatment = 'UPFRONT' | 'FINANCED';
+export type BackendFeasibilityStatus = 'FEASIBLE' | 'INFEASIBLE' | 'INSUFFICIENT_EVIDENCE';
+export type BackendOptimizationOutcomeStatus =
+  | 'FEASIBLE_PLANS_FOUND'
+  | 'NO_FEASIBLE_PLAN'
+  | 'INSUFFICIENT_EVIDENCE';
+
+export interface BackendRepaymentOptimizationRequest {
+  applicant_profile_id?: string | null;
+  affordability_assessment_id?: string | null;
+  simulation_run_id?: string | null;
+  currency?: string;
+  principals: Array<string | number>;
+  annual_interest_rates_pct: Array<string | number>;
+  flat_fee?: string | number;
+  percentage_fee_pct?: string | number;
+  fee_treatments?: BackendFeeTreatment[];
+  tenures_months: number[];
+  frequencies: BackendRepaymentFrequency[];
+  start_dates: string[];
+  preferred_tenure_months?: number | null;
+  preferred_frequency?: BackendRepaymentFrequency | null;
+  preferred_start_date?: string | null;
+  max_acceptable_total_repayment?: string | number | null;
+  max_acceptable_total_interest?: string | number | null;
+  preferred_max_installment?: string | number | null;
+}
+
+export interface BackendRepaymentConstraintCheck {
+  code: string;
+  name: string;
+  passed: boolean;
+  is_missing_evidence: boolean;
+  actual_value?: string | null;
+  threshold_value?: string | null;
+  unit: string;
+  message: string;
+}
+
+export interface BackendRepaymentPlanSummary {
+  id: string;
+  optimization_run_id: string;
+  candidate_id: string;
+  feasibility_status: BackendFeasibilityStatus;
+  rank_position?: number | null;
+  ranking_score?: string | null;
+  is_user_preferred: boolean;
+  principal: string;
+  annual_interest_rate_pct: string;
+  effective_annual_rate_pct: string;
+  flat_fee: string;
+  percentage_fee_pct: string;
+  fee_treatment: BackendFeeTreatment;
+  total_fees: string;
+  tenure_months: number;
+  tenure_periods: number;
+  repayment_frequency: BackendRepaymentFrequency;
+  start_date: string;
+  periodic_installment: string;
+  monthly_equivalent_installment: string;
+  total_interest: string;
+  total_repayment: string;
+  expected_installment_to_income?: string | null;
+  stress_installment_to_income?: string | null;
+  expected_total_dti?: string | null;
+  stress_total_dti?: string | null;
+  expected_headroom?: string | null;
+  stress_headroom?: string | null;
+  liquidity_reserve_headroom?: string | null;
+  constraints_snapshot: BackendRepaymentConstraintCheck[];
+  ranking_breakdown?: Record<string, string> | null;
+  explanation: string;
+}
+
+export interface BackendRepaymentScheduleEntry {
+  installment_number: number;
+  repayment_date: string;
+  opening_principal: string;
+  accrued_interest: string;
+  fees_due: string;
+  installment_amount: string;
+  principal_repaid: string;
+  interest_paid: string;
+  closing_principal: string;
+}
+
+export interface BackendRepaymentPlanDetail extends BackendRepaymentPlanSummary {
+  schedule_entries: BackendRepaymentScheduleEntry[];
+}
+
+export interface BackendRepaymentOptimizationResponse {
+  id: string;
+  applicant_profile_id: string;
+  application_id?: string | null;
+  affordability_assessment_id: string;
+  simulation_run_id?: string | null;
+  applicant_segment: string;
+  outcome_status: BackendOptimizationOutcomeStatus;
+  policy_version: string;
+  ranking_policy_version: string;
+  currency: string;
+  total_candidates: number;
+  feasible_count: number;
+  infeasible_count: number;
+  insufficient_evidence_count: number;
+  search_space_snapshot: Record<string, unknown>;
+  policy_snapshot: Record<string, unknown>;
+  summary: string;
+  created_at: string;
+  plans: BackendRepaymentPlanSummary[];
+}

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from app.models.application import Application
     from app.models.consent import Consent
     from app.models.income import IncomeSource
+    from app.models.repayment import RepaymentOptimizationRun
     from app.models.simulation import IncomeSimulationRun
     from app.models.student import StudentProfile
     from app.models.user import User
@@ -96,6 +97,11 @@ class ApplicantProfile(Base, UUIDPrimaryKeyMixin, TimestampMixin):
     )
     affordability_assessments: Mapped[List["AffordabilityAssessment"]] = relationship(
         "AffordabilityAssessment",
+        back_populates="applicant_profile",
+        cascade="all, delete-orphan",
+    )
+    repayment_optimization_runs: Mapped[List["RepaymentOptimizationRun"]] = relationship(
+        "RepaymentOptimizationRun",
         back_populates="applicant_profile",
         cascade="all, delete-orphan",
     )

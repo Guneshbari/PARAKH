@@ -12,6 +12,7 @@ from app.api.v1.flexicredit_reports import router as flexicredit_reports_router
 from app.api.v1.income import router as income_router
 from app.api.v1.simulations import router as simulations_router
 from app.api.v1.model_versions import router as model_versions_router
+from app.api.v1.repayment import router as repayment_router
 from app.api.v1.reviews import router as reviews_router
 from app.api.v1.students import router as students_router
 from app.api.v1.users import router as users_router
@@ -35,6 +36,7 @@ v1_router.include_router(income_router)
 v1_router.include_router(simulations_router)
 v1_router.include_router(affordability_router)
 v1_router.include_router(flexicredit_reports_router)
+v1_router.include_router(repayment_router)
 v1_router.include_router(assessments_router)
 v1_router.include_router(model_versions_router)
 v1_router.include_router(reviews_router)

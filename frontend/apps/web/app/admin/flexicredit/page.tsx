@@ -14,6 +14,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { FlexiCreditComparisonDashboard } from '@/components/shared/FlexiCreditComparisonDashboard';
+import { RepaymentOptimizerPanel } from '@/components/shared/RepaymentOptimizerPanel';
 
 export default function AdminFlexiCreditDemoPage() {
   const { user, isLoading: authLoading } = useAuth();
@@ -222,6 +223,16 @@ export default function AdminFlexiCreditDemoPage() {
           comparison={comparison}
           onDownloadPdf={handleDownloadPdf}
           isDownloadingPdf={downloading}
+        />
+      )}
+
+      {selectedProfileId && comparison && (
+        <RepaymentOptimizerPanel
+          applicantProfileId={selectedProfileId}
+          affordabilityAssessmentId={comparison.source_identifiers.affordability_assessment_id}
+          simulationRunId={comparison.source_identifiers.simulation_run_id}
+          currency={comparison.currency}
+          isReviewer={true}
         />
       )}
     </div>

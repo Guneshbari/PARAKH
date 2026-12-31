@@ -23,6 +23,14 @@ from app.models.income import (
     IncomeSourceStatus,
 )
 from app.models.model_version import ModelVersion
+from app.models.repayment import (
+    FeasibilityStatus,
+    FeeTreatment,
+    OptimizationOutcomeStatus,
+    RepaymentFrequency,
+    RepaymentOptimizationRun,
+    RepaymentPlanCandidate,
+)
 from app.models.operational_alert import (
     OperationalAlert,
     OperationalAlertSeverity,
