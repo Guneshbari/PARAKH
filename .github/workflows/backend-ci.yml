@@ -21,7 +21,7 @@ jobs:
       - name: Install backend dependencies and pytest
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt pytest
+          pip install -r requirements-dev.txt
       - name: Run runnable backend regression suite
         run: |
           pytest tests/test_assessment_engine.py tests/test_consent_privacy.py \

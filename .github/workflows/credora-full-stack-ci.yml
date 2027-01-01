@@ -28,7 +28,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
       - name: Run backend security, API, student, ML-pipeline & deployment tests
         run: |
           mkdir -p test-results
@@ -109,7 +109,7 @@ jobs:
       - name: Install backend dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r requirements.txt
+          pip install -r requirements-dev.txt
       - name: Run Alembic migrations and verify single head
         id: alembic_migrate
         run: |
@@ -208,7 +208,7 @@ jobs:
       - name: Install backend and ML dependencies
         run: |
           python -m pip install --upgrade pip
-          pip install -r backend/requirements.txt -r requirements-ml.txt
+          pip install -r backend/requirements-dev.txt -r requirements-ml.txt
       - name: Verify frozen ML artifact SHA-256 hashes (before)
         run: |
           python - <<'EOF'
