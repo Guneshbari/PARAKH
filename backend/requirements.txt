@@ -17,6 +17,3 @@ shap
 pandas
 pyarrow
 joblib
-pytest
-pytest-asyncio
-httpx

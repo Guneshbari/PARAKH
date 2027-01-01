@@ -62,7 +62,7 @@ class TestContainerAndReadinessContracts:
         assert "adduser --system --ingroup appgroup appuser" in dockerfile
         assert "USER appuser" in dockerfile
         assert "/data/documents" in dockerfile
-        assert "http://localhost:8000/ready" in dockerfile
+        assert "http://localhost:{port}/ready" in dockerfile or "http://localhost:8000/ready" in dockerfile
 
     def test_frontend_dockerfile_uses_non_root_user(self):
         dockerfile = (REPO_ROOT / "frontend" / "Dockerfile").read_text(encoding="utf-8")

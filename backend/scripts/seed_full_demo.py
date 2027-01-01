@@ -34,14 +34,12 @@ from datetime import date, datetime, timedelta, timezone
 from decimal import Decimal
 from pathlib import Path
 
+SCRIPT_DIR = Path(__file__).resolve().parent
 ROOT = Path(__file__).resolve().parents[2]
 BACKEND = ROOT / "backend"
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-if str(BACKEND) not in sys.path:
-    sys.path.insert(0, str(BACKEND))
-if str(BACKEND / "scripts") not in sys.path:
-    sys.path.insert(0, str(BACKEND / "scripts"))
+for _p in (SCRIPT_DIR, ROOT, BACKEND, BACKEND / "scripts"):
+    if _p.exists() and str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -92,7 +90,8 @@ from app.services.assessment import AssessmentService
 from seed_demo_data import DEMO_APPLICANTS
 
 NOW = datetime.now(timezone.utc)
-DEMO_PASSWORD = "Password123!"
+DEMO_PASSWORD = os.environ.get("DEMO_PASSWORD", "Password123!")
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD", "AdminPassword123!")
 REVIEWER_EMAIL = "reviewer@parakh.internal"
 ADMIN_EMAIL = "admin@parakh.com"
 ARJUN_EMAIL = "arjun.verma@example.com"
@@ -514,6 +513,18 @@ def seed_all() -> None:
             db.add(reviewer)
             db.flush()
 
+        admin_user = db.scalar(select(User).where(User.email == ADMIN_EMAIL))
+        if not admin_user:
+            admin_user = User(
+                id=uuid.uuid4(),
+                email=ADMIN_EMAIL,
+                password_hash=hash_password(ADMIN_PASSWORD),
+                role=UserRole.ADMIN,
+                is_active=True,
+            )
+            db.add(admin_user)
+            db.flush()
+
         model_version = db.scalar(select(ModelVersion).where(ModelVersion.is_active.is_(True)))
         if not model_version:
             model_version = ModelVersion(
@@ -531,8 +542,18 @@ def seed_all() -> None:
         assessed_apps = 0
         failed_assessments: list[str] = []
 
-        # 1) Enrich primary frontend demo applicant: arjun.verma@example.com
+        # 1) Create/enrich primary frontend demo applicant: arjun.verma@example.com
         arjun_user = db.scalar(select(User).where(User.email == ARJUN_EMAIL))
+        if not arjun_user:
+            arjun_user = User(
+                id=uuid.uuid4(),
+                email=ARJUN_EMAIL,
+                password_hash=pw_hash,
+                role=UserRole.APPLICANT,
+                is_active=True,
+            )
+            db.add(arjun_user)
+            db.flush()
         if arjun_user:
             arjun_profile = db.scalar(select(ApplicantProfile).where(ApplicantProfile.user_id == arjun_user.id))
             if not arjun_profile:
@@ -607,10 +628,58 @@ def seed_all() -> None:
                 except Exception as exc:
                     failed_assessments.append(f"{ARJUN_EMAIL}: {exc}")
 
-        # 2) Enrich primary frontend demo student: student.demo@credora.example
+        # 2) Create/enrich primary frontend demo student: student.demo@credora.example
         stu_user = db.scalar(select(User).where(User.email == STUDENT_DEMO_EMAIL))
+        if not stu_user:
+            stu_user = User(
+                id=uuid.uuid4(),
+                email=STUDENT_DEMO_EMAIL,
+                password_hash=pw_hash,
+                role=UserRole.APPLICANT,
+                is_active=True,
+            )
+            db.add(stu_user)
+            db.flush()
         if stu_user:
             stu_profile = db.scalar(select(ApplicantProfile).where(ApplicantProfile.user_id == stu_user.id))
+            if not stu_profile:
+                stu_profile = ApplicantProfile(
+                    id=uuid.uuid4(),
+                    user_id=stu_user.id,
+                    applicant_segment=ApplicantSegment.STUDENT,
+                    business_or_loan_purpose="Semester Tuition & Research Hardware",
+                )
+                db.add(stu_profile)
+                db.flush()
+            stu_rec = db.scalar(select(StudentProfile).where(StudentProfile.applicant_profile_id == stu_profile.id))
+            if not stu_rec:
+                stu_rec = StudentProfile(
+                    id=uuid.uuid4(),
+                    applicant_profile_id=stu_profile.id,
+                    institution_name="National Institute of Technology",
+                    institution_type="UNIVERSITY",
+                    course_or_programme="Computer Science & Engineering",
+                    degree="B.Tech",
+                    academic_year=3,
+                    semester=6,
+                    enrolment_status="ENROLLED",
+                    expected_graduation_date=date(2027, 6, 30),
+                    city="Pune",
+                    expected_repayment_source="Summer internship stipend & merit scholarship",
+                )
+                db.add(stu_rec)
+                db.flush()
+            _ensure_student_financials(
+                db,
+                stu_rec,
+                label="student-demo",
+                primary_funding=12000.0,
+                secondary_funding=6500.0,
+                living_expense=8500.0,
+                education_expense=3000.0,
+                savings_balance=28000.0,
+                verified=True,
+            )
             if stu_profile:
                 stu_app = db.scalar(select(Application).where(Application.applicant_profile_id == stu_profile.id))
                 if not stu_app:

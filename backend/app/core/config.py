@@ -75,8 +75,8 @@ class Settings(BaseSettings):
     DATABASE_URL: str = (
         "postgresql+psycopg://parakh:parakh_password@localhost:5432/parakh"
     )
-    DB_POOL_SIZE: int = 10
-    DB_MAX_OVERFLOW: int = 20
+    DB_POOL_SIZE: int = 1
+    DB_MAX_OVERFLOW: int = 0
     DB_POOL_TIMEOUT: int = 30
     DB_POOL_RECYCLE: int = 1800
 
@@ -109,6 +109,13 @@ class Settings(BaseSettings):
     def validate_production_secrets(self) -> "Settings":
         if self.JWT_ALGORITHM != "HS256":
             raise ValueError("JWT_ALGORITHM must be 'HS256'.")
+
+        # Normalize PostgreSQL driver prefix for SQLAlchemy + psycopg v3 in all environments
+        raw_db_url = (self.DATABASE_URL or "").strip()
+        if raw_db_url.startswith("postgres://"):
+            self.DATABASE_URL = "postgresql+psycopg://" + raw_db_url[len("postgres://") :]
+        elif raw_db_url.startswith("postgresql://"):
+            self.DATABASE_URL = "postgresql+psycopg://" + raw_db_url[len("postgresql://") :]
 
         if self.APP_ENV.lower().strip() == "production":
             if self.DEBUG:

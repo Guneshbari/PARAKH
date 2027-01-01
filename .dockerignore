@@ -1,0 +1,39 @@
+# Root .dockerignore for backend/Dockerfile (repo-root build context)
+.git
+.gitignore
+.github
+.agents
+.impeccable
+
+# Frontend & JS artifacts (not needed in backend image)
+frontend
+node_modules
+.next
+dist
+build
+coverage
+
+# Python caches, virtualenvs, and local tests
+__pycache__
+*.py[cod]
+*$py.class
+*.so
+.pytest_cache
+.mypy_cache
+.ruff_cache
+.venv
+venv
+env
+backend/tests
+tests
+
+# Dev / research / non-runtime directories
+docs
+benchmarks
+experiments
+scripts
+*.md
+*.log
+.env
+.env.*
+!.env.example

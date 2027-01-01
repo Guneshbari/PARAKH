@@ -7,6 +7,11 @@ from app.models.base import Base
 
 # Create SQLAlchemy engine using configured DATABASE_URL
 # pool_pre_ping=True tests connections for liveness before checking them out
+_connect_args = (
+    {"connect_timeout": 10}
+    if settings.DATABASE_URL.startswith("postgresql")
+    else {}
+)
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
@@ -14,6 +19,7 @@ engine = create_engine(
     max_overflow=settings.DB_MAX_OVERFLOW,
     pool_timeout=settings.DB_POOL_TIMEOUT,
     pool_recycle=settings.DB_POOL_RECYCLE,
+    connect_args=_connect_args,
 )
 
 # Session factory for generating independent database sessions

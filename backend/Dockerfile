@@ -44,8 +44,8 @@ USER appuser
 EXPOSE 8000
 
 # Readiness health check (verifies process + DB connectivity)
-HEALTHCHECK --interval=5s --timeout=3s --retries=10 --start-period=5s \
-    CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')" || exit 1
+HEALTHCHECK --interval=10s --timeout=5s --retries=6 --start-period=15s \
+    CMD python -c "import os, urllib.request; port=os.environ.get('PORT','8000'); urllib.request.urlopen(f'http://localhost:{port}/ready')" || exit 1
 
 ENTRYPOINT ["./docker-entrypoint.sh"]
 
