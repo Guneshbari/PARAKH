@@ -708,6 +708,13 @@ export interface AdaptedPortfolioAnalytics {
     avgScore: number | null;
   }[];
   sectorRisk: AdaptedSectorRisk[];
+  reboundTrajectory: {
+    day: string;
+    dayIndex: number;
+    lowerRisk: number | null;
+    moderateRisk: number | null;
+    higherRisk: number | null;
+  }[];
 }
 
 export interface AdaptedSectorRisk {
@@ -828,6 +835,13 @@ export function adaptPortfolioAnalytics(backend: BackendPortfolioAnalytics): Ada
     scoreDistribution,
     monthlyVolume,
     sectorRisk: adaptSectorRisk(backend.sector_risk || []),
+    reboundTrajectory: (backend.rebound_trajectory || []).map((pt) => ({
+      day: pt.day,
+      dayIndex: pt.day_index,
+      lowerRisk: pt.lower_risk ?? null,
+      moderateRisk: pt.moderate_risk ?? null,
+      higherRisk: pt.higher_risk ?? null,
+    })),
   };
 }
 

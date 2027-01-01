@@ -484,7 +484,7 @@ export default function NewApplicationPage() {
                   placeholder="e.g. Arjun Verma"
                 />
                 {errors.fullName && (
-                  <span className="text-xs text-red-500 flex items-center gap-1">
+                  <span className="text-xs text-destructive flex items-center gap-1">
                     <AlertCircle className="size-3" /> {errors.fullName}
                   </span>
                 )}
@@ -502,7 +502,7 @@ export default function NewApplicationPage() {
                     maxLength={10}
                   />
                   {errors.phone && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.phone}
                     </span>
                   )}
@@ -518,7 +518,7 @@ export default function NewApplicationPage() {
                     placeholder="e.g. Bengaluru, Mumbai, Delhi"
                   />
                   {errors.city && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.city}
                     </span>
                   )}
@@ -584,7 +584,7 @@ export default function NewApplicationPage() {
                     placeholder="e.g. Swiggy, Zomato, Urban Company, Kirana"
                   />
                   {errors.primaryPlatform && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.primaryPlatform}
                     </span>
                   )}
@@ -601,7 +601,7 @@ export default function NewApplicationPage() {
                     placeholder="e.g. 18"
                   />
                   {errors.tenureMonths && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.tenureMonths}
                     </span>
                   )}
@@ -668,7 +668,7 @@ export default function NewApplicationPage() {
                     placeholder="e.g. 52000"
                   />
                   {errors.averageMonthlyIncome && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.averageMonthlyIncome}
                     </span>
                   )}
@@ -685,7 +685,7 @@ export default function NewApplicationPage() {
                     placeholder="e.g. 34000 (rainy season/downtime)"
                   />
                   {errors.lowestMonthIncome && (
-                    <span className="text-xs text-red-500 flex items-center gap-1">
+                    <span className="text-xs text-destructive flex items-center gap-1">
                       <AlertCircle className="size-3" /> {errors.lowestMonthIncome}
                     </span>
                   )}
@@ -810,7 +810,7 @@ export default function NewApplicationPage() {
                   placeholder="e.g. 35000"
                 />
                 {errors.requestedAmount && (
-                  <span className="text-xs text-red-500 flex items-center gap-1">
+                  <span className="text-xs text-destructive flex items-center gap-1">
                     <AlertCircle className="size-3" /> {errors.requestedAmount}
                   </span>
                 )}
@@ -826,7 +826,7 @@ export default function NewApplicationPage() {
                   placeholder="e.g. EV Battery Swap, Inventory, Tools"
                 />
                 {errors.purpose && (
-                  <span className="text-xs text-red-500 flex items-center gap-1">
+                  <span className="text-xs text-destructive flex items-center gap-1">
                     <AlertCircle className="size-3" /> {errors.purpose}
                   </span>
                 )}
@@ -870,7 +870,7 @@ export default function NewApplicationPage() {
                 </span>
               </label>
               {errors.consentGiven && (
-                <span className="text-xs text-red-500 block pl-7">
+                <span className="text-xs text-destructive block pl-7">
                   {errors.consentGiven}
                 </span>
               )}

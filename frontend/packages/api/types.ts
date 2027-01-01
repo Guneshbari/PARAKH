@@ -519,6 +519,13 @@ export interface BackendPortfolioAnalytics {
   score_distribution: BackendScoreBucket[];
   monthly_volume: BackendMonthlyVolume[];
   sector_risk: BackendSectorRiskItem[];
+  rebound_trajectory?: Array<{
+    day: string;
+    day_index: number;
+    lower_risk?: number | null;
+    moderate_risk?: number | null;
+    higher_risk?: number | null;
+  }>;
 }
 
 export interface PortfolioAnalyticsQueryParams {
@@ -1589,4 +1596,23 @@ export interface BackendFairnessEvaluationResponse {
   limitations: string[];
   governance_disclaimer: string;
   created_at: string;
+}
+
+export interface BackendWarningNotificationResponse {
+  id: string;
+  warning_id: string;
+  applicant_profile_id: string;
+  channel: string;
+  event_type: string;
+  title: string;
+  preview_message: string;
+  is_read: boolean;
+  read_at?: string | null;
+  created_at: string;
+}
+
+export interface BackendExplanationLocalesResponse {
+  supported_locales?: string[];
+  locales?: Array<{ code: string; label?: string; native_label?: string }>;
+  default_locale?: string;
 }

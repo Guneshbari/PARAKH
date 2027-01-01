@@ -475,7 +475,7 @@ export default function UserIncomePage() {
                   >
                     {s.display_name}
                   </button>
-                  <Badge variant="outline" className="text-[10px]">
+                  <Badge variant="outline" className="text-[11px]">
                     {s.status}
                   </Badge>
                   <button

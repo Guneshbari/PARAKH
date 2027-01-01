@@ -208,6 +208,8 @@ export default function AdminModelInsightsPage() {
     const modelId = activeModel.id;
     const subgroupField = activeCategory.subgroupField;
     async function loadFairness() {
+      setFairnessLoading(true);
+      setFairnessError(null);
       try {
         const result = await api.runFairnessAudit(modelId, {
           subgroup_field: subgroupField,
@@ -238,6 +240,8 @@ export default function AdminModelInsightsPage() {
     let cancelled = false;
     const modelId = activeModel.id;
     async function loadShap() {
+      setIsComputingShap(true);
+      setShapError(null);
       try {
         const result = await api.getGlobalSHAP(modelId);
         if (!cancelled) {
@@ -607,7 +611,7 @@ export default function AdminModelInsightsPage() {
             {/* Background track */}
             <div className="h-3 w-full rounded-full bg-surface border border-border overflow-hidden flex">
               <div className="w-[30%] bg-rose-500/20" title="Adverse Impact Zone (< 0.80)" />
-              <div className="w-[45%] bg-emerald-500/25 border-x border-emerald-500/40 relative flex items-center justify-center text-[10px] text-emerald-600 dark:text-emerald-400 font-mono font-bold" title="Equitable Corridor (0.80 - 1.25)">
+              <div className="w-[45%] bg-emerald-500/25 border-x border-emerald-500/40 relative flex items-center justify-center text-[11px] text-emerald-600 dark:text-emerald-400 font-mono font-bold" title="Equitable Corridor (0.80 - 1.25)">
                 Equitable Corridor (80% - 125%)
               </div>
               <div className="w-[25%] bg-rose-500/20" title="Adverse Impact Zone (> 1.25)" />
@@ -648,7 +652,7 @@ export default function AdminModelInsightsPage() {
                   <Icon className="size-3.5" />
                   <span>{cat.name}</span>
                   {catResult?.demographic_parity_ratio !== null && catResult?.demographic_parity_ratio !== undefined && (
-                    <Badge variant={isSelected ? "outline" : "secondary"} className="text-[10px] py-0 px-1.5 border-current font-mono">
+                    <Badge variant={isSelected ? "outline" : "secondary"} className="text-[11px] py-0 px-1.5 border-current font-mono">
                       DPR {catResult.demographic_parity_ratio.toFixed(2)}
                     </Badge>
                   )}
@@ -876,11 +880,11 @@ export default function AdminModelInsightsPage() {
                       <th className="py-3 px-4">Feature Name</th>
                       <th className="py-3 px-4 font-mono text-right">
                         Mean |SHAP|
-                        <span className="block text-[10px] font-normal normal-case text-foreground-secondary/70">Primary importance</span>
+                        <span className="block text-[11px] font-normal normal-case text-foreground-secondary/70">Primary importance</span>
                       </th>
                       <th className="py-3 px-4 font-mono text-right">
                         Mean SHAP
-                        <span className="block text-[10px] font-normal normal-case text-foreground-secondary/70">Signed direction</span>
+                        <span className="block text-[11px] font-normal normal-case text-foreground-secondary/70">Signed direction</span>
                       </th>
                       <th className="py-3 px-4">Direction</th>
                       <th className="py-3 px-4">Importance Bar</th>
@@ -908,7 +912,7 @@ export default function AdminModelInsightsPage() {
                           <td className="py-2.5 px-4 text-xs">
                             <Badge
                               variant={isRiskIncreasing ? 'riskHigher' : 'riskLower'}
-                              className="text-[10px] py-0 px-1.5 font-medium"
+                              className="text-[11px] py-0 px-1.5 font-medium"
                             >
                               {isRiskIncreasing ? '↑ Risk' : '↓ Risk'}
                             </Badge>
@@ -965,7 +969,7 @@ export default function AdminModelInsightsPage() {
               variant="ghost"
               size="sm"
               onClick={() => setActionMessage(null)}
-              className="text-foreground-secondary hover:text-foreground text-xs h-6 px-2"
+              className="text-foreground-secondary hover:text-foreground text-xs h-8 px-2.5"
             >
               Dismiss
             </Button>
@@ -1017,7 +1021,7 @@ export default function AdminModelInsightsPage() {
                       size="sm"
                       onClick={() => handleActivateModelVersion(mv.id)}
                       disabled={isActivatingId === mv.id}
-                      className="rounded-full gap-1 text-xs text-foreground border-border hover:bg-surface-highlight h-7 px-2.5"
+                      className="rounded-full gap-1 text-xs text-foreground border-border hover:bg-surface-highlight h-8 px-3"
                     >
                       {isActivatingId === mv.id ? (
                         <>

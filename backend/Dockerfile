@@ -18,10 +18,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
 COPY backend/requirements.txt requirements.txt
 RUN pip install --no-cache-dir -r requirements.txt
 
-# Copy backend application code and Alembic migrations
+# Copy backend application code, scripts, and Alembic migrations
 COPY backend/alembic.ini .
 COPY backend/alembic ./alembic
 COPY backend/app ./app
+COPY backend/scripts ./scripts
 COPY backend/docker-entrypoint.sh .
 RUN chmod +x docker-entrypoint.sh
 

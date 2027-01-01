@@ -17,6 +17,9 @@ import {
   ResponsiveContainer,
   BarChart,
   Bar,
+  LineChart,
+  Line,
+  Legend,
   XAxis,
   YAxis,
   Tooltip,
@@ -259,7 +262,7 @@ export default function AdminAnalyticsPage() {
                   setStartDate(e.target.value);
                   setTimeRange('CUSTOM');
                 }}
-                className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 cursor-pointer"
                 aria-label="Start Date"
                 data-testid="analytics-start-date"
               />
@@ -274,7 +277,7 @@ export default function AdminAnalyticsPage() {
                   setEndDate(e.target.value);
                   setTimeRange('CUSTOM');
                 }}
-                className="bg-transparent text-xs text-foreground focus:outline-none cursor-pointer"
+                className="bg-transparent text-xs text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 cursor-pointer"
                 aria-label="End Date"
                 data-testid="analytics-end-date"
               />
@@ -323,7 +326,7 @@ export default function AdminAnalyticsPage() {
             variant="outline"
             size="sm"
             onClick={() => handleApply()}
-            className="text-xs h-7 rounded-full shrink-0"
+            className="text-xs h-8 rounded-full shrink-0"
           >
             Retry
           </Button>
@@ -491,20 +494,54 @@ export default function AdminAnalyticsPage() {
           </Badge>
         </div>
 
-        {/* Truthful data availability state */}
-        <div className="p-6 rounded-2xl bg-surface-highlight/30 border border-border text-center space-y-3">
-          <div className="size-10 rounded-2xl bg-surface border border-border mx-auto flex items-center justify-center text-foreground-secondary">
-            <Activity className="size-5 text-mint" />
+        {/* Live cohort rebound chart derived from FinancialSignal telemetry */}
+        {(portfolio?.reboundTrajectory || []).length > 0 ? (
+          <div className="h-72 w-full">
+            <ResponsiveContainer width="100%" height="100%">
+              <LineChart data={portfolio?.reboundTrajectory || []} margin={{ top: 10, right: 16, left: -8, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke={isDark ? 'rgba(255,255,255,0.08)' : 'rgba(0,0,0,0.08)'} />
+                <XAxis
+                  dataKey="day"
+                  tick={{ fill: isDark ? '#A1A1AA' : '#52525B', fontSize: 12 }}
+                  axisLine={{ stroke: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)' }}
+                />
+                <YAxis
+                  domain={[0, 130]}
+                  tickFormatter={(v) => `${v}%`}
+                  tick={{ fill: isDark ? '#A1A1AA' : '#52525B', fontSize: 12 }}
+                  axisLine={{ stroke: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)' }}
+                />
+                <Tooltip
+                  formatter={(value) => (value != null ? `${value}% of baseline` : '—')}
+                  contentStyle={{
+                    backgroundColor: isDark ? '#111214' : '#FFFFFF',
+                    borderColor: isDark ? 'rgba(255,255,255,0.12)' : 'rgba(0,0,0,0.12)',
+                    borderRadius: '12px',
+                    fontSize: '12px',
+                  }}
+                />
+                <Legend wrapperStyle={{ fontSize: '12px' }} />
+                <Line type="monotone" dataKey="lowerRisk" name="Lower Risk Cohort" stroke="#10B981" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+                <Line type="monotone" dataKey="moderateRisk" name="Moderate Risk Cohort" stroke="#F59E0B" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+                <Line type="monotone" dataKey="higherRisk" name="Higher Risk Cohort" stroke="#EF4444" strokeWidth={2.5} dot={{ r: 3 }} connectNulls />
+              </LineChart>
+            </ResponsiveContainer>
           </div>
-          <div className="space-y-1.5 max-w-lg mx-auto">
-            <h4 className="text-sm font-semibold text-foreground">
-              Longitudinal Cohort Rebound Trajectory
-            </h4>
-            <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
-              Real-time assessments evaluate cashflow volatility and income shock metrics through the active volatility-aware LightGBM model. Longitudinal portfolio-level recovery rebound curves will populate as multi-month cyclical telemetry spans across scored cohorts.
-            </p>
+        ) : (
+          <div className="p-6 rounded-2xl bg-surface-highlight/30 border border-border text-center space-y-3">
+            <div className="size-10 rounded-2xl bg-surface border border-border mx-auto flex items-center justify-center text-foreground-secondary">
+              <Activity className="size-5 text-mint" />
+            </div>
+            <div className="space-y-1.5 max-w-lg mx-auto">
+              <h4 className="text-sm font-semibold text-foreground">
+                Longitudinal Cohort Rebound Trajectory
+              </h4>
+              <p className="text-xs sm:text-sm text-foreground-secondary leading-relaxed">
+                Real-time assessments evaluate cashflow volatility and income shock metrics through the active volatility-aware LightGBM model. Longitudinal portfolio-level recovery rebound curves will populate as multi-month cyclical telemetry spans across scored cohorts.
+              </p>
+            </div>
           </div>
-        </div>
+        )}
 
         {/* Explainability Callout */}
         <div className="p-3.5 rounded-2xl bg-surface-highlight/40 border border-border text-xs sm:text-sm text-foreground-secondary flex items-start gap-2.5">

@@ -25,8 +25,29 @@ export function LocalizedExplanationBanner({ domain, sourceId }: LocalizedExplan
     }
     return 'en';
   });
+  const [supportedLocales, setSupportedLocales] = useState<BackendSupportedLocale[]>(['en', 'hi']);
   const [explanation, setExplanation] = useState<BackendLocalizedExplanationResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getExplanationLocales()
+      .then((res) => {
+        if (cancelled) return;
+        const raw =
+          res.supported_locales ||
+          (res.locales ? res.locales.map((l) => l.code) : []);
+        const valid = raw.filter((c): c is BackendSupportedLocale => c === 'en' || c === 'hi');
+        if (valid.length > 0) setSupportedLocales(valid);
+      })
+      .catch(() => {
+        // Fallback to default supported locales
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (!sourceId) return;
@@ -64,24 +85,18 @@ export function LocalizedExplanationBanner({ domain, sourceId }: LocalizedExplan
           <span>{locale === 'hi' ? 'सरल भाषा स्पष्टीकरण (हिन्दी / English)' : 'Plain-Language Explanation (English / हिन्दी)'}</span>
         </div>
         <div className="flex items-center gap-1.5 text-xs" role="group" aria-label="Explanation Language Selector">
-          <button
-            type="button"
-            onClick={() => handleSelectLocale('en')}
-            className={`px-2.5 py-1 rounded border ${
-              locale === 'en' ? 'bg-primary text-primary-foreground border-primary' : 'bg-surface text-foreground border-border'
-            }`}
-          >
-            English
-          </button>
-          <button
-            type="button"
-            onClick={() => handleSelectLocale('hi')}
-            className={`px-2.5 py-1 rounded border ${
-              locale === 'hi' ? 'bg-primary text-primary-foreground border-primary' : 'bg-surface text-foreground border-border'
-            }`}
-          >
-            हिन्दी (Hindi)
-          </button>
+          {supportedLocales.map((code) => (
+            <button
+              key={code}
+              type="button"
+              onClick={() => handleSelectLocale(code)}
+              className={`px-2.5 py-1 rounded border ${
+                locale === code ? 'bg-primary text-primary-foreground border-primary' : 'bg-surface text-foreground border-border'
+              }`}
+            >
+              {code === 'hi' ? 'हिन्दी (Hindi)' : 'English'}
+            </button>
+          ))}
         </div>
       </div>
 

@@ -19,6 +19,7 @@ import {
   type BackendMonitoringEvaluationResponse,
   type BackendMonitoringSummaryResponse,
   type BackendSignalCode,
+  type BackendWarningNotificationResponse,
   type BackendWarningSeverity,
   type BackendWarningStatus,
 } from '@parakh/api';
@@ -55,6 +56,7 @@ export function FinancialMonitoringPanel({
 }: FinancialMonitoringPanelProps) {
   const [summary, setSummary] = useState<BackendMonitoringSummaryResponse | null>(null);
   const [warnings, setWarnings] = useState<BackendFinancialWarningResponse[]>([]);
+  const [notifications, setNotifications] = useState<BackendWarningNotificationResponse[]>([]);
   const [latestEval, setLatestEval] = useState<BackendMonitoringEvaluationResponse | null>(null);
   const [historyFor, setHistoryFor] = useState<{
     warningId: string;
@@ -74,11 +76,13 @@ export function FinancialMonitoringPanel({
         status: statusFilter || undefined,
         signal_code: signalFilter || undefined,
       }),
+      api.listMonitoringNotifications({ applicant_profile_id: applicantProfileId }),
     ])
-      .then(([sumRes, warnRes]) => {
+      .then(([sumRes, warnRes, notifRes]) => {
         if (cancelled) return;
         setSummary(sumRes);
         setWarnings(warnRes);
+        setNotifications(notifRes);
       })
       .catch((err) => {
         if (cancelled) return;
@@ -90,16 +94,29 @@ export function FinancialMonitoringPanel({
   }, [applicantProfileId, statusFilter, signalFilter]);
 
   const refreshMonitoring = async () => {
-    const [sumRes, warnRes] = await Promise.all([
+    const [sumRes, warnRes, notifRes] = await Promise.all([
       api.getMonitoringSummary(applicantProfileId),
       api.listMonitoringWarnings({
         applicant_profile_id: applicantProfileId,
         status: statusFilter || undefined,
         signal_code: signalFilter || undefined,
       }),
+      api.listMonitoringNotifications({ applicant_profile_id: applicantProfileId }),
     ]);
     setSummary(sumRes);
     setWarnings(warnRes);
+    setNotifications(notifRes);
+  };
+
+  const handleMarkNotificationRead = async (notificationId: string) => {
+    try {
+      const updated = await api.markMonitoringNotificationRead(notificationId);
+      setNotifications((prev) =>
+        prev.map((n) => (n.id === notificationId ? updated : n))
+      );
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to mark notification as read.');
+    }
   };
 
   const handleRunEvaluation = async () => {
@@ -311,6 +328,43 @@ export function FinancialMonitoringPanel({
                   {ev.note}
                 </span>
                 <span className="text-foreground-muted">{new Date(ev.created_at).toLocaleString()}</span>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
+      {notifications.length > 0 && (
+        <div className="rounded-md border border-border p-3 text-xs space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="font-semibold text-foreground flex items-center gap-1.5">
+              <Bell className="size-3.5 text-primary" />
+              In-App Notifications ({notifications.filter((n) => !n.is_read).length} unread)
+            </span>
+          </div>
+          <div className="space-y-1.5">
+            {notifications.slice(0, 5).map((n) => (
+              <div
+                key={n.id}
+                className={`border-t border-border pt-1.5 flex flex-wrap items-center justify-between gap-2 ${
+                  n.is_read ? 'opacity-70' : ''
+                }`}
+              >
+                <div className="min-w-0">
+                  <span className="font-semibold text-foreground">{n.title}: </span>
+                  <span className="text-foreground-muted">{n.preview_message}</span>
+                </div>
+                {!n.is_read ? (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => handleMarkNotificationRead(n.id)}
+                  >
+                    Mark read
+                  </Button>
+                ) : (
+                  <span className="text-[11px] text-foreground-muted">Read</span>
+                )}
               </div>
             ))}
           </div>

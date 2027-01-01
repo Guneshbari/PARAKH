@@ -375,7 +375,7 @@ export default function UserProfilePage() {
     return (
       <div className="max-w-xl mx-auto py-16 px-4">
         <Card className="p-6 border-red-500/30 bg-red-500/5 space-y-4 text-center">
-          <AlertCircle className="size-10 text-red-500 mx-auto" />
+          <AlertCircle className="size-10 text-destructive mx-auto" />
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-foreground">Error Loading Profile</h2>
             <p className="text-xs text-foreground-secondary">{error}</p>
@@ -804,7 +804,7 @@ export default function UserProfilePage() {
                     size="sm"
                     onClick={() => handleRevokeConsent(consent.id)}
                     disabled={revokingId === consent.id}
-                    className="text-xs sm:text-sm text-red-500 hover:text-red-600 hover:bg-red-500/10 h-8 px-3 rounded-full cursor-pointer"
+                    className="text-xs sm:text-sm text-destructive hover:text-red-600 hover:bg-red-500/10 h-8 px-3 rounded-full cursor-pointer"
                   >
                     <Trash2 className="size-3.5 mr-1" />
                     {revokingId === consent.id ? 'Revoking...' : 'Revoke'}

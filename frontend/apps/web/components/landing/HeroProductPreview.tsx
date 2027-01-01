@@ -166,7 +166,7 @@ export function HeroProductPreview() {
               <div className="w-full flex items-center justify-between text-[10px] font-semibold text-[#64748B] dark:text-foreground-muted pb-0.5 px-0.5 shrink-0">
                 <span className="font-mono">9:41</span>
                 <div className="h-4.5 w-20 rounded-full bg-black border border-white/10 flex items-center justify-end px-2 gap-1.5 shadow-xs">
-                  <span className="size-1.5 rounded-full bg-emerald-400 animate-pulse" />
+                  <span className="size-1.5 rounded-full bg-emerald-400" />
                   <span className="size-1.5 rounded-full bg-zinc-500" />
                 </div>
                 <div className="flex items-center gap-1.5">

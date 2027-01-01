@@ -518,7 +518,7 @@ export default function AdminApplicationDetailPage({
     return (
       <div className="max-w-xl mx-auto py-16 px-4">
         <Card className="p-8 border-border bg-surface space-y-4 text-center">
-          <AlertCircle className="size-10 text-red-500 mx-auto" />
+          <AlertCircle className="size-10 text-destructive mx-auto" />
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-foreground">
               {error === 'Application not found' ? 'Application Not Found' : 'Unable to Load Application Dossier'}
@@ -602,7 +602,7 @@ export default function AdminApplicationDetailPage({
                 variant="outline"
                 size="sm"
                 onClick={handleStartEditTerms}
-                className="rounded-full text-xs h-7 px-2.5 gap-1 text-foreground-secondary hover:text-foreground cursor-pointer"
+                className="rounded-full text-xs h-8 px-2.5 gap-1 text-foreground-secondary hover:text-foreground cursor-pointer"
               >
                 <Edit3 className="size-3" /> Edit Terms
               </Button>
@@ -717,7 +717,7 @@ export default function AdminApplicationDetailPage({
               variant="ghost"
               size="icon"
               onClick={handleCancelEditTerms}
-              className="rounded-full size-7 cursor-pointer"
+              className="rounded-full size-8 cursor-pointer"
               aria-label="Cancel editing"
             >
               <X className="size-4" />
@@ -1191,7 +1191,7 @@ export default function AdminApplicationDetailPage({
                 <select
                   value={docType}
                   onChange={(e) => setDocType(e.target.value as DocumentType)}
-                  className="w-full text-sm px-3.5 py-2.5 rounded-xl bg-surface border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground"
+                  className="w-full text-sm px-3.5 py-2.5 rounded-xl bg-surface border border-border text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus:border-primary dark:focus:border-foreground"
                 >
                   <option value="BANK_STATEMENT">Bank Statement</option>
                   <option value="INCOME_PROOF">Income Proof</option>
@@ -1245,7 +1245,7 @@ export default function AdminApplicationDetailPage({
                   value={docDescription}
                   onChange={(e) => setDocDescription(e.target.value)}
                   placeholder="Please specify what document is required and details for the applicant..."
-                  className="w-full text-sm p-3 rounded-xl bg-surface border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
+                  className="w-full text-sm p-3 rounded-xl bg-surface border border-border text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus:border-primary dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
                 />
               </div>
             </div>
@@ -1275,7 +1275,7 @@ export default function AdminApplicationDetailPage({
                   ? 'Optional internal commentary on this verification request...'
                   : 'Record detailed credit review commentary regarding income volatility rebound dynamics, alternative micro-obligations, and justifications for risk tier classification...'
               }
-              className="w-full text-sm p-3.5 rounded-2xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
+              className="w-full text-sm p-3.5 rounded-2xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus:border-primary dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
             />
           </div>
 
@@ -1380,7 +1380,7 @@ export default function AdminApplicationDetailPage({
                       </span>
                       <Badge
                         variant="outline"
-                        className={`text-[10px] font-mono uppercase px-2.5 py-0.5 rounded-full ${
+                        className={`text-[11px] font-mono uppercase px-2.5 py-0.5 rounded-full ${
                           req.status === 'PENDING'
                             ? 'border-amber-500/40 text-amber-600 bg-amber-500/10 dark:text-amber-400'
                             : req.status === 'SUBMITTED'
@@ -1701,11 +1701,11 @@ export default function AdminApplicationDetailPage({
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
                     <div className="flex items-center gap-2 flex-wrap">
                       {isCurrent && (
-                        <Badge variant="mint" className="text-[10px] px-1.5 py-0 font-semibold">
+                        <Badge variant="mint" className="text-[11px] px-1.5 py-0 font-semibold">
                           Current
                         </Badge>
                       )}
-                      <span className="font-mono text-foreground-secondary text-[10px] sm:text-xs">
+                      <span className="font-mono text-foreground-secondary text-[11px] sm:text-xs">
                         {assessedAt
                           ? new Date(assessedAt).toLocaleDateString('en-IN', {
                               month: 'short',
@@ -1716,11 +1716,11 @@ export default function AdminApplicationDetailPage({
                             })
                           : 'Unknown time'}
                       </span>
-                      <span className="text-foreground-secondary font-mono text-[10px] sm:text-xs">
+                      <span className="text-foreground-secondary font-mono text-[11px] sm:text-xs">
                         • {modelName} v{modelVersion}
                       </span>
                     </div>
-                    <span className="font-mono text-[10px] text-foreground-secondary truncate max-w-[140px]" title={a.id}>
+                    <span className="font-mono text-[11px] text-foreground-secondary truncate max-w-[140px]" title={a.id}>
                       ID: {a.id.split('-')[0]}...
                     </span>
                   </div>
@@ -1730,7 +1730,7 @@ export default function AdminApplicationDetailPage({
                     <div className="flex items-baseline gap-1">
                       <span className="text-foreground-secondary">Score:</span>
                       {score !== null ? (
-                        <span className="font-mono font-semibold text-foreground">{score}<span className="text-foreground-secondary text-[10px]">/850</span></span>
+                        <span className="font-mono font-semibold text-foreground">{score}<span className="text-foreground-secondary text-[11px]">/850</span></span>
                       ) : (
                         <span className="font-mono text-foreground-secondary">UNRATED</span>
                       )}
@@ -1766,14 +1766,14 @@ export default function AdminApplicationDetailPage({
                       {keyFactors.slice(0, 4).map((factor, fi) => (
                         <span
                           key={fi}
-                          className="px-2 py-0.5 rounded-full bg-surface border border-border text-[10px] text-foreground-secondary font-mono truncate max-w-[160px]"
+                          className="px-2 py-0.5 rounded-full bg-surface border border-border text-[11px] text-foreground-secondary font-mono truncate max-w-[160px]"
                           title={factor}
                         >
                           {factor}
                         </span>
                       ))}
                       {keyFactors.length > 4 && (
-                        <span className="text-[10px] text-foreground-secondary">+{keyFactors.length - 4} more</span>
+                        <span className="text-[11px] text-foreground-secondary">+{keyFactors.length - 4} more</span>
                       )}
                     </div>
                   )}
@@ -1782,7 +1782,7 @@ export default function AdminApplicationDetailPage({
             })}
           </div>
 
-          <p className="text-[10px] text-foreground-secondary text-right italic">
+          <p className="text-[11px] text-foreground-secondary text-right italic">
             Assessments shown in reverse-chronological order. All entries are read-only audit records.
           </p>
         </Card>

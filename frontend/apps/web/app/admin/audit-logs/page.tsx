@@ -291,10 +291,10 @@ export default function AdminAuditLogsPage() {
                 Audit Trail & System Governance
               </h1>
               <div className="flex items-center gap-1.5 ml-2">
-                <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-emerald-500/5 text-emerald-600 border-emerald-500/30">
+                <Badge variant="outline" className="text-[11px] uppercase font-mono tracking-wider bg-emerald-500/5 text-emerald-600 border-emerald-500/30">
                   <ShieldCheck className="size-3 mr-1 inline" /> SOC 2 Immutable
                 </Badge>
-                <Badge variant="outline" className="text-[10px] uppercase font-mono tracking-wider bg-purple-500/5 text-purple-600 border-purple-500/30">
+                <Badge variant="outline" className="text-[11px] uppercase font-mono tracking-wider bg-purple-500/5 text-purple-600 border-purple-500/30">
                   <Lock className="size-3 mr-1 inline" /> DPDP Compliant
                 </Badge>
               </div>
@@ -550,7 +550,7 @@ export default function AdminAuditLogsPage() {
                         {/* Timestamp */}
                         <td className="py-3 px-4 text-foreground text-xs whitespace-nowrap">
                           <div className="font-mono font-medium">{timeInfo.formatted}</div>
-                          <div className="text-[10px] text-foreground-muted font-mono truncate max-w-[140px]">
+                          <div className="text-[11px] text-foreground-muted font-mono truncate max-w-[140px]">
                             {timeInfo.iso}
                           </div>
                         </td>
@@ -574,7 +574,7 @@ export default function AdminAuditLogsPage() {
                               ID: {log.entityId.slice(0, 8)}…
                             </div>
                           ) : (
-                            <span className="text-[10px] text-foreground-muted">—</span>
+                            <span className="text-[11px] text-foreground-muted">—</span>
                           )}
                         </td>
 
@@ -586,7 +586,7 @@ export default function AdminAuditLogsPage() {
                                 {log.userId.slice(0, 8)}…
                               </div>
                               {actorRole && (
-                                <Badge variant="outline" className="text-[9px] uppercase px-1 py-0 font-mono">
+                                <Badge variant="outline" className="text-[11px] uppercase px-1 py-0 font-mono">
                                   {actorRole}
                                 </Badge>
                               )}
@@ -617,7 +617,7 @@ export default function AdminAuditLogsPage() {
                         <td className="py-3 px-4">
                           {outcome ? (
                             <span
-                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-semibold border ${getOutcomeBadgeColor(
+                              className={`inline-flex items-center px-2 py-0.5 rounded-full text-[11px] font-semibold border ${getOutcomeBadgeColor(
                                 outcome
                               )}`}
                             >
@@ -637,7 +637,7 @@ export default function AdminAuditLogsPage() {
                               e.stopPropagation();
                               setSelectedLog(log);
                             }}
-                            className="rounded-full text-xs h-7 px-2.5 gap-1 text-foreground-secondary hover:text-foreground hover:bg-surface-highlight"
+                            className="rounded-full text-xs h-8 px-2.5 gap-1 text-foreground-secondary hover:text-foreground hover:bg-surface-highlight"
                           >
                             <Eye className="size-3" /> Inspect
                           </Button>
@@ -704,7 +704,7 @@ export default function AdminAuditLogsPage() {
                     <h2 id="audit-event-modal-title" className="text-base sm:text-lg font-semibold text-foreground tracking-tight">
                       Audit Event Record
                     </h2>
-                    <Badge variant="outline" className="text-[10px] font-mono py-0.5 px-2">
+                    <Badge variant="outline" className="text-[11px] font-mono py-0.5 px-2">
                       Immutable Entry
                     </Badge>
                   </div>
@@ -727,7 +727,7 @@ export default function AdminAuditLogsPage() {
                 {/* Core Attributes Grid */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs">
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       Event ID
                     </span>
                     <div className="flex items-center justify-between gap-2">
@@ -743,7 +743,7 @@ export default function AdminAuditLogsPage() {
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       Action Name
                     </span>
                     <span
@@ -756,19 +756,19 @@ export default function AdminAuditLogsPage() {
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       Recorded Timestamp
                     </span>
                     <span className="font-mono text-foreground block">
                       {formatTimestamp(selectedLog.createdAt).formatted}
                     </span>
-                    <span className="font-mono text-[10px] text-foreground-muted block">
+                    <span className="font-mono text-[11px] text-foreground-muted block">
                       {selectedLog.createdAt}
                     </span>
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       Target Entity
                     </span>
                     <span className="font-medium text-foreground block">{selectedLog.entityType}</span>
@@ -780,7 +780,7 @@ export default function AdminAuditLogsPage() {
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       User / Actor ID
                     </span>
                     {selectedLog.userId ? (
@@ -800,7 +800,7 @@ export default function AdminAuditLogsPage() {
                   </div>
 
                   <div className="p-3 rounded-xl bg-surface-highlight/50 border border-border space-y-1">
-                    <span className="text-[10px] font-semibold uppercase tracking-wider text-foreground-secondary block">
+                    <span className="text-[11px] font-semibold uppercase tracking-wider text-foreground-secondary block">
                       Associated Application
                     </span>
                     {selectedLog.applicationId ? (

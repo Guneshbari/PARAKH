@@ -224,7 +224,7 @@ export default function HomePage() {
         <div className="relative z-10 mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-10">
           <div className="text-center max-w-2xl mx-auto space-y-3">
             <Badge variant="outline" className="text-xs">Paradigm Shift</Badge>
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight text-balance">
               Why traditional scoring fails the informal economy
             </h2>
             <p className="text-sm sm:text-base text-foreground-secondary leading-relaxed">
@@ -321,12 +321,12 @@ export default function HomePage() {
       {/* 3. INTERACTIVE VOLATILITY SIMULATOR */}
       <section id="features" className="mx-auto max-w-6xl px-4 sm:px-6 lg:px-8 space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-end justify-between gap-4">
-          <div className="space-y-2 max-w-xl">
+          <div className="space-y-2 max-w-2xl">
             <Badge variant="mint" className="text-xs">Interactive Simulator</Badge>
-            <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight">
+            <h2 className="text-3xl sm:text-4xl font-bold text-foreground tracking-tight text-balance">
               Test Volatility Resilience
             </h2>
-            <p className="text-sm text-foreground-muted leading-relaxed">
+            <p className="text-sm text-foreground-muted leading-relaxed text-pretty">
               Explore how CREDORA processes real-world cashflow curves across different informal and gig sectors.
             </p>
           </div>

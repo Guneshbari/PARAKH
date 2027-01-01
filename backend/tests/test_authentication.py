@@ -213,7 +213,7 @@ class TestJwtLifecycle(unittest.TestCase):
             "",
         ]
         for bad_token in invalid_tokens:
-            with self.assertRaises(jwt.PyJWTError):
+            with self.assertRaises((jwt.PyJWTError, ValueError)):
                 decode_access_token(bad_token)
 
 

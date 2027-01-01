@@ -1367,7 +1367,41 @@ export class ParakhApiClient {
     );
   }
 
+  async listMonitoringNotifications(params?: {
+    applicant_profile_id?: string;
+    unread_only?: boolean;
+  }): Promise<import('./types').BackendWarningNotificationResponse[]> {
+    const qs = new URLSearchParams();
+    if (params?.applicant_profile_id) qs.set('applicant_profile_id', params.applicant_profile_id);
+    if (params?.unread_only !== undefined) qs.set('unread_only', String(params.unread_only));
+    const suffix = qs.toString() ? `?${qs.toString()}` : '';
+    return this.request(`/api/v1/monitoring/notifications${suffix}`, { method: 'GET' });
+  }
+
+  async markMonitoringNotificationRead(
+    notificationId: string
+  ): Promise<import('./types').BackendWarningNotificationResponse> {
+    return this.request(
+      `/api/v1/monitoring/notifications/${encodeURIComponent(notificationId)}/read`,
+      { method: 'POST' }
+    );
+  }
+
   // --- FlexiCredit Multilingual Explanations & Worker Fairness (Priority 8) ---
+
+  async getExplanationLocales(): Promise<import('./types').BackendExplanationLocalesResponse> {
+    return this.request('/api/v1/explanations/meta/locales', { method: 'GET' });
+  }
+
+  async updateUser(
+    userId: string,
+    payload: { email?: string; password?: string; is_active?: boolean }
+  ): Promise<UserResponse> {
+    return this.request(`/api/v1/users/${encodeURIComponent(userId)}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
 
   async getLocalizedExplanation(
     domain: import('./types').BackendExplanationDomain,

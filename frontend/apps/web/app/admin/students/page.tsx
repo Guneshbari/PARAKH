@@ -354,7 +354,7 @@ export default function AdminStudentDossierPage() {
                       Verify
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => handleVerify('funding', rec.id, 'REJECTED')}>
-                      <XCircle className="size-3.5 mr-1 text-red-500" />
+                      <XCircle className="size-3.5 mr-1 text-destructive" />
                       Reject
                     </Button>
                   </div>
@@ -390,7 +390,7 @@ export default function AdminStudentDossierPage() {
                       <CheckCircle2 className="size-3.5 text-emerald-600" />
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => handleVerify('expense', exp.id, 'REJECTED')}>
-                      <XCircle className="size-3.5 text-red-500" />
+                      <XCircle className="size-3.5 text-destructive" />
                     </Button>
                   </div>
                 </div>
@@ -422,7 +422,7 @@ export default function AdminStudentDossierPage() {
                       <CheckCircle2 className="size-3.5 text-emerald-600" />
                     </Button>
                     <Button size="sm" variant="outline" onClick={() => handleVerify('liquidity', liq.id, 'REJECTED')}>
-                      <XCircle className="size-3.5 text-red-500" />
+                      <XCircle className="size-3.5 text-destructive" />
                     </Button>
                   </div>
                 </div>

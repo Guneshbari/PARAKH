@@ -490,7 +490,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
     return (
       <div className="max-w-xl mx-auto py-16 px-4">
         <Card className="p-8 border-border bg-surface space-y-4 text-center">
-          <AlertCircle className="size-10 text-red-500 mx-auto" />
+          <AlertCircle className="size-10 text-destructive mx-auto" />
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-foreground">
               {error === 'Application not found' ? 'Application Not Found' : 'Unable to Load Application'}
@@ -575,7 +575,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
                   variant="outline"
                   size="sm"
                   onClick={handleStartEditTerms}
-                  className="rounded-full text-xs h-7 px-2.5 gap-1 text-foreground-secondary hover:text-foreground cursor-pointer"
+                  className="rounded-full text-xs h-8 px-2.5 gap-1 text-foreground-secondary hover:text-foreground cursor-pointer"
                 >
                   <Edit3 className="size-3" /> Edit Terms
                 </Button>
@@ -611,7 +611,7 @@ export default function ApplicationDetailPage({ params }: ApplicationDetailPageP
                 variant="ghost"
                 size="icon"
                 onClick={handleCancelEditTerms}
-                className="rounded-full size-7 cursor-pointer"
+                className="rounded-full size-8 cursor-pointer"
                 aria-label="Cancel editing"
               >
                 <X className="size-4" />

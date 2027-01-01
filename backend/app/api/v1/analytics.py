@@ -23,10 +23,12 @@ from app.api.deps import get_current_active_user, get_db
 from app.models.applicant import ApplicantProfile
 from app.models.application import Application, ApplicationStatus
 from app.models.assessment import CreditAssessment, RiskLevel
+from app.models.financial_signal import FinancialSignal
 from app.models.user import User, UserRole
 from app.schemas.analytics import (
     MonthlyVolumePoint,
     PortfolioAnalyticsResponse,
+    ReboundTrajectoryPoint,
     ScoreBucket,
     SectorRiskItem,
 )
@@ -132,6 +134,86 @@ def _build_sector_risk(db: Session, start_date: Optional[date] = None, end_date:
             total=counts["total"],
         )
         for sector_name, counts in sector_map.items()
+    ]
+
+
+def _build_rebound_trajectory(
+    db: Session,
+    start_date: Optional[date] = None,
+    end_date: Optional[date] = None,
+) -> List[ReboundTrajectoryPoint]:
+    """Derive cohort cashflow rebound curves (Days 0 to 21) from real telemetry_series."""
+    assess_filters = _assess_date_filters(start_date, end_date)
+    rows = (
+        db.query(CreditAssessment.risk_level, FinancialSignal.telemetry_series)
+        .join(Application, Application.id == CreditAssessment.application_id)
+        .join(FinancialSignal, FinancialSignal.application_id == Application.id)
+        .filter(*assess_filters, FinancialSignal.telemetry_series.isnot(None))
+        .all()
+    )
+
+    sample_offsets = [0, 3, 6, 9, 12, 15, 18, 21]
+    buckets: Dict[str, Dict[int, List[float]]] = {
+        "LOWER": {d: [] for d in sample_offsets},
+        "MODERATE": {d: [] for d in sample_offsets},
+        "HIGHER": {d: [] for d in sample_offsets},
+    }
+
+    for risk_lvl, telemetry in rows:
+        lvl_val = risk_lvl.value if hasattr(risk_lvl, "value") else str(risk_lvl)
+        if lvl_val not in buckets or not isinstance(telemetry, dict):
+            continue
+        daily = telemetry.get("daily_activity") or []
+        if len(daily) < 30:
+            continue
+
+        # Sort chronologically and compute baseline from active days
+        ordered = sorted(daily, key=lambda x: str(x.get("date", "")))
+        earnings = [float(d.get("net_earnings", 0.0) or 0.0) for d in ordered]
+        active_vals = [v for v in earnings if v > 0]
+        if not active_vals:
+            continue
+        active_vals_sorted = sorted(active_vals)
+        baseline = active_vals_sorted[len(active_vals_sorted) // 2]
+        if baseline <= 0:
+            continue
+
+        # Find steepest rolling 3-day trough within indices [10, len-22]
+        max_start = len(earnings) - 22
+        if max_start <= 10:
+            continue
+        best_idx = 10
+        best_sum = float("inf")
+        for i in range(10, max_start + 1):
+            window_sum = sum(earnings[i : i + 3])
+            if window_sum < best_sum:
+                best_sum = window_sum
+                best_idx = i
+
+        for off in sample_offsets:
+            # 3-day trailing average normalized to baseline (%)
+            end_i = min(len(earnings), best_idx + off + 3)
+            start_i = max(best_idx, end_i - 3)
+            avg_val = sum(earnings[start_i:end_i]) / max(1, (end_i - start_i))
+            pct = round(min(130.0, max(0.0, (avg_val / baseline) * 100.0)), 1)
+            buckets[lvl_val][off].append(pct)
+
+    # Return empty list if no cohort has telemetry data
+    if not any(buckets[k][0] for k in buckets):
+        return []
+
+    def _mean(vals: List[float]) -> Optional[float]:
+        return round(sum(vals) / len(vals), 1) if vals else None
+
+    return [
+        ReboundTrajectoryPoint(
+            day=f"Day {off}",
+            day_index=off,
+            lower_risk=_mean(buckets["LOWER"][off]),
+            moderate_risk=_mean(buckets["MODERATE"][off]),
+            higher_risk=_mean(buckets["HIGHER"][off]),
+        )
+        for off in sample_offsets
     ]
 
 
@@ -343,7 +425,7 @@ def get_portfolio_analytics(
 
     # 8. Sector risk breakdown (respects same date window via CreditAssessment.created_at)
     sector_risk = _build_sector_risk(db, start_date=start_date, end_date=end_date)
-
+    rebound_trajectory = _build_rebound_trajectory(db, start_date=start_date, end_date=end_date)
 
     return PortfolioAnalyticsResponse(
         total_applications=total_applications,
@@ -360,6 +442,7 @@ def get_portfolio_analytics(
         score_distribution=score_distribution,
         monthly_volume=monthly_volume,
         sector_risk=sector_risk,
+        rebound_trajectory=rebound_trajectory,
     )
 
 

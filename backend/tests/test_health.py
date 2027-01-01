@@ -16,7 +16,7 @@ class TestAPIEndpoints(unittest.TestCase):
         """Verify GET / returns expected message and 200 OK."""
         response = self.client.get("/")
         self.assertEqual(response.status_code, 200)
-        self.assertEqual(response.json(), {"message": "PARAKH API is running"})
+        self.assertEqual(response.json(), {"message": "CREDORA API is running"})
 
     def test_health_endpoint(self) -> None:
         """Verify GET /health returns status healthy and 200 OK."""
@@ -34,7 +34,7 @@ class TestAPIEndpoints(unittest.TestCase):
             data,
             {
                 "status": "ok",
-                "service": "PARAKH API",
+                "service": "CREDORA API",
                 "version": "0.1.0",
             },
         )

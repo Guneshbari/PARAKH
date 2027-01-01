@@ -238,6 +238,15 @@ export default function AdminDashboardPage() {
     }
   };
 
+  const handleResolveAlert = async (alertId: string) => {
+    try {
+      await api.resolveOperationalAlert(alertId);
+      setAlerts((prev) => prev.filter((a) => a.id !== alertId));
+    } catch (err) {
+      console.warn('Failed to resolve alert:', err);
+    }
+  };
+
   const handleOpenReview = (item: (typeof activeQueue)[0]) => {
     setSelectedCase(item);
     setReviewNotes(item.review?.decisionNotes || '');
@@ -341,7 +350,7 @@ export default function AdminDashboardPage() {
             variant="outline"
             size="sm"
             onClick={loadDashboardData}
-            className="text-xs h-7 rounded-full shrink-0"
+            className="text-xs h-8 rounded-full shrink-0"
           >
             Retry
           </Button>
@@ -505,6 +514,12 @@ export default function AdminDashboardPage() {
                     className="text-xs font-medium text-foreground-secondary hover:text-foreground border border-border px-2 py-1 rounded-lg hover:bg-surface-highlight transition-colors"
                   >
                     Acknowledge
+                  </button>
+                  <button
+                    onClick={() => handleResolveAlert(alert.id)}
+                    className="text-xs font-medium text-emerald-600 dark:text-emerald-400 hover:bg-emerald-500/10 border border-emerald-500/30 px-2 py-1 rounded-lg transition-colors"
+                  >
+                    Resolve
                   </button>
                   <span className="text-xs font-mono text-foreground-secondary">
                     {formattedTime}
@@ -1089,7 +1104,7 @@ export default function AdminDashboardPage() {
                   value={reviewNotes}
                   onChange={(e) => setReviewNotes(e.target.value)}
                   placeholder="Record qualitative rationale on volatility rebound, micro-obligations, or supplementary items required..."
-                  className="w-full text-sm p-3 rounded-xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus:border-[#472393] dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
+                  className="w-full text-sm p-3 rounded-xl bg-surface-highlight/30 border border-border text-foreground focus:outline-none focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:ring-offset-1 focus:border-primary dark:focus:border-foreground leading-relaxed resize-none placeholder:text-foreground-muted"
                 />
               </div>
 

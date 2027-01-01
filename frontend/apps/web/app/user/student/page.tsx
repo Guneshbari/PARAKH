@@ -486,7 +486,7 @@ function StudentWorkspaceContent() {
                   <Badge variant="outline" className="text-xs font-medium">
                     {req.loanPurpose}
                   </Badge>
-                  <Badge variant="outline" className="text-[10px] font-mono">
+                  <Badge variant="outline" className="text-[11px] font-mono">
                     #{req.applicationId.substring(0, 8)}
                   </Badge>
                 </div>
@@ -760,11 +760,11 @@ function StudentWorkspaceContent() {
                         </Badge>
                       </div>
                       {rec.verification_status === 'REJECTED' && (
-                        <p className="text-xs text-red-500 mt-1">Excluded from assessment calculations.</p>
+                        <p className="text-xs text-destructive mt-1">Excluded from assessment calculations.</p>
                       )}
                     </div>
                     <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentFunding(rec.id); await loadAll(); }}>
-                      <Trash2 className="size-4 text-red-500" />
+                      <Trash2 className="size-4 text-destructive" />
                     </Button>
                   </div>
                 ))}
@@ -823,7 +823,7 @@ function StudentWorkspaceContent() {
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentExpense(rec.id); await loadAll(); }}>
-                    <Trash2 className="size-4 text-red-500" />
+                    <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
               ))
@@ -877,7 +877,7 @@ function StudentWorkspaceContent() {
                     </div>
                   </div>
                   <Button variant="ghost" size="sm" onClick={async () => { await api.deleteStudentLiquidity(rec.id); await loadAll(); }}>
-                    <Trash2 className="size-4 text-red-500" />
+                    <Trash2 className="size-4 text-destructive" />
                   </Button>
                 </div>
               ))

@@ -363,7 +363,7 @@ export default function AdminApplicationsPage() {
             <select
               value={riskFilter}
               onChange={(e) => setRiskFilter(e.target.value)}
-              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
             >
               <option value="ALL">All Risk Tiers</option>
               <option value="LOWER_ESTIMATED RISK">Lower Estimated Risk</option>
@@ -378,7 +378,7 @@ export default function AdminApplicationsPage() {
             <select
               value={employmentFilter}
               onChange={(e) => setEmploymentFilter(e.target.value)}
-              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-[#472393] focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
+              className="bg-surface-highlight border border-border rounded-full px-3 py-1 text-foreground text-xs focus:outline-none focus:border-primary focus:ring-2 focus:ring-[#472393]/20 dark:focus:border-foreground dark:focus:ring-0"
             >
               <option value="ALL">All Employment Sectors</option>
               <option value="GIG_WORKER">Gig Economy Worker</option>
@@ -398,7 +398,7 @@ export default function AdminApplicationsPage() {
                 setRiskFilter('ALL');
                 setEmploymentFilter('ALL');
               }}
-              className="rounded-full text-xs h-7 text-foreground-muted hover:text-foreground"
+              className="rounded-full text-xs h-8 text-foreground-muted hover:text-foreground"
             >
               Reset Filters
             </Button>
@@ -417,7 +417,7 @@ export default function AdminApplicationsPage() {
         </Card>
       ) : error ? (
         <Card className="p-12 text-center space-y-3 bg-surface border-border">
-          <AlertCircle className="size-8 text-red-500 mx-auto" />
+          <AlertCircle className="size-8 text-destructive mx-auto" />
           <h3 className="text-base font-semibold text-foreground">Failed to Load Applications</h3>
           <p className="text-xs text-foreground-muted max-w-sm mx-auto">
             {error}

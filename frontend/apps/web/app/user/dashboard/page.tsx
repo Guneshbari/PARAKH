@@ -211,7 +211,7 @@ export default function UserDashboardPage() {
     return (
       <div className="max-w-xl mx-auto py-16 px-4">
         <Card className="p-6 border-red-500/30 bg-red-500/5 space-y-4 text-center">
-          <AlertCircle className="size-10 text-red-500 mx-auto" />
+          <AlertCircle className="size-10 text-destructive mx-auto" />
           <div className="space-y-1">
             <h2 className="text-base font-semibold text-foreground">Unable to Load Dashboard</h2>
             <p className="text-xs text-foreground-secondary">{error}</p>
@@ -285,7 +285,7 @@ export default function UserDashboardPage() {
                 </h2>
                 <div className="flex items-center gap-2">
                   <Badge variant="outline" className="text-xs font-medium">{req.loanPurpose}</Badge>
-                  <Badge variant="outline" className="font-mono text-[10px]">
+                  <Badge variant="outline" className="font-mono text-[11px]">
                     #{req.applicationId.substring(0, 8)}
                   </Badge>
                 </div>

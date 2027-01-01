@@ -404,8 +404,9 @@ class TestTelemetryFeaturePipelineParity(unittest.TestCase):
             cutoff_timestamp=self.cutoff_str,
         )
 
-        # 1. Payouts parity
-        payout_amounts = [float(p["net_amount"]) for p in telemetry["weekly_payouts"]]
+        # 1. Payouts parity (pipeline sorts payouts chronologically oldest -> newest)
+        sorted_payouts = sorted(telemetry["weekly_payouts"], key=lambda p: p["payout_timestamp"])
+        payout_amounts = [float(p["net_amount"]) for p in sorted_payouts]
         expected_median = calculate_median_income(payout_amounts)
         expected_p25 = calculate_p25_income(payout_amounts, expected_median)
         expected_mean = calculate_mean_income(payout_amounts)

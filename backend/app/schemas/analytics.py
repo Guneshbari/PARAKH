@@ -32,6 +32,16 @@ class SectorRiskItem(BaseModel):
     total: int = Field(0, ge=0, description="Total assessed applications in this sector")
 
 
+class ReboundTrajectoryPoint(BaseModel):
+    """Post-shock recovery index (% of pre-shock baseline earnings) at day offset 0..21."""
+
+    day: str = Field(..., description="Day offset label, e.g. 'Day 0', 'Day 3'")
+    day_index: int = Field(..., ge=0, le=21, description="Days elapsed after shock trough")
+    lower_risk: Optional[float] = Field(None, description="Mean recovery % for LOWER risk cohort")
+    moderate_risk: Optional[float] = Field(None, description="Mean recovery % for MODERATE risk cohort")
+    higher_risk: Optional[float] = Field(None, description="Mean recovery % for HIGHER risk cohort")
+
+
 class PortfolioAnalyticsResponse(BaseModel):
     """Aggregated portfolio analytics derived from application and assessment data."""
 
@@ -74,4 +84,8 @@ class PortfolioAnalyticsResponse(BaseModel):
     sector_risk: List[SectorRiskItem] = Field(
         default_factory=list,
         description="Sector risk distribution aggregated from real ApplicantProfile and CreditAssessment records",
+    )
+    rebound_trajectory: List[ReboundTrajectoryPoint] = Field(
+        default_factory=list,
+        description="Post-shock cashflow rebound velocity (Days 0 to 21) derived from FinancialSignal telemetry series",
     )
